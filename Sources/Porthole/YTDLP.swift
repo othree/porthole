@@ -347,6 +347,11 @@ final class YTDLP {
         return nil
     }
 
+    /// A short digest of a text, for filing something under a secret without keeping the secret.
+    static func digest(of text: String) -> String {
+        String(SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined().prefix(16))
+    }
+
     static func sha256(of file: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }

@@ -191,3 +191,45 @@ func recognizesYouTubeVideoLinks(text: String) {
     #expect(StreamSource.parse("rtsps://192.168.0.1:7441/alias?enableSrtp")
         == .rtsp(URL(string: "rtsp://192.168.0.1:7447/alias")!))
 }
+
+// MARK: - One camera, several resolutions
+
+@Test func severalCameraAddressesOnOneLineAreOneCamera() {
+    let high = URL(string: "rtsp://192.168.0.1:7447/high")!
+    let low = URL(string: "rtsp://192.168.0.1:7447/low")!
+    let source = StreamSource.parse("rtsps://192.168.0.1:7441/high?enableSrtp  rtsp://192.168.0.1:7447/low")
+    #expect(source == .rtsp(high, alternates: [low]))
+    #expect(source.cameraURLs == [high, low])
+    #expect(StreamPlan.parse("rtsp://192.168.0.1:7447/high rtsp://192.168.0.1:7447/low") == .single(source))
+    // The same address twice is one address; a line mixing in something else is a mistake.
+    #expect(StreamSource.parse("rtsp://192.168.0.1:7447/high rtsp://192.168.0.1:7447/high") == .rtsp(high))
+    #expect(StreamSource.parse("rtsp://192.168.0.1:7447/high https://example.com") == .invalid)
+}
+
+@Test func aListEntryMayCarrySeveralCameraAddressesAndAName() {
+    let plan = StreamPlan.parse("""
+    rtsp://192.168.0.1:7447/high rtsp://192.168.0.1:7447/low 門口
+    https://www.youtube.com/watch?v=jfKfPfyJRdk 音樂
+    """)
+    guard case .list(let entries) = plan else {
+        Issue.record("not a list")
+        return
+    }
+    #expect(entries[0].name == "門口")
+    #expect(entries[0].source.cameraURLs.count == 2)
+    #expect(entries[1].name == "音樂")
+}
+
+@Test func picksTheSmallestStreamThatCoversTheWindow() {
+    let heights: [Int?] = [1080, 360, 720]
+    #expect(CameraQuality.pick(heights: heights, needed: 328) == 1)
+    #expect(CameraQuality.pick(heights: heights, needed: 688) == 2)
+    // A shade under the window's rows is close enough.
+    #expect(CameraQuality.pick(heights: heights, needed: 780) == 2)
+    #expect(CameraQuality.pick(heights: heights, needed: 1048) == 0)
+    // Nothing is big enough: the biggest there is.
+    #expect(CameraQuality.pick(heights: heights, needed: 2000) == 0)
+    // Unknown ones are left alone; with nothing known there is nothing to pick.
+    #expect(CameraQuality.pick(heights: [nil, 360], needed: 1000) == 1)
+    #expect(CameraQuality.pick(heights: [nil, nil], needed: 1000) == nil)
+}

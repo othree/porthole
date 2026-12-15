@@ -50,6 +50,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var zoomTimer: DispatchWorkItem?
     /// While the window is shown larger: the frame to go back to.
     var frameBeforeZoom: CGRect?
+    /// The frame the window is on its way to, while it is changing size.
+    var targetFrame: CGRect?
     /// Present while the window shows a web page or YouTube's embedded player.
     var webView: WKWebView?
     /// Present while a YouTube stream found by yt-dlp is playing in the system player.
@@ -113,8 +115,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         didSet { if autoPaused != oldValue { applyShowInfo() } }
     }
     var hideCheck: DispatchWorkItem?
-    /// Between the Mac or its screens going to sleep and waking up.
-    var asleep = false
+    /// Why the screen cannot be seen right now: it is off, locked, showing the screen saver,
+    /// or the Mac is asleep. Empty while it can be seen.
+    var darkReasons: Set<DarkReason> = []
     /// Bumped when the window's address is read afresh, so a channel listing asked for
     /// under the old address is ignored when it comes back.
     var listGeneration = 0
@@ -151,10 +154,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         let current = current
         stream = StreamController(
             name: { settings.window(id)?.name ?? "" },
-            url: {
-                if case .rtsp(let url) = current.source { return url }
-                return nil
-            }
+            urls: { current.source.cameraURLs }
         )
         let size = GridSpec().size(settings.window(id)?.widgetSize ?? .medium)
         panel = PlayerPanel(
@@ -198,12 +198,18 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: panel
         )
+        // Every way the screen stops being looked at, each with the notice that it is over.
         let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification] {
-            workspace.addObserver(self, selector: #selector(displayWentToSleep), name: name, object: nil)
-        }
-        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
-            workspace.addObserver(self, selector: #selector(displayWokeUp), name: name, object: nil)
+        workspace.addObserver(self, selector: #selector(screenWentDark), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screenCameBack), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screenWentDark), name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screenCameBack), name: NSWorkspace.didWakeNotification, object: nil)
+        let system = DistributedNotificationCenter.default()
+        for (name, selector) in [
+            (Self.screenLocked, #selector(screenWentDark)), (Self.screenUnlocked, #selector(screenCameBack)),
+            (Self.screenSaverStarted, #selector(screenWentDark)), (Self.screenSaverStopped, #selector(screenCameBack)),
+        ] {
+            system.addObserver(self, selector: selector, name: name, object: nil)
         }
     }
 
@@ -292,6 +298,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     func close() {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
         endZoom(animated: false)
         sourceGeneration += 1
         listGeneration += 1

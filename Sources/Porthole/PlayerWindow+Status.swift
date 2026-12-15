@@ -9,7 +9,7 @@ import WebKit
 extension PlayerWindowController {
     /// Whether what is playing comes from the local network rather than the internet.
     var isLocalNetwork: Bool {
-        if case .rtsp(let url) = current.source, let host = url.host { return StreamSource.isLocalHost(host) }
+        if case .rtsp(let url, _) = current.source, let host = url.host { return StreamSource.isLocalHost(host) }
         return false
     }
 

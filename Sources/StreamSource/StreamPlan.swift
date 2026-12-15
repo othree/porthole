@@ -82,7 +82,13 @@ public enum StreamPlan: Equatable, Sendable {
         }
         var words = line.split(whereSeparator: \.isWhitespace).map(String.init)
         guard let index = words.firstIndex(where: { $0.contains("://") }) else { return nil }
-        let address = words.remove(at: index).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+        var address = words.remove(at: index).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+        // More camera addresses right after a camera's are the same camera in other resolutions.
+        if address.lowercased().hasPrefix("rtsp") {
+            while index < words.count, words[index].lowercased().hasPrefix("rtsp"), words[index].contains("://") {
+                address += " " + words.remove(at: index)
+            }
+        }
         // What is left is the name, without the punctuation that joined it to the address.
         let name = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -–—:|*_`"))
         return entry(name: name, address: address)

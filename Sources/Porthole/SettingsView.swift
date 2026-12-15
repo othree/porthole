@@ -640,7 +640,7 @@ struct SettingsView: View {
             Button("選擇清單檔案…") { model.chooseListFile(for: id) }
                 .controlSize(.small)
             caption("""
-            攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。
+            攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
             網頁：任何 https:// 網址。
             清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
@@ -670,8 +670,10 @@ struct SettingsView: View {
                     }
                     Toggle("顯示在所有桌面", isOn: model.binding(id, \.allDesktops))
                     Toggle("顯示串流資訊", isOn: model.binding(id, \.showInfo))
-                    Toggle("按住放大", isOn: model.binding(id, \.pressToZoom))
-                        .help("按住滑鼠不放，視窗會暫時放大（1×1、2×1 → 4×2；2×2、4×2 → 6×3），放開就復原")
+                    Picker("按住放大", selection: model.binding(id, \.holdZoom)) {
+                        ForEach(HoldZoom.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .help("按住滑鼠不放，視窗會暫時放大成這個尺寸，放開就復原")
                 }
                 Section("聲音（YouTube）") {
                     Toggle("靜音", isOn: model.binding(id, \.muted))

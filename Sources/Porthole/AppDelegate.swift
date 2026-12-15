@@ -121,6 +121,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 players.values.forEach { $0.dragEnded() }
             }
         }
+        // PORTHOLE_DARK=from,to acts as if the screen were locked between those seconds, for testing.
+        if let times = TestHooks.value("PORTHOLE_DARK")?.split(separator: ",").compactMap({ Double($0) }), times.count == 2 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + times[0]) { [self] in
+                players.values.forEach { $0.screenWentDark(Notification(name: PlayerWindowController.screenLocked)) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + times[1]) { [self] in
+                players.values.forEach { $0.screenCameBack(Notification(name: PlayerWindowController.screenUnlocked)) }
+            }
+        }
         // `Porthole --settings` opens the settings window, on the page named by PORTHOLE_SETTINGS_PAGE, for screenshots.
         if TestHooks.flag("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
@@ -541,9 +550,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             settings.update(id) { $0.showInfo.toggle() }
             player.applyShowInfo()
         })
-        menu.addItem(ActionItem("按住放大", checked: window.pressToZoom) { [self] in
-            settings.update(id) { $0.pressToZoom.toggle() }
-        })
+        let zoom = NSMenuItem(title: "按住放大", action: nil, keyEquivalent: "")
+        zoom.submenu = NSMenu()
+        for choice in HoldZoom.allCases {
+            zoom.submenu?.addItem(ActionItem(choice.title, checked: window.holdZoom == choice) { [self] in
+                settings.update(id) { $0.holdZoom = choice }
+            })
+        }
+        menu.addItem(zoom)
         menu.addItem(ActionItem("設定此視窗…") { [self] in openSettings(selecting: id) })
         menu.addItem(ActionItem("移除此視窗…") { [self] in remove(id) })
     }

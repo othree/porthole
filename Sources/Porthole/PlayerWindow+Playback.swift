@@ -158,18 +158,26 @@ extension PlayerWindowController {
     /// The most detail the window can show: the smallest of YouTube's usual resolutions that
     /// still covers the window's pixels. Anything above it costs bandwidth and decoding for nothing.
     func preferredResolution() -> CGSize {
-        let scale = panel.screen?.backingScaleFactor ?? 2
-        let width = panel.frame.width * scale
-        let height = panel.frame.height * scale
-        // A 16:9 picture that fills the window is as tall as the window or as wide, whichever asks more;
-        // one that fits inside needs less.
-        let needed = config.fillMode == .fill ? max(height, width * 9 / 16) : min(height, width * 9 / 16)
+        let needed = neededPictureHeight()
         let rung = [144, 240, 360, 480, 720, 1080].first { CGFloat($0) >= needed } ?? 1080
         return CGSize(width: CGFloat(rung) * 16 / 9, height: CGFloat(rung))
     }
 
+    /// Pixel rows of a 16:9 picture that the window shows, at the size it has or is growing to.
+    func neededPictureHeight() -> CGFloat {
+        let scale = panel.screen?.backingScaleFactor ?? 2
+        let frame = targetFrame ?? panel.frame
+        let width = frame.width * scale
+        let height = frame.height * scale
+        // A 16:9 picture that fills the window is as tall as the window or as wide, whichever asks more;
+        // one that fits inside needs less.
+        return config.fillMode == .fill ? max(height, width * 9 / 16) : min(height, width * 9 / 16)
+    }
+
     /// Call when the window's size, screen or fill mode changed.
     func updatePreferredResolution() {
+        // A camera with several addresses changes to the one that suits the new size.
+        stream.setNeededHeight(Int(neededPictureHeight()))
         guard let item = player?.currentItem else { return }
         let size = preferredResolution()
         if item.preferredMaximumResolution != size {

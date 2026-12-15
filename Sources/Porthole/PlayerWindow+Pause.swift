@@ -79,9 +79,72 @@ extension PlayerWindowController {
             player.pause()
         } else if youtubeMode == .embedded {
             postToEmbeddedPlayer(#"[["pauseVideo",[]]]"#)
+        } else if let webView {
+            // A page: quieten whatever it plays. It is loaded afresh to play again.
+            webView.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(m){m.pause()})")
         } else {
             stream.pause()
         }
+    }
+
+    // MARK: Pausing while the screen cannot be seen
+
+    enum DarkReason {
+        case displayOff, locked, screenSaver, asleep
+
+        var text: String {
+            switch self {
+            case .displayOff: "螢幕關閉"
+            case .locked: "螢幕鎖定"
+            case .screenSaver: "螢幕保護程式"
+            case .asleep: "電腦睡眠"
+            }
+        }
+    }
+
+    static let screenLocked = Notification.Name("com.apple.screenIsLocked")
+    static let screenUnlocked = Notification.Name("com.apple.screenIsUnlocked")
+    static let screenSaverStarted = Notification.Name("com.apple.screensaver.didstart")
+    static let screenSaverStopped = Notification.Name("com.apple.screensaver.didstop")
+
+    private static func darkReason(for name: Notification.Name) -> DarkReason? {
+        switch name {
+        case NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification: .displayOff
+        case NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification: .asleep
+        case screenLocked, screenUnlocked: .locked
+        case screenSaverStarted, screenSaverStopped: .screenSaver
+        default: nil
+        }
+    }
+
+    /// Nobody can see the screen: every window without sound stops, whatever the setting for
+    /// hidden windows says. One with its sound on plays on, to be listened to, until the Mac sleeps.
+    @objc func screenWentDark(_ notification: Notification) {
+        guard let reason = Self.darkReason(for: notification.name) else { return }
+        darkReasons.insert(reason)
+        endZoom(animated: false)
+        hideCheck?.cancel()
+        guard panel.isVisible, !isPaused, reason == .asleep || !isAudible,
+              player != nil || webView != nil || stream.status != .needsSetup
+        else { return }
+        log("[\(config.name)] \(reason.text)，暫停")
+        autoPaused = true
+        pausedAt = Date()
+        stopPlayback()
+    }
+
+    @objc func screenCameBack(_ notification: Notification) {
+        guard let reason = Self.darkReason(for: notification.name) else { return }
+        darkReasons.remove(reason)
+        // Waking a locked Mac shows the lock screen first: wait for the last reason to go.
+        guard darkReasons.isEmpty, autoPaused else { return }
+        // A window on another desktop stays paused, as it would have been anyway.
+        if settings.pauseWhenHidden, !panel.occlusionState.contains(.visible), !isAudible { return }
+        autoPaused = false
+        guard !userPaused, panel.isVisible else { return }
+        log("[\(config.name)] 螢幕回來了，繼續播放")
+        resume()
+        updatePauseButton()
     }
 
     // MARK: Pausing what cannot be seen
@@ -92,7 +155,7 @@ extension PlayerWindowController {
     @objc func visibilityChanged() {
         hideCheck?.cancel()
         if panel.occlusionState.contains(.visible) {
-            guard autoPaused else { return }
+            guard autoPaused, darkReasons.isEmpty else { return }
             autoPaused = false
             guard !userPaused, panel.isVisible else { return }
             log("[\(config.name)] 又看得到了，繼續播放")

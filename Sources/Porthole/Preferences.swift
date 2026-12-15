@@ -45,6 +45,12 @@ enum Preferences {
         store.set(data, forKey: "channelStreams.\(window.uuidString)")
     }
 
+    /// The picture height found for each camera address, by a digest of the address.
+    static var cameraHeights: [String: Int] {
+        get { store.dictionary(forKey: "cameraHeights") as? [String: Int] ?? [:] }
+        set { store.set(newValue, forKey: "cameraHeights") }
+    }
+
     /// Titles looked up for list entries that were given no name, by the entry's text.
     static var streamTitles: [String: String] {
         get { store.dictionary(forKey: "streamTitles") as? [String: String] ?? [:] }

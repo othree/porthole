@@ -47,15 +47,6 @@ public enum WidgetSize: String, Codable, CaseIterable, Sendable {
         case .large, .extraLarge: 2
         }
     }
-
-    /// The cells a window of this size covers while it is held down for a closer look:
-    /// the two small sizes grow to 4×2, the two large ones to 6×3.
-    public var magnified: (columns: Int, rows: Int) {
-        switch self {
-        case .small, .medium: (4, 2)
-        case .large, .extraLarge: (6, 3)
-        }
-    }
 }
 
 public enum Corner: String, Codable, CaseIterable, Sendable {

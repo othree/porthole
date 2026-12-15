@@ -25,6 +25,30 @@ enum FillMode: String, Codable, CaseIterable {
     }
 }
 
+/// How large a window is shown while the mouse button is held down on it.
+enum HoldZoom: String, Codable, CaseIterable {
+    case off, medium, large, huge
+
+    /// The cells the enlarged window covers. Nil when holding does nothing.
+    var cells: (columns: Int, rows: Int)? {
+        switch self {
+        case .off: nil
+        case .medium: (4, 2)
+        case .large: (6, 3)
+        case .huge: (8, 4)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .off: "關閉"
+        case .medium: "4×2"
+        case .large: "6×3"
+        case .huge: "8×4"
+        }
+    }
+}
+
 extension WidgetSize {
     var title: String {
         switch self {
@@ -50,8 +74,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var allDesktops = true
     /// Show the resolution and bitrate in a corner of the window.
     var showInfo = false
-    /// Holding the mouse button down on the window shows it larger until the button is let go.
-    var pressToZoom = true
+    /// Holding the mouse button down on the window shows it this large until the button is let go.
+    var holdZoom: HoldZoom = .large
     /// The screen the window was last on.
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
@@ -84,7 +108,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         widgetSize = try values.decodeIfPresent(WidgetSize.self, forKey: .widgetSize) ?? .medium
         fillMode = try values.decodeIfPresent(FillMode.self, forKey: .fillMode) ?? .fill
         showInfo = try values.decodeIfPresent(Bool.self, forKey: .showInfo) ?? false
-        pressToZoom = try values.decodeIfPresent(Bool.self, forKey: .pressToZoom) ?? true
+        holdZoom = (try? values.decodeIfPresent(HoldZoom.self, forKey: .holdZoom)) ?? .large
         paused = try values.decodeIfPresent(Bool.self, forKey: .paused) ?? false
         allDesktops = try values.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? true
         level = try values.decodeIfPresent(WindowLevelMode.self, forKey: .level) ?? .floating

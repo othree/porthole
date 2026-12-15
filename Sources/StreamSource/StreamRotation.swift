@@ -19,7 +19,7 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
     public var url: URL? {
         switch source {
         case .youtube(_, let page): page
-        case .web(let url), .rtsp(let url): url
+        case .web(let url), .rtsp(let url, _): url
         case .empty, .invalid: nil
         }
     }

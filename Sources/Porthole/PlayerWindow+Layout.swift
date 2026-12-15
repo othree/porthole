@@ -135,44 +135,12 @@ extension PlayerWindowController {
         reconnect()
     }
 
-    // The Mac going to sleep and its screens going dark are announced separately, and so are
-    // the two halves of waking up. `asleep` makes each pair count once.
-    @objc func displayWentToSleep() {
-        guard !asleep else { return }
-        asleep = true
-        stream.pause()
-        player?.pause()
-        if youtubeMode == .embedded {
-            postToEmbeddedPlayer(#"[["pauseVideo",[]]]"#)
-        }
-    }
-
-    @objc func displayWokeUp() {
-        guard asleep else { return }
-        asleep = false
-        // What the user paused stays paused.
-        guard panel.isVisible, !isPaused else { return }
-        stream.resumeIfPaused()
-        if let player {
-            if nativeIsLive {
-                // A broadcast is far behind after a sleep; start over at its newest point.
-                startSource()
-            } else {
-                // A video carries on where it stopped.
-                player.play()
-            }
-        } else if youtubeMode == .embedded {
-            postToEmbeddedPlayer(#"[["playVideo",[]]]"#)
-        }
-    }
-
-
     // MARK: - Dragging
 
     func dragBegan() {
         dragStart = (NSEvent.mouseLocation, panel.frame.origin)
         dragMoved = false
-        guard config.pressToZoom else { return }
+        guard config.holdZoom != .off else { return }
         // A press that stays put this long is a hold, not the start of a click or a drag.
         let timer = DispatchWorkItem { [weak self] in self?.beginZoom() }
         zoomTimer = timer
@@ -186,9 +154,9 @@ extension PlayerWindowController {
     /// Shows the window larger, over whatever is around it, until the button is let go.
     func beginZoom() {
         zoomTimer = nil
-        guard frameBeforeZoom == nil, dragStart != nil, !dragMoved, let screen = currentScreen() else { return }
+        guard frameBeforeZoom == nil, dragStart != nil, !dragMoved,
+              let cells = config.holdZoom.cells, let screen = currentScreen() else { return }
         let area = screen.widgetArea
-        let cells = config.widgetSize.magnified
         var size = spec.size(columns: cells.columns, rows: cells.rows)
         // A small screen shows as much as it has room for.
         size.width = min(size.width, area.width)
@@ -220,14 +188,18 @@ extension PlayerWindowController {
 
     private func setFrame(_ frame: CGRect, animated: Bool) {
         guard animated else {
+            targetFrame = nil
             panel.setFrame(frame, display: true)
             return panel.invalidateShadow()
         }
+        targetFrame = frame
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.12
             panel.animator().setFrame(frame, display: true)
         }, completionHandler: { [weak self] in
-            self?.panel.invalidateShadow()
+            guard let self else { return }
+            if self.targetFrame == frame { self.targetFrame = nil }
+            self.panel.invalidateShadow()
         })
     }
 

@@ -3,8 +3,9 @@ import Foundation
 /// What the text in a window's address field turns out to be.
 public enum StreamSource: Equatable, Sendable {
     case empty
-    /// A camera stream, played by the built-in RTSP client.
-    case rtsp(URL)
+    /// A camera stream, played by the built-in RTSP client. `alternates` are other addresses
+    /// of the same camera, in other resolutions; the app plays whichever suits the window.
+    case rtsp(URL, alternates: [URL] = [])
     /// A YouTube video or live stream. `page` is the address to look the stream up with;
     /// `embed` is YouTube's embedded player for the same video, used when that fails.
     /// A channel's live page addressed by @handle has no embedded player: `embed` is nil,
@@ -14,9 +15,25 @@ public enum StreamSource: Equatable, Sendable {
     case web(URL)
     case invalid
 
+    /// Every address of a camera, the one written first leading.
+    public var cameraURLs: [URL] {
+        if case .rtsp(let url, let alternates) = self { return [url] + alternates }
+        return []
+    }
+
     public static func parse(_ text: String) -> StreamSource {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
+        // Several camera addresses on one line are the same camera in several resolutions.
+        let words = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
+        if words.count > 1 {
+            var urls: [URL] = []
+            for word in words {
+                guard case .rtsp(let url, _) = parse(word) else { return .invalid }
+                if !urls.contains(url) { urls.append(url) }
+            }
+            return .rtsp(urls[0], alternates: Array(urls.dropFirst()))
+        }
         guard var components = URLComponents(string: trimmed),
               let scheme = components.scheme?.lowercased(),
               let host = components.host?.lowercased(), !host.isEmpty
@@ -24,7 +41,7 @@ public enum StreamSource: Equatable, Sendable {
 
         switch scheme {
         case "rtsp":
-            return components.url.map(StreamSource.rtsp) ?? .invalid
+            return components.url.map { .rtsp($0) } ?? .invalid
         case "rtsps":
             // UniFi Protect hands out rtsps://host:7441/alias?enableSrtp; the same stream is
             // served unencrypted as rtsp://host:7447/alias, which the built-in client can play.
@@ -35,7 +52,7 @@ public enum StreamSource: Equatable, Sendable {
             // Only Protect's own switch is dropped. Other cameras put access tokens in the query.
             let kept = (components.queryItems ?? []).filter { $0.name.lowercased() != "enablesrtp" }
             components.queryItems = kept.isEmpty ? nil : kept
-            return components.url.map(StreamSource.rtsp) ?? .invalid
+            return components.url.map { .rtsp($0) } ?? .invalid
         case "http", "https":
             guard let url = components.url else { return .invalid }
             if let (embed, page) = youtubeURLs(host: host, components: components) {
@@ -149,5 +166,22 @@ public enum StreamSource: Equatable, Sendable {
             URLQueryItem(name: "rel", value: "0"),
         ]
         return components.url
+    }
+}
+
+/// Choosing among the addresses of one camera.
+public enum CameraQuality {
+    /// The address to play in a window that shows `needed` pixel rows of picture: the least
+    /// detailed one that still covers them, or the most detailed there is.
+    ///
+    /// - Parameter heights: the picture height of each address, nil where it is not known yet.
+    /// - Returns: an index into `heights`; nil when nothing is known, and the caller keeps what it has.
+    public static func pick(heights: [Int?], needed: Int) -> Int? {
+        let known = heights.enumerated().compactMap { index, height in height.map { (index, $0) } }
+        guard !known.isEmpty else { return nil }
+        // A picture a little smaller than the window still looks the same.
+        let enough = known.filter { Double($0.1) >= Double(needed) * 0.9 }
+        if let best = enough.min(by: { $0.1 < $1.1 }) { return best.0 }
+        return known.max(by: { $0.1 < $1.1 })?.0
     }
 }

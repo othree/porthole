@@ -20,6 +20,7 @@ import time
 parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 parser.add_argument("--codec", choices=["h264", "h265"], default="h264")
 parser.add_argument("--port", type=int, default=8554)
+parser.add_argument("--width", type=int, default=1280, help="picture width; run two with different widths and ports to act as one camera's two streams")
 parser.add_argument("--input", help="video file to play instead of colour bars")
 parser.add_argument("--seconds", type=int, default=20, help="length of the loop")
 args = parser.parse_args()
@@ -38,7 +39,7 @@ def encode():
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-re", *source, "-t", str(args.seconds),
         "-an", "-c:v", encoder, "-preset", "ultrafast", "-g", "30", "-bf", "0", "-b:v", "3M",
-        "-pix_fmt", "yuv420p", "-vf", "scale=1280:-2", "-sdp_file", "/dev/stdout",
+        "-pix_fmt", "yuv420p", "-vf", f"scale={args.width}:-2", "-sdp_file", "/dev/stdout",
         "-f", "rtp", f"rtp://127.0.0.1:{rtp_port}?pkt_size=1400",
     ]
     print(f"Encoding {args.seconds} seconds of {args.codec} video (takes {args.seconds} seconds)...", flush=True)

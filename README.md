@@ -58,6 +58,7 @@ The sidebar lists **一般** (General) and each window. A window has three pages
 | Address | Result |
 | --- | --- |
 | `rtsp://…` or Protect's `rtsps://…:7441/…?enableSrtp` | A camera. The Protect form is rewritten to `rtsp://…:7447/…`. |
+| Several camera addresses on one line, separated by spaces | The same camera in several resolutions. The app measures each one and plays whichever suits the size of the window, including while it is held enlarged, changing over without a gap. |
 | A YouTube video or live URL (`watch?v=`, `youtu.be/`, `/live/`, `@handle/live`) | That video. A video that is not live repeats forever. |
 | A YouTube channel (`youtube.com/@handle`, `/channel/UC…`) | Every live stream the channel has on air; one plays, the picker offers the rest. Needs yt-dlp. |
 | Several lines, one address each | A list. Any of the above can be mixed, channels included. Text after an address is its name. |
