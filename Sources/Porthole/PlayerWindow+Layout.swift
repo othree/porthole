@@ -38,6 +38,7 @@ extension PlayerWindowController {
 
     /// Resizes to the current widget size, keeping the window by the same screen corner.
     func applySize() {
+        endZoom(animated: false)
         let size = spec.size(config.widgetSize)
         guard let screen = currentScreen() else { return }
         let position = StickyPosition(frame: panel.frame, area: screen.widgetArea)
@@ -171,15 +172,75 @@ extension PlayerWindowController {
     func dragBegan() {
         dragStart = (NSEvent.mouseLocation, panel.frame.origin)
         dragMoved = false
+        guard config.pressToZoom else { return }
+        // A press that stays put this long is a hold, not the start of a click or a drag.
+        let timer = DispatchWorkItem { [weak self] in self?.beginZoom() }
+        zoomTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDelay, execute: timer)
+    }
+
+    // MARK: - Holding for a closer look
+
+    static let holdDelay: TimeInterval = 0.3
+
+    /// Shows the window larger, over whatever is around it, until the button is let go.
+    func beginZoom() {
+        zoomTimer = nil
+        guard frameBeforeZoom == nil, dragStart != nil, !dragMoved, let screen = currentScreen() else { return }
+        let area = screen.widgetArea
+        let cells = config.widgetSize.magnified
+        var size = spec.size(columns: cells.columns, rows: cells.rows)
+        // A small screen shows as much as it has room for.
+        size.width = min(size.width, area.width)
+        size.height = min(size.height, area.height)
+        // Grow away from the screen corner the window sits by, then stay on the screen.
+        let position = StickyPosition(frame: panel.frame, area: area)
+        var origin = position.origin(size: size, in: area)
+        origin.x = max(area.minX, min(origin.x, area.maxX - size.width))
+        origin.y = max(area.minY, min(origin.y, area.maxY - size.height))
+        frameBeforeZoom = panel.frame
+        // Over the other windows, this app's included.
+        panel.level = .popUpMenu
+        setFrame(CGRect(origin: origin, size: size), animated: true)
+        updatePreferredResolution()
+    }
+
+    /// Puts the window back as it was. Returns true when it had been shown larger.
+    @discardableResult
+    func endZoom(animated: Bool = true) -> Bool {
+        zoomTimer?.cancel()
+        zoomTimer = nil
+        guard let frame = frameBeforeZoom else { return false }
+        frameBeforeZoom = nil
+        setFrame(frame, animated: animated)
+        applyLevel()
+        updatePreferredResolution()
+        return true
+    }
+
+    private func setFrame(_ frame: CGRect, animated: Bool) {
+        guard animated else {
+            panel.setFrame(frame, display: true)
+            return panel.invalidateShadow()
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.12
+            panel.animator().setFrame(frame, display: true)
+        }, completionHandler: { [weak self] in
+            self?.panel.invalidateShadow()
+        })
     }
 
     func dragContinued(with event: NSEvent) {
-        guard let dragStart else { return }
+        // A window held for a closer look stays where it is.
+        guard frameBeforeZoom == nil, let dragStart else { return }
         let mouse = NSEvent.mouseLocation
         let delta = CGPoint(x: mouse.x - dragStart.mouse.x, y: mouse.y - dragStart.mouse.y)
         // Ignore the tiny movement of an ordinary click.
         if !dragMoved, abs(delta.x) < 3, abs(delta.y) < 3 { return }
         dragMoved = true
+        zoomTimer?.cancel()
+        zoomTimer = nil
 
         var frame = panel.frame
         frame.origin = CGPoint(x: dragStart.origin.x + delta.x, y: dragStart.origin.y + delta.y)
@@ -203,6 +264,8 @@ extension PlayerWindowController {
     func dragEnded() -> Bool {
         overlay.hide()
         dragStart = nil
+        // Letting go of a held window is neither a click nor a move.
+        if endZoom() { return true }
         guard dragMoved else { return false }
         savePosition()
         return true

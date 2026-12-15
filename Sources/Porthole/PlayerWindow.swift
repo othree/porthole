@@ -46,6 +46,10 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     let overlay = GridOverlayController()
     var dragStart: (mouse: CGPoint, origin: CGPoint)?
     var dragMoved = false
+    /// Waiting to see whether a press is a hold.
+    var zoomTimer: DispatchWorkItem?
+    /// While the window is shown larger: the frame to go back to.
+    var frameBeforeZoom: CGRect?
     /// Present while the window shows a web page or YouTube's embedded player.
     var webView: WKWebView?
     /// Present while a YouTube stream found by yt-dlp is playing in the system player.
@@ -288,6 +292,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     func close() {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        endZoom(animated: false)
         sourceGeneration += 1
         listGeneration += 1
         listTimer?.invalidate()

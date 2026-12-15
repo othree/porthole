@@ -78,3 +78,12 @@ private let spec = GridSpec()
     let origin = position.origin(size: size, in: area)
     #expect(area.contains(CGRect(origin: origin, size: size)))
 }
+
+@Test func heldWindowsGrowToTheNextUsefulSize() {
+    #expect(WidgetSize.small.magnified == (4, 2))
+    #expect(WidgetSize.medium.magnified == (4, 2))
+    #expect(WidgetSize.large.magnified == (6, 3))
+    #expect(WidgetSize.extraLarge.magnified == (6, 3))
+    // 6×3 cells at the measured pitch.
+    #expect(GridSpec().size(columns: 6, rows: 3) == CGSize(width: 1064, height: 524))
+}

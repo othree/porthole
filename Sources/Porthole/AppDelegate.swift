@@ -112,6 +112,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
+        // PORTHOLE_HOLD=from,to presses and holds every window between those seconds, for testing.
+        if let times = TestHooks.value("PORTHOLE_HOLD")?.split(separator: ",").compactMap({ Double($0) }), times.count == 2 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + times[0]) { [self] in
+                players.values.forEach { $0.dragBegan() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + times[1]) { [self] in
+                players.values.forEach { $0.dragEnded() }
+            }
+        }
         // `Porthole --settings` opens the settings window, on the page named by PORTHOLE_SETTINGS_PAGE, for screenshots.
         if TestHooks.flag("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
@@ -531,6 +540,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ActionItem("顯示串流資訊", checked: window.showInfo) { [self] in
             settings.update(id) { $0.showInfo.toggle() }
             player.applyShowInfo()
+        })
+        menu.addItem(ActionItem("按住放大", checked: window.pressToZoom) { [self] in
+            settings.update(id) { $0.pressToZoom.toggle() }
         })
         menu.addItem(ActionItem("設定此視窗…") { [self] in openSettings(selecting: id) })
         menu.addItem(ActionItem("移除此視窗…") { [self] in remove(id) })

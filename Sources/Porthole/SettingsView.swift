@@ -670,6 +670,8 @@ struct SettingsView: View {
                     }
                     Toggle("顯示在所有桌面", isOn: model.binding(id, \.allDesktops))
                     Toggle("顯示串流資訊", isOn: model.binding(id, \.showInfo))
+                    Toggle("按住放大", isOn: model.binding(id, \.pressToZoom))
+                        .help("按住滑鼠不放，視窗會暫時放大（1×1、2×1 → 4×2；2×2、4×2 → 6×3），放開就復原")
                 }
                 Section("聲音（YouTube）") {
                     Toggle("靜音", isOn: model.binding(id, \.muted))

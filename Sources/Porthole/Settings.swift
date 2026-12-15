@@ -50,6 +50,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var allDesktops = true
     /// Show the resolution and bitrate in a corner of the window.
     var showInfo = false
+    /// Holding the mouse button down on the window shows it larger until the button is let go.
+    var pressToZoom = true
     /// The screen the window was last on.
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
@@ -82,6 +84,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         widgetSize = try values.decodeIfPresent(WidgetSize.self, forKey: .widgetSize) ?? .medium
         fillMode = try values.decodeIfPresent(FillMode.self, forKey: .fillMode) ?? .fill
         showInfo = try values.decodeIfPresent(Bool.self, forKey: .showInfo) ?? false
+        pressToZoom = try values.decodeIfPresent(Bool.self, forKey: .pressToZoom) ?? true
         paused = try values.decodeIfPresent(Bool.self, forKey: .paused) ?? false
         allDesktops = try values.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? true
         level = try values.decodeIfPresent(WindowLevelMode.self, forKey: .level) ?? .floating
