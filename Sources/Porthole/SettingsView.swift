@@ -500,19 +500,34 @@ struct SettingsView: View {
     }
 
     /// Help text: a quiet block with an info symbol, set apart from the controls it explains.
+    /// Each line of `text` is a paragraph, with a little air between them. A paragraph that
+    /// opens with a short label and a full-width colon gets the label set in a stronger weight.
     private func caption(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        let paragraphs = text.split(separator: "\n").map(String.init)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "info.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                    helpParagraph(paragraph)
+                        .font(.caption)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer(minLength: 0)
         }
         .padding(10)
         .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func helpParagraph(_ paragraph: String) -> Text {
+        if let colon = paragraph.firstIndex(of: "："), paragraph.distance(from: paragraph.startIndex, to: colon) <= 8 {
+            return Text(paragraph[...colon]).fontWeight(.semibold).foregroundStyle(.primary)
+                + Text(paragraph[paragraph.index(after: colon)...]).foregroundStyle(.secondary)
+        }
+        return Text(paragraph).foregroundStyle(.secondary)
     }
 
     // MARK: - General
@@ -522,7 +537,10 @@ struct SettingsView: View {
             Section("視窗") {
                 Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
                 Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
-                caption("視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。聲音開著的視窗不會被暫停。")
+                caption("""
+                視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
+                聲音開著的視窗不會被暫停。
+                """)
             }
             Section("啟動") {
                 if model.canLaunchAtLogin {
@@ -543,7 +561,10 @@ struct SettingsView: View {
                     Button(model.ytdlpInstalled ? "立即更新" : "安裝") { model.installOrUpdateYTDLP() }
                         .disabled(model.ytdlpBusy)
                 }
-                caption("有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。app 每天自動檢查更新。")
+                caption("""
+                有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。
+                app 每天自動檢查更新。
+                """)
             }
         }
         .formStyle(.grouped)
@@ -582,7 +603,12 @@ struct SettingsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
             Button("選擇清單檔案…") { model.chooseListFile(for: id) }
                 .controlSize(.small)
-            caption("攝影機：貼 Protect 的 RTSPS 網址，rtsps://…:7441/…?enableSrtp 會自動改用 rtsp://…:7447/…。\nYouTube：影片或直播的網址；貼頻道網址（youtube.com/@帳號）會列出頻道所有直播。也可以貼任何 https:// 網頁。\n清單：一行一個網址（頻道、影片、攝影機可以混用），網址後面可以空一格寫名稱。也可以填一個 .txt 或 .md 清單檔案的路徑。雙擊視窗可以選台，播完自動換下一個。")
+            caption("""
+            攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。
+            YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
+            網頁：任何 https:// 網址。
+            清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
+            """)
             caption("名稱和網址要按「儲存並連線」才會生效。")
                 .padding(.top, 4)
         }
@@ -671,7 +697,11 @@ struct SettingsView: View {
                         .labelsHidden()
                         .frame(maxWidth: 220)
                 }
-                caption("還沒有這個瀏覽器的 profile 清單：\(problem)。\n按「讀取 profile 清單…」，在跳出的視窗裡選「Local State」檔案並按「讀取」，就只授權這一個檔案、這一次；清單會記下來，之後不用再讀。\n也可以自己填 profile 的資料夾名稱（在瀏覽器開 chrome://version，看「設定檔路徑」最後一段）。")
+                caption("""
+                \(problem)
+                讀取清單：按「讀取 profile 清單…」，在跳出的視窗選「Local State」檔案。只授權這一個檔案、這一次，清單會記下來。
+                自己填：填 profile 的資料夾名稱。在瀏覽器開 chrome://version，「設定檔路徑」的最後一段就是。
+                """)
             }
             if !profiles.isEmpty {
                 Picker("Profile", selection: $model.items[index].doubleClick.profile) {
@@ -696,7 +726,12 @@ struct SettingsView: View {
                 get: { model.items[index].doubleClick.confirm ?? false },
                 set: { model.items[index].doubleClick.confirm = $0 ? true : nil }
             ))
-            caption("填網址或檔案路徑，會用選擇的 app 開啟；沒選 app 就用系統預設的。其他文字會當成啟動參數傳給 app。\n都留空時：頻道和清單視窗雙擊會開選台視窗，YouTube 視窗會開啟影片頁面，其他視窗沒有作用。\n這一頁要按「儲存並連線」才會生效。")
+            caption("""
+            網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。
+            其他文字：當成啟動參數傳給選擇的 app。
+            都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。
+            這一頁要按「儲存並連線」才會生效。
+            """)
         }
     }
 }

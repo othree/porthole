@@ -200,6 +200,8 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
         return (bundleID, file)
     }
 
+    private static var reported = Set<String>()
+
     private static var remembered: [String: [BrowserProfile]] {
         get { Preferences.browserProfiles.flatMap { try? JSONDecoder().decode([String: [BrowserProfile]].self, from: $0) } ?? [:] }
         set { Preferences.browserProfiles = try? JSONEncoder().encode(newValue) }
@@ -211,7 +213,7 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
         guard let (bundleID, file) = localState(forAppAt: appPath) else { return Lookup() }
         do {
             let profiles = parse(localState: try Data(contentsOf: file))
-            guard !profiles.isEmpty else { return Lookup(problem: "在 \(file.path) 裡找不到 profile 清單") }
+            guard !profiles.isEmpty else { return Lookup(problem: "這個瀏覽器的設定檔裡找不到 profile 清單。") }
             if remembered[bundleID] != profiles {
                 remembered[bundleID] = profiles
             }
@@ -220,7 +222,11 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
             if let saved = remembered[bundleID], !saved.isEmpty {
                 return Lookup(profiles: saved, remembered: true)
             }
-            return Lookup(problem: "macOS 不讓 app 直接讀其他 app 的資料（\(error.localizedDescription)）")
+            // The settings ask again on every redraw; say it once.
+            if reported.insert(bundleID).inserted {
+                log("讀不到 \(file.path)：\(error.localizedDescription)")
+            }
+            return Lookup(problem: "macOS 不讓 app 直接讀其他 app 的資料，所以還沒有這個瀏覽器的 profile 清單。")
         }
     }
 
