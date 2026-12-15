@@ -99,7 +99,7 @@ YouTube 視窗找不到 yt-dlp 時，app 會從 yt-dlp 的 GitHub releases 下�
 ## 隱私與安全
 
 - **攝影機串流沒有加密。** app 用的是一般的 RTSP，影像在網路上是明文，請只在信任的網路上使用。
-- **串流網址**存在 `~/Library/Application Support/Porthole/streams.json`，只有你的帳號能讀。有攝影機的網址就能看攝影機，請比照處理這個檔案。其他設定在 app 一般的偏好設定裡。
+- **串流網址**存在 `~/Library/Application Support/Porthole/streams.json`，只有你的帳號能讀。有攝影機的網址就能看攝影機，請比照處理這個檔案。其他設定在 app 一般的偏好設定裡。記錄檔（`logs/`）會寫到視窗名稱、影片標題和攝影機的主機位址，但不含完整網址，也只留在這台 Mac 上。
 - app 自己會連的**網路位置**：你的攝影機；YouTube 與它的影片伺服器；`github.com`（yt-dlp 與它的更新）；YouTube 的 oEmbed 與圖片伺服器（標題與封面圖）。沒有任何遙測。
 
 ## 限制
@@ -143,6 +143,8 @@ Scripts/test-stream.py --port 8555         # 第二條串流，給第二個視�
 ### 除錯
 
 - 選單的「除錯訊息」顯示每個視窗的連線過程、編碼、解析度、幀率與位元率。用 `--debug` 啟動會直接開啟它。
+- 同樣的記錄也寫在 `~/Library/Application Support/Porthole/logs/`（最多兩個 1 MB 的檔案，只有你的帳號能讀），除錯視窗的「記錄檔」按鈕會在 Finder 打開。
+- app 上次沒有正常結束時，選單會出現「⚠︎ 上次異常結束…」，可以打開 macOS 的當機報告（如果有）和結束前的記錄。回報問題時附上這兩個檔案最有幫助。
 - `PORTHOLE_URL` 可以在單次執行時蓋過已儲存的網址，多個用逗號分隔。
 - `swift run rtsp-probe 'rtsp://host:7447/alias' 5` 會印出編碼、解析度，以及 5 秒內解出幾個影格。
 

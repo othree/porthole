@@ -1,6 +1,7 @@
 import AppKit
 
-/// Keeps the most recent log lines in memory for the debug window. Nothing is written to disk.
+/// Keeps the most recent log lines in memory for the debug window. Every line also goes to
+/// the log file (see `LogFile`).
 final class DebugLog {
     static let shared = DebugLog()
     static let limit = 2000
@@ -16,6 +17,7 @@ final class DebugLog {
     /// Safe to call from any thread.
     func add(_ message: String) {
         let now = Date()
+        LogFile.write(message, at: now)
         DispatchQueue.main.async { [self] in
             let line = "\(formatter.string(from: now))  \(message)"
             lines.append(line)
@@ -85,11 +87,13 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
 
         let copy = NSButton(title: "拷貝全部", target: self, action: #selector(copyAll))
         let clear = NSButton(title: "清除", target: self, action: #selector(clearAll))
+        let files = NSButton(title: "記錄檔", target: self, action: #selector(showLogFiles))
+        files.toolTip = "在 Finder 顯示存下來的記錄，包括上次結束前的"
         for button in [copy, clear] {
             button.controlSize = .small
             button.bezelStyle = .rounded
         }
-        let buttons = NSStackView(views: [copy, clear])
+        let buttons = NSStackView(views: [files, copy, clear])
         buttons.spacing = 8
         let content = NSView()
         for view in [summary, buttons, scroll] as [NSView] {
@@ -169,6 +173,11 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
     @objc private func copyAll() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(DebugLog.shared.lines.joined(separator: "\n"), forType: .string)
+    }
+
+    @objc private func showLogFiles() {
+        LogFile.flush()
+        NSWorkspace.shared.activateFileViewerSelecting([LogFile.current])
     }
 
     @objc private func clearAll() {

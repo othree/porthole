@@ -48,6 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var trafficCounters: [UUID: Int64] = [:]
     private var quitSignals: [DispatchSourceSignal] = []
     private var quitting = false
+    /// The last run, if it ended without quitting. Shown in the menu until looked at.
+    private var lastRunProblem: RunRecord.Problem?
 
     /// Keeps the picture each window is showing, to have something to show the next time
     /// the app starts, while the streams are being connected to again.
@@ -66,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             answered = true
             Poster.finishWriting()
             log("結束，留下各視窗最後的畫面")
+            RunRecord.end()
+            LogFile.flush()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         group.notify(queue: .main, execute: answer)
@@ -83,7 +87,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var debugWindow = DebugWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        log("Porthole 啟動，\(settings.windows.count) 個視窗")
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "開發版"
+        log("Porthole \(version) 啟動，\(settings.windows.count) 個視窗")
+        lastRunProblem = RunRecord.begin()
+        if let problem = lastRunProblem {
+            log("⚠︎ \(problem.summary)" + (problem.report.map { "。當機報告：\($0.lastPathComponent)" } ?? ""))
+        }
         NSApp.mainMenu = makeMainMenu()
         Installer.restoreLoginItem()
         // Once the windows are up, offer to move the app to the Applications folder.
@@ -167,6 +176,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + times[1]) { [self] in
                 players.values.forEach { $0.dragEnded() }
+            }
+        }
+        // PORTHOLE_CRASH_AT=seconds crashes the app on purpose, to test what the next launch says.
+        if let seconds = TestHooks.value("PORTHOLE_CRASH_AT").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+                log("故意當掉（測試）")
+                LogFile.flush()
+                fatalError("PORTHOLE_CRASH_AT")
             }
         }
         // PORTHOLE_DARK=from,to acts as if the screen were locked between those seconds, for testing.
@@ -280,6 +297,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if kept.count != titles.count {
             Preferences.streamTitles = kept
             log("清掉 \(titles.count - kept.count) 個用不到的串流標題")
+        }
+    }
+
+    /// Explains how the last run ended, and offers what is known: the crash report, the log.
+    private func showLastRunProblem(_ problem: RunRecord.Problem) {
+        lastRunProblem = nil
+        let alert = NSAlert()
+        alert.messageText = "Porthole 上次沒有正常結束"
+        alert.informativeText = problem.summary + "。" + (problem.report == nil
+            ? "沒有找到 macOS 的當機報告。結束前的記錄留在記錄檔裡。"
+            : "macOS 留下了當機報告，結束前的記錄也留在記錄檔裡。回報問題時附上這兩個檔案會很有幫助。")
+        if problem.report != nil { alert.addButton(withTitle: "顯示當機報告") }
+        alert.addButton(withTitle: "顯示記錄檔")
+        alert.addButton(withTitle: "關閉")
+        NSApp.activate(ignoringOtherApps: true)
+        let answer = alert.runModal()
+        LogFile.flush()
+        switch (problem.report, answer) {
+        case (let report?, .alertFirstButtonReturn):
+            NSWorkspace.shared.activateFileViewerSelecting([report])
+        case (nil, .alertFirstButtonReturn), (.some, .alertSecondButtonReturn):
+            NSWorkspace.shared.activateFileViewerSelecting([LogFile.current])
+        default:
+            break
         }
     }
 
@@ -523,6 +564,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(ActionItem("設定…", key: ",") { [self] in openSettings() })
+        if let problem = lastRunProblem {
+            menu.addItem(ActionItem("⚠︎ 上次異常結束…") { [self] in showLastRunProblem(problem) })
+        }
         menu.addItem(ActionItem("除錯訊息") { [self] in openDebugWindow() })
         menu.addItem(.separator())
         menu.addItem(ActionItem("結束 Porthole", key: "q") { NSApp.terminate(nil) })

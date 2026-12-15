@@ -99,7 +99,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 ## Privacy and security
 
 - **Camera streams are not encrypted.** The app uses plain RTSP, so video crosses the network in the clear. Use it on a network you trust.
-- **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. Everything else is in the app's ordinary preferences.
+- **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. Everything else is in the app's ordinary preferences. The log files (`logs/`) mention window names, video titles and camera hosts, but not full addresses, and stay on this Mac.
 - **Network connections** the app makes on its own: to your cameras; to YouTube and its video servers; to `github.com` for yt-dlp and its updates; and to YouTube's oEmbed endpoint and image server for titles and cover images. There is no telemetry.
 
 ## Limitations
@@ -143,6 +143,8 @@ It needs ffmpeg and accepts connections from this Mac only.
 ### Debugging
 
 - **除錯訊息** (Debug log) in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Launching with `--debug` opens it at once.
+- The same log is written to `~/Library/Application Support/Porthole/logs/` (at most two files of 1 MB, readable by your account only); the debug window's 記錄檔 button shows it in Finder.
+- When the app did not quit normally last time, the menu shows 「⚠︎ 上次異常結束…」, which leads to macOS's crash report, if there is one, and the log from before the end. Those two files are the most useful thing to attach to a bug report.
 - `PORTHOLE_URL` overrides the saved addresses for one run; separate several with commas.
 - `swift run rtsp-probe 'rtsp://host:7447/alias' 5` prints the codec, resolution and how many frames were decoded in 5 seconds.
 
