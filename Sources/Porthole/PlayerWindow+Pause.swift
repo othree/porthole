@@ -151,6 +151,8 @@ extension PlayerWindowController {
     /// notices only tell of changes; an app started while the screen is off would never hear.
     static func currentDarkReasons() -> Set<DarkReason> {
         var reasons: Set<DarkReason> = []
+        // `--ignore-screen`: for testing while the screen is off.
+        if TestHooks.flag("--ignore-screen") { return reasons }
         var count: UInt32 = 0
         var displays = [CGDirectDisplayID](repeating: 0, count: 16)
         if CGGetOnlineDisplayList(16, &displays, &count) == .success, count > 0,

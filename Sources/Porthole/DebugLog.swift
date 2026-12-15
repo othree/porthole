@@ -33,7 +33,14 @@ final class DebugLog {
 
 func log(_ message: String) {
     DebugLog.shared.add(message)
+    // `--log-stdout`: for testing when the screen, and so the debug window, cannot be seen.
+    if logToStandardOutput {
+        print(message)
+        fflush(stdout)
+    }
 }
+
+private let logToStandardOutput = TestHooks.flag("--log-stdout")
 
 /// A small window that shows the log and a live summary of the stream.
 final class DebugWindowController: NSObject, NSWindowDelegate {

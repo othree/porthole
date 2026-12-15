@@ -123,6 +123,16 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         didSet { if autoPaused != oldValue { applyShowInfo() } }
     }
     var hideCheck: DispatchWorkItem?
+    /// Stopped for want of a network; the network's return starts it again.
+    var waitingForNetwork = false
+    /// The web page failed to load, or its process ended.
+    var webLoadFailed = false
+    var webRetryDelay: TimeInterval = 30
+    var stallTimer: Timer?
+    /// On the uptime clock: since when the system player has waited for data.
+    var stalledSince: TimeInterval?
+    /// On the uptime clock: since when the window has been on YouTube's embedded player.
+    var fallbackSince: TimeInterval?
     /// Set while a stream address remembered from an earlier lookup is being tried.
     var rememberedPage: URL?
     /// The picture kept from the last run, shown while the stream is connected to again.
@@ -212,6 +222,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
             self, selector: #selector(visibilityChanged), name: Self.zoomEnded, object: nil
         )
         NotificationCenter.default.addObserver(
+            self, selector: #selector(networkCameBack), name: NetworkWatch.cameBack, object: nil
+        )
+        NotificationCenter.default.addObserver(
             self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: panel
         )
         // Every way the screen stops being looked at, each with the notice that it is over.
@@ -279,6 +292,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         guard panel.isVisible else { return }
         startPaused = false
         nativeFailures = 0
+        webRetryDelay = 30
         skipped = 0
         // Fetch the channels' lists again, and look the stream up afresh.
         listsAreStale = true

@@ -16,6 +16,9 @@ extension PlayerWindowController {
         let name = config.name
         stopNative()
         current.source = source
+        waitingForNetwork = false
+        webLoadFailed = false
+        fallbackSince = nil
         idle = false
         autoPaused = false
         defer { updatePauseButton() }
@@ -68,6 +71,10 @@ extension PlayerWindowController {
             stream.stop()
             videoView.setWebView(nil)
             webView = nil
+            if !NetworkWatch.shared.isOnline {
+                // Asking now could only fail, and a failure here means the fallback.
+                return waitForNetwork()
+            }
             if let kept = YTDLP.shared.rememberedStream(for: page) {
                 // Looked up not long ago: play that, and look it up again only if it fails.
                 log("[\(name)] 用上次查到的串流，不重新查詢")
@@ -97,7 +104,10 @@ extension PlayerWindowController {
                     }
                 case .failure(let error):
                     log("[\(name)] \(error.localizedDescription)")
-                    if self.inPlaylist {
+                    if !NetworkWatch.shared.isOnline {
+                        // The network went while asking: nothing wrong with the stream.
+                        self.waitForNetwork()
+                    } else if self.inPlaylist {
                         self.advance()
                     } else {
                         self.showYouTubeWeb(embed, page: page)
@@ -133,6 +143,7 @@ extension PlayerWindowController {
         player.volume = Float(config.volume)
         player.isMuted = config.muted
         nativeIsLive = live
+        watchForStall(player)
         let layer = AVPlayerLayer(player: player)
         layer.videoGravity = config.fillMode == .fill ? .resizeAspectFill : .resizeAspect
         self.player = player
@@ -283,6 +294,7 @@ extension PlayerWindowController {
     }
 
     func stopNative() {
+        stopWatchingForStall()
         itemObservation?.invalidate()
         itemObservation = nil
         if let failureObserver {
@@ -306,6 +318,7 @@ extension PlayerWindowController {
     /// page that cannot be embedded, the page itself.
     func showYouTubeWeb(_ embed: URL?, page: URL) {
         videoView.showMessage(nil)
+        fallbackSince = ProcessInfo.processInfo.systemUptime
         guard let embed else {
             log("[\(config.name)] 這個網址無法內嵌，直接顯示 YouTube 頁面")
             youtubeMode = .page
@@ -340,6 +353,10 @@ extension PlayerWindowController {
     // The embedded player ignores commands until it has loaded, and gives no simple signal
     // for that, so the volume is sent a few times after the page finishes loading.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if self.webView === webView {
+            webLoadFailed = false
+            webRetryDelay = 30
+        }
         for delay in [1.0, 3.0, 6.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
                 guard let self, let webView, self.webView === webView else { return }

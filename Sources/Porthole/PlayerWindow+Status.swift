@@ -34,7 +34,9 @@ extension PlayerWindowController {
     var statusBadge: (symbol: String, text: String) {
         guard panel.isVisible else { return ("eye.slash", "已隱藏") }
         if userPaused { return ("waveform.slash", "已暫停") }
-        if autoPaused { return ("moon.zzz", "看不到視窗，自動暫停中") }
+        if autoPaused { return ("moon.zzz", darkReasons.isEmpty ? "看不到視窗，自動暫停中" : "螢幕看不到，自動暫停中") }
+        if waitingForNetwork { return ("wifi.slash", "等待網路連線") }
+        if webLoadFailed { return ("exclamationmark.triangle", "網頁載入失敗，稍後重試") }
         if idle { return ("exclamationmark.triangle", "沒有可播放的串流") }
         if let player {
             return player.timeControlStatus == .playing ? ("play.fill", "播放中") : ("hourglass", "緩衝中")
@@ -59,7 +61,10 @@ extension PlayerWindowController {
             return "\(config.name)：已暫停"
         }
         if autoPaused {
-            return "\(config.name)：看不到視窗，自動暫停中"
+            return "\(config.name)：\(darkReasons.isEmpty ? "看不到視窗" : "螢幕看不到")，自動暫停中"
+        }
+        if waitingForNetwork {
+            return "\(config.name)：等待網路連線"
         }
         if idle || (inPlaylist && current.source == .empty) {
             return "\(config.name)：沒有播放中的串流（清單 \(choices.count) 個）"

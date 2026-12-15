@@ -124,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pruneStreamTitles()
         syncWindows()
         YTDLP.shared.updateIfDue()
+        NetworkWatch.shared.start()
+        // Windows that fell back on the embedded player try the system player again now and then.
+        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.players.values.forEach { $0.retryNativeIfLongOnFallback() }
+        }
         // Keep yt-dlp current while the app stays open for days.
         Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in YTDLP.shared.updateIfDue() }
         if !settings.windows.isEmpty, settings.windows.allSatisfy({ settings.url(for: $0.id).isEmpty }) {
