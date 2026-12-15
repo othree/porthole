@@ -50,7 +50,13 @@ public enum StreamPlan: Equatable, Sendable {
         guard let first = lines.first else { return .single(.empty) }
         if lines.count == 1 {
             if let file = fileURL(first) { return .file(file) }
-            return channel(first).map(StreamPlan.channel) ?? .single(StreamSource.parse(first))
+            if let channel = channel(first) { return .channel(channel) }
+            let source = StreamSource.parse(first)
+            // A name after the address, as in a list, is allowed and ignored: the window has its own.
+            if source == .invalid, let entry = entry(inLine: first), entry.source != .invalid {
+                return entry.channel.map(StreamPlan.channel) ?? .single(entry.source)
+            }
+            return .single(source)
         }
         return .list(lines.map { line in
             // A line with no address in it is kept, so the mistake can be reported.
@@ -86,9 +92,10 @@ public enum StreamPlan: Equatable, Sendable {
             }
         }
         if numbered.count == 1, let only = numbered.first {
+            let name = entry(inLine: only.text)?.name
             switch parse(only.text) {
-            case .single(let source): return [Line(number: only.number, kind: kind(source), name: nil)]
-            case .channel: return [Line(number: only.number, kind: .channel, name: nil)]
+            case .single(let source): return [Line(number: only.number, kind: kind(source), name: name)]
+            case .channel: return [Line(number: only.number, kind: .channel, name: name)]
             case .file: return [Line(number: only.number, kind: .file, name: nil)]
             case .list: return []
             }

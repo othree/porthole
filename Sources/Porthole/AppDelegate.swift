@@ -91,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Posters are only for paused windows; anything else in the folder is a leftover.
         // Every window may have one: paused windows show theirs until played, the others
         // show the picture they had when the app quit while they connect.
-        Poster.removeAll(except: Set(settings.windows.map(\.id)))
+        // A hidden window's would be out of date by the time it is shown.
+        Poster.removeAll(except: Set(settings.windows.filter { !$0.hidden }.map(\.id)))
         // Being told to quit from outside (an update, a logout, `kill`) is an ordinary quit,
         // so that what must be done on the way out is done.
         for number in [SIGTERM, SIGINT] {

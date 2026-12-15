@@ -249,7 +249,9 @@ func recognizesYouTubeVideoLinks(text: String) {
     // One line on its own may be things a list cannot hold.
     #expect(StreamPlan.lines(in: "~/streams.md").map(\.kind) == [.file])
     #expect(StreamPlan.lines(in: "\nrtsp://192.168.0.1:7447/a").map(\.number) == [2])
-    #expect(StreamPlan.lines(in: "rtsp://192.168.0.1:7447/a oops").map(\.kind) == [.invalid])
+    // A name after a single address is taken as a name, as it would be in a list.
+    #expect(StreamPlan.lines(in: "rtsp://192.168.0.1:7447/a 門口") == [StreamPlan.Line(number: 1, kind: .camera(qualities: 1), name: "門口")])
+    #expect(StreamPlan.lines(in: "just words").map(\.kind) == [.invalid])
     #expect(StreamPlan.lines(in: "  \n").isEmpty)
 }
 
@@ -336,4 +338,13 @@ func recognizesYouTubeVideoLinks(text: String) {
     let plain = CachedStream(url: URL(string: "https://example.com/live.m3u8")!, liveStatus: "is_live", now: now)
     #expect(plain.isUsable(at: now.addingTimeInterval(3000)))
     #expect(!plain.isUsable(at: now.addingTimeInterval(3500)))
+}
+
+@Test func aSingleLineMayEndInAName() {
+    let high = URL(string: "rtsp://192.168.0.1:7447/high")!
+    let low = URL(string: "rtsp://192.168.0.1:7447/low")!
+    #expect(StreamPlan.parse("rtsp://192.168.0.1:7447/high rtsp://192.168.0.1:7447/low 門口") == .single(.rtsp(high, alternates: [low])))
+    #expect(StreamPlan.parse("https://example.com 首頁") == .single(.web(URL(string: "https://example.com")!)))
+    #expect(StreamPlan.parse("just words") == .single(.invalid))
+    #expect(!StreamPlan.parse("just words").isValid)
 }

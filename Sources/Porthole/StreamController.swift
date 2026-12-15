@@ -63,8 +63,9 @@ final class Feed: @unchecked Sendable {
         /// Shown, and this connection has just taken over from another.
         case tookOver
         case dropped
-        /// The decoder gave up; it can only restart from a keyframe.
-        case needsKeyframe(String)
+        /// The decoder gave up; it can only restart from a keyframe. `tookOver`: this
+        /// connection has just taken over all the same.
+        case needsKeyframe(String, tookOver: Bool)
     }
 
     private let lock = NSLock()
@@ -114,7 +115,8 @@ final class Feed: @unchecked Sendable {
         if renderer.status == .failed {
             let reason = renderer.error?.localizedDescription ?? "未知錯誤"
             renderer.flush()
-            return .needsKeyframe(reason)
+            if case .tookOver = result { return .needsKeyframe(reason, tookOver: true) }
+            return .needsKeyframe(reason, tookOver: false)
         }
         renderer.enqueue(buffer)
         return result
@@ -171,8 +173,21 @@ final class StreamController {
     private var wantsPlayback = false
     /// Pixel rows of picture the window shows.
     private var neededHeight = 360
-    /// Addresses that failed lately, passed over while another one works.
-    private var avoided: Set<URL> = []
+    /// Addresses that failed lately, passed over for a while when another one works. The
+    /// value is the time, on the uptime clock, until which each is left alone.
+    private var avoidedUntil: [URL: TimeInterval] = [:]
+    private static let avoidFor: TimeInterval = 120
+
+    /// The addresses being passed over right now.
+    private var avoided: Set<URL> {
+        let now = ProcessInfo.processInfo.systemUptime
+        avoidedUntil = avoidedUntil.filter { $0.value > now }
+        return Set(avoidedUntil.keys)
+    }
+
+    private func avoid(_ url: URL) {
+        avoidedUntil[url] = ProcessInfo.processInfo.systemUptime + Self.avoidFor
+    }
     /// Picture heights found for addresses, by `Self.key(for:)`.
     private var heights = Preferences.cameraHeights
 
@@ -195,7 +210,7 @@ final class StreamController {
     func start() {
         wantsPlayback = true
         retryDelay = 1
-        avoided = []
+        avoidedUntil = [:]
         connect()
     }
 
@@ -254,7 +269,8 @@ final class StreamController {
     /// The address to play now.
     private func choose(among urls: [URL]) -> URL? {
         guard urls.count > 1 else { return urls.first }
-        if avoided.isSuperset(of: urls) { avoided = [] }
+        if avoided.isSuperset(of: urls) { avoidedUntil = [:] }
+        let avoided = avoided
         let known = urls.map { avoided.contains($0) ? nil : heights[Self.key(for: $0)] }
         if let index = CameraQuality.pick(heights: known, needed: neededHeight) {
             return urls[index]
@@ -326,13 +342,14 @@ final class StreamController {
     /// Finds out the resolution of an address that has never been played, one at a time.
     private func probeNext() {
         let urls = urls()
+        let avoided = avoided
         guard probe == nil, wantsPlayback, status == .playing, urls.count > 1,
               let url = urls.first(where: {
                   heights[Self.key(for: $0)] == nil && !avoided.contains($0) && $0 != showing?.url && $0 != replacement?.url
               }) else { return }
         let id = newID()
         guard let client = try? RTSPClient(url: url) else {
-            avoided.insert(url)
+            avoid(url)
             return probeNext()
         }
         let finish: (VideoInfo?) -> Void = { [weak self] info in
@@ -346,7 +363,7 @@ final class StreamController {
                     self.reconsider()
                 } else {
                     self.note("量不到其中一個串流的解析度，先不用它")
-                    self.avoided.insert(url)
+                    self.avoid(url)
                 }
                 self.probeNext()
             }
@@ -395,9 +412,12 @@ final class StreamController {
                 stats.count(bytes: CMSampleBufferGetTotalSampleSize(buffer))
             case .tookOver:
                 DispatchQueue.main.async { self?.promote(id) }
-            case .needsKeyframe(let reason):
+            case .needsKeyframe(let reason, let tookOver):
                 log("[\(name)] 解碼失敗：\(reason)，等待下一個關鍵影格")
                 client?.requireKeyframe()
+                if tookOver {
+                    DispatchQueue.main.async { self?.promote(id) }
+                }
             case .dropped:
                 break
             }
@@ -424,7 +444,7 @@ final class StreamController {
                     guard case .failed(let error) = state else { return }
                     if self.cancelReplacement() {
                         self.note("另一個解析度的串流接不上：\(error.localizedDescription)。維持原來的")
-                        self.avoided.insert(url)
+                        self.avoid(url)
                         return
                     }
                     // It had taken over just before failing: it fails as the connection it now is.
@@ -450,7 +470,7 @@ final class StreamController {
     private func fail(_ message: String, attempt: Int) {
         guard attempt == showingID else { return }
         // With other addresses to fall back on, the next try uses one of those.
-        if let url = showing?.url { avoided.insert(url) }
+        if let url = showing?.url { avoid(url) }
         dropConnections()
         let waiting = showingID
         let delay = retryDelay

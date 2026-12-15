@@ -154,6 +154,7 @@ extension PlayerWindowController {
     // MARK: - Holding for a closer look
 
     static let holdDelay: TimeInterval = 0.3
+    static let zoomEnded = Notification.Name("PortholeZoomEnded")
 
     /// Shows the window larger, over whatever is around it, until the button is let go.
     func beginZoom() {
@@ -185,6 +186,8 @@ extension PlayerWindowController {
         guard let frame = frameBeforeZoom else { return false }
         frameBeforeZoom = nil
         setFrame(frame, animated: animated)
+        // Windows that were under it and are still hidden get their ordinary check now.
+        NotificationCenter.default.post(name: Self.zoomEnded, object: nil)
         applyLevel()
         updatePreferredResolution()
         return true

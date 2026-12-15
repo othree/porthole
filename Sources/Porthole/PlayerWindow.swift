@@ -49,7 +49,15 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// Waiting to see whether a press is a hold.
     var zoomTimer: DispatchWorkItem?
     /// While the window is shown larger: the frame to go back to.
-    var frameBeforeZoom: CGRect?
+    var frameBeforeZoom: CGRect? {
+        didSet {
+            if (oldValue == nil) != (frameBeforeZoom == nil) {
+                Self.enlargedWindows += frameBeforeZoom == nil ? -1 : 1
+            }
+        }
+    }
+    /// How many windows are held enlarged right now.
+    static var enlargedWindows = 0
     /// The frame the window is on its way to, while it is changing size.
     var targetFrame: CGRect?
     /// Present while the window shows a web page or YouTube's embedded player.
@@ -202,6 +210,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
             self, selector: #selector(ytdlpChanged), name: YTDLP.didChange, object: nil
         )
         NotificationCenter.default.addObserver(
+            self, selector: #selector(visibilityChanged), name: Self.zoomEnded, object: nil
+        )
+        NotificationCenter.default.addObserver(
             self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: panel
         )
         // Every way the screen stops being looked at, each with the notice that it is over.
@@ -210,6 +221,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         workspace.addObserver(self, selector: #selector(screenCameBack), name: NSWorkspace.screensDidWakeNotification, object: nil)
         workspace.addObserver(self, selector: #selector(screenWentDark), name: NSWorkspace.willSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(screenCameBack), name: NSWorkspace.didWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screenWentDark), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(screenCameBack), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         let system = DistributedNotificationCenter.default()
         for (name, selector) in [
             (Self.screenLocked, #selector(screenWentDark)), (Self.screenUnlocked, #selector(screenCameBack)),

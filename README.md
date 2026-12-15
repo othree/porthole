@@ -14,7 +14,9 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 - **YouTube** live streams and videos, played by the system player when [yt-dlp](https://github.com/yt-dlp/yt-dlp) can find the stream, with YouTube's embedded player as the fallback.
 - **Channels and lists**: give a window a YouTube channel and it plays whatever the channel has on air; give it a list (typed in, or a `.txt`/`.md` file) and it rotates through it. A picker window with cover images switches between streams.
 - **Widget look**: rounded, borderless windows in the four widget sizes, snapping to the same grid macOS lays desktop widgets on.
-- **Quiet by default**: windows start muted, pause themselves when they cannot be seen, and pick a YouTube resolution no larger than the window needs.
+- **Quiet by default**: windows start muted and pause themselves when they cannot be seen; while the screen is off, locked or showing the screen saver, every window without sound pauses. YouTube is played at a resolution no larger than the window needs, and a camera with several streams is played from the smallest one that is enough.
+- **Hold to enlarge**: hold the mouse button on a window and it grows for a closer look (4×2, 6×3, 8×4 or off, per window), going back when the button is let go.
+- **Quick to start**: each window's last picture is kept on quitting and shown while the next launch connects; a YouTube stream address, once looked up, is reused until it expires.
 - **Menu bar app**: no Dock icon. The menu shows each window's state, total traffic split into local network and internet, and the app's CPU, GPU and memory use.
 
 ## Requirements

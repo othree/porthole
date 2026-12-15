@@ -19,6 +19,14 @@ extension PlayerWindowController {
         idle = false
         autoPaused = false
         defer { updatePauseButton() }
+        if !startPaused, shouldWaitForScreen(source) {
+            // A list moved on, or a lookup came back, while nobody can see the screen.
+            log("[\(name)] 螢幕看不到，等螢幕回來再播")
+            stream.pause()
+            autoPaused = true
+            pausedAt = Date()
+            return
+        }
         if startPaused {
             // Paused when the app last quit: show the saved picture and wait for the play button.
             startPaused = false

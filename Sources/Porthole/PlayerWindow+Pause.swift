@@ -97,6 +97,8 @@ extension PlayerWindowController {
 
     enum DarkReason {
         case displayOff, locked, screenSaver, asleep
+        /// Another user has the screen (fast user switching).
+        case switchedOut
 
         var text: String {
             switch self {
@@ -104,6 +106,7 @@ extension PlayerWindowController {
             case .locked: "螢幕鎖定"
             case .screenSaver: "螢幕保護程式"
             case .asleep: "電腦睡眠"
+            case .switchedOut: "切換到別的使用者"
             }
         }
     }
@@ -124,6 +127,7 @@ extension PlayerWindowController {
         case NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification: .displayOff
         case NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification: .asleep
         case screenLocked, screenUnlocked: .locked
+        case NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification: .switchedOut
         case screenSaverStarted, screenSaverStopped: .screenSaver
         default: nil
         }
@@ -136,13 +140,26 @@ extension PlayerWindowController {
         darkReasons.insert(reason)
         endZoom(animated: false)
         hideCheck?.cancel()
-        guard panel.isVisible, !isPaused, reason == .asleep || !isAudible,
-              player != nil || webView != nil || stream.status != .needsSetup
-        else { return }
+        guard panel.isVisible, !isPaused, !idle, shouldWaitForScreen(current.source) else { return }
         log("[\(config.name)] \(reason.text)，暫停")
+        if player == nil, webView == nil, case .youtube = current.source {
+            // Still being looked up: the answer is not to start anything when it comes.
+            sourceGeneration += 1
+        }
         autoPaused = true
         pausedAt = Date()
         stopPlayback()
+    }
+
+    /// Whether this source should hold off because the screen cannot be seen. A window with
+    /// its sound on plays on, to be listened to, until the Mac itself sleeps.
+    func shouldWaitForScreen(_ source: StreamSource) -> Bool {
+        guard !darkReasons.isEmpty else { return false }
+        switch source {
+        case .empty, .invalid: return false
+        case .youtube: return darkReasons.contains(.asleep) || config.muted
+        case .rtsp, .web: return true
+        }
     }
 
     @objc func screenCameBack(_ notification: Notification) {
@@ -158,7 +175,7 @@ extension PlayerWindowController {
         case .displayOff:
             // The screen saver does not outlast the screen going off.
             darkReasons.remove(.screenSaver)
-        case .screenSaver, .asleep:
+        case .screenSaver, .asleep, .switchedOut:
             break
         }
         if darkReasons.contains(.locked), !Self.sessionIsLocked {
@@ -198,7 +215,9 @@ extension PlayerWindowController {
     }
 
     func pauseIfHidden() {
-        guard settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
+        // Being under a window that is only held enlarged for a look does not count.
+        guard Self.enlargedWindows == 0,
+              settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
               !isPaused, !isAudible, player != nil || youtubeMode == .embedded || stream.status == .playing
         else { return }
         log("[\(config.name)] 看不到視窗（在別的桌面或被蓋住），暫停")
