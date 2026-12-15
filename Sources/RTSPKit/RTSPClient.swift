@@ -45,13 +45,20 @@ public final class RTSPClient: @unchecked Sendable {
     private var reportedInfo: VideoInfo?
     private var keepAlive: DispatchSourceTimer?
     private var watchdog: DispatchSourceTimer?
-    private var lastMedia = Date()
+    /// When video last arrived, on a clock that a change of the system time does not move.
+    private var lastMedia = ProcessInfo.processInfo.systemUptime
+    private var loggedWaiting = false
+    /// How long to wait for the connection, the permission prompt included, before giving up on this attempt.
+    private static let connectTimeout: TimeInterval = 30
 
     private struct PendingRequest {
         var method: String
         var url: String
         var headers: [(String, String)]
-        var didAuthenticate: Bool
+        /// Whether the request carried credentials.
+        var sentWithAuth: Bool
+        /// How many times it was sent again after a 401.
+        var authRetries: Int
         var completion: (RTSPResponse) -> Void
     }
 
@@ -60,8 +67,10 @@ public final class RTSPClient: @unchecked Sendable {
               components.scheme?.lowercased() == "rtsp",
               let host = components.host, !host.isEmpty
         else { throw RTSPError.invalidURL }
+        // A port that does not fit is a mistake in the address, not a reason to crash.
+        guard let port = UInt16(exactly: components.port ?? 554), port > 0 else { throw RTSPError.invalidURL }
         self.host = host
-        self.port = UInt16(components.port ?? 554)
+        self.port = port
         self.username = components.user
         self.password = components.password
         var stripped = components
@@ -113,13 +122,25 @@ public final class RTSPClient: @unchecked Sendable {
                 self.onLog?("TCP 已連上 \(self.host):\(self.port)")
                 self.receive(on: connection)
                 self.sendOptions()
-            case .waiting(let error), .failed(let error):
+            case .waiting(let error):
+                // Not final: the network may come back, and this is also where the connection
+                // sits while macOS asks the user to allow access to the local network.
+                // The time limit below ends the wait.
+                if !self.loggedWaiting {
+                    self.loggedWaiting = true
+                    self.onLog?("等待網路：\(error.localizedDescription)（第一次連線時可能在等「區域網路」授權）")
+                }
+            case .failed(let error):
                 self.finish(.failed(.connection(error.localizedDescription)))
             default:
                 break
             }
         }
         connection.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + Self.connectTimeout) { [weak self] in
+            guard let self, self.connection === connection, connection.state != .ready else { return }
+            self.finish(.failed(.connection("連不上 \(self.host):\(self.port)")))
+        }
     }
 
     private func receive(on connection: NWConnection) {
@@ -152,7 +173,7 @@ public final class RTSPClient: @unchecked Sendable {
             guard channel == rtpChannel, let pipeline else { return }
             let buffers = pipeline.push(rtpPacket: payload)
             guard !buffers.isEmpty else { return }
-            lastMedia = Date()
+            lastMedia = ProcessInfo.processInfo.systemUptime
             if let info = pipeline.videoInfo, info != reportedInfo {
                 reportedInfo = info
                 onVideoInfo?(info)
@@ -171,13 +192,18 @@ public final class RTSPClient: @unchecked Sendable {
     private func handle(_ response: RTSPResponse, for request: PendingRequest) {
         onLog?("← \(request.method) \(response.statusCode) \(response.reason)")
         if response.statusCode == 401 {
-            guard !request.didAuthenticate, let username, let password,
-                  let challenge = response.headers["www-authenticate"],
-                  let authenticator = RTSPAuthenticator(username: username, password: password, challenge: challenge)
+            // A request sent without credentials gets one try with them. One sent with
+            // credentials is tried again only when the server says its nonce went stale,
+            // which cameras do from time to time; anything else means the password is wrong.
+            let challenges = response.all("www-authenticate")
+            let stale = RTSPAuthenticator.isStale(challenges)
+            guard request.authRetries < 2, !request.sentWithAuth || stale,
+                  let username, let password,
+                  let authenticator = RTSPAuthenticator(username: username, password: password, challenges: challenges)
             else { return finish(.failed(.authenticationFailed)) }
             self.authenticator = authenticator
             send(request.method, url: request.url, headers: request.headers,
-                 didAuthenticate: true, completion: request.completion)
+                 authRetries: request.authRetries + 1, completion: request.completion)
             return
         }
         // Keep-alives and TEARDOWN may fail without ending the stream.
@@ -241,16 +267,28 @@ public final class RTSPClient: @unchecked Sendable {
     private func sendPlay() {
         send("PLAY", url: aggregateURL, headers: [("Range", "npt=0.000-")]) { [weak self] _ in
             guard let self else { return }
-            self.lastMedia = Date()
+            self.lastMedia = ProcessInfo.processInfo.systemUptime
             self.setState(.playing)
             self.startTimers()
         }
     }
 
     /// Joins a control attribute from the SDP with the base URL.
+    ///
+    /// A relative control is appended to the base, query and all, which is what ffmpeg and
+    /// live555 do and so what cameras are built to accept; strict URL resolution would
+    /// replace the last path segment instead. A control that starts with "/" is a path on
+    /// the same server.
     static func resolve(_ control: String?, against base: String) -> String {
         guard let control, !control.isEmpty, control != "*" else { return base }
         if control.lowercased().hasPrefix("rtsp://") { return control }
+        if control.hasPrefix("/") {
+            guard var components = URLComponents(string: base) else { return base }
+            let parts = control.split(separator: "?", maxSplits: 1)
+            components.percentEncodedPath = parts.first.map(String.init) ?? "/"
+            components.percentEncodedQuery = parts.count > 1 ? String(parts[1]) : nil
+            return components.string ?? base
+        }
         return base.hasSuffix("/") ? base + control : base + "/" + control
     }
 
@@ -258,7 +296,7 @@ public final class RTSPClient: @unchecked Sendable {
 
     private func send(
         _ method: String, url: String, headers: [(String, String)] = [],
-        didAuthenticate: Bool = false, completion: @escaping (RTSPResponse) -> Void
+        authRetries: Int = 0, completion: @escaping (RTSPResponse) -> Void
     ) {
         guard let connection else { return }
         cseq += 1
@@ -274,7 +312,7 @@ public final class RTSPClient: @unchecked Sendable {
         }
         pending[cseq] = PendingRequest(
             method: method, url: url, headers: headers,
-            didAuthenticate: didAuthenticate || authenticator != nil, completion: completion
+            sentWithAuth: authenticator != nil, authRetries: authRetries, completion: completion
         )
         onLog?("→ \(method)")
         let text = lines.joined(separator: "\r\n") + "\r\n\r\n"
@@ -302,7 +340,7 @@ public final class RTSPClient: @unchecked Sendable {
         watchdog.schedule(deadline: .now() + 2, repeating: 2)
         watchdog.setEventHandler { [weak self] in
             guard let self, self.state == .playing else { return }
-            if Date().timeIntervalSince(self.lastMedia) > self.mediaTimeout {
+            if ProcessInfo.processInfo.systemUptime - self.lastMedia > self.mediaTimeout {
                 self.finish(.failed(.timeout))
             }
         }

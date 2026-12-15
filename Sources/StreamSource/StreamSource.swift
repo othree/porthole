@@ -32,7 +32,9 @@ public enum StreamSource: Equatable, Sendable {
             if components.port == nil || components.port == 7441 {
                 components.port = 7447
             }
-            components.query = nil
+            // Only Protect's own switch is dropped. Other cameras put access tokens in the query.
+            let kept = (components.queryItems ?? []).filter { $0.name.lowercased() != "enablesrtp" }
+            components.queryItems = kept.isEmpty ? nil : kept
             return components.url.map(StreamSource.rtsp) ?? .invalid
         case "http", "https":
             guard let url = components.url else { return .invalid }

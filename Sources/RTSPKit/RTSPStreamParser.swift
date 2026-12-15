@@ -3,9 +3,17 @@ import Foundation
 struct RTSPResponse {
     var statusCode: Int
     var reason: String
-    /// Header names are lowercased.
+    /// Header names are lowercased. A header sent more than once keeps its last value here;
+    /// `all(_:)` gives every value.
     var headers: [String: String]
+    /// The values of headers that came more than once, in order.
+    var repeated: [String: [String]] = [:]
     var body: [UInt8]
+
+    /// Every value of a header: a server may send several `WWW-Authenticate` lines, one per scheme.
+    func all(_ name: String) -> [String] {
+        repeated[name] ?? headers[name].map { [$0] } ?? []
+    }
 
     var cseq: Int? { headers["cseq"].flatMap { Int($0.trimmingCharacters(in: .whitespaces)) } }
 }
@@ -62,10 +70,14 @@ struct RTSPStreamParser {
         let startLine = lines.removeFirst()
 
         var headers: [String: String] = [:]
+        var repeated: [String: [String]] = [:]
         for line in lines {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let name = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
             let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if let earlier = headers[name] {
+                repeated[name, default: [earlier]].append(value)
+            }
             headers[name] = value
         }
 
@@ -90,6 +102,7 @@ struct RTSPStreamParser {
             statusCode: code,
             reason: parts.count > 2 ? String(parts[2]) : "",
             headers: headers,
+            repeated: repeated,
             body: body
         ))
     }

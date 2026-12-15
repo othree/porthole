@@ -89,7 +89,8 @@ a=control:trackID=0
 
 // MARK: - Depacketizer
 
-private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, sequence: UInt16 = 1) -> RTPPacket {
+/// `sequence` numbers the packets of one test in order, as a camera does; a jump is a lost packet.
+private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, sequence: UInt16) -> RTPPacket {
     let header: [UInt8] = [
         0x80, (marker ? 0x80 : 0) | 96,
         UInt8(sequence >> 8), UInt8(sequence & 0xff),
@@ -116,24 +117,24 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
 @Test func h264SingleAggregatedAndFragmentedUnits() {
     var depacketizer = Depacketizer(codec: .h264)
     // STAP-A carrying an SPS (2 bytes) and a PPS (2 bytes).
-    #expect(depacketizer.push(rtp([24, 0, 2, 0x67, 0xaa, 0, 2, 0x68, 0xbb], marker: false)).isEmpty)
+    #expect(depacketizer.push(rtp([24, 0, 2, 0x67, 0xaa, 0, 2, 0x68, 0xbb], marker: false, sequence: 1)).isEmpty)
     // An IDR slice (type 5, NRI 3) split in three FU-A packets.
-    #expect(depacketizer.push(rtp([0x7c, 0x85, 1, 2], marker: false)).isEmpty)
-    #expect(depacketizer.push(rtp([0x7c, 0x05, 3], marker: false)).isEmpty)
-    let frames = depacketizer.push(rtp([0x7c, 0x45, 4], marker: true))
+    #expect(depacketizer.push(rtp([0x7c, 0x85, 1, 2], marker: false, sequence: 2)).isEmpty)
+    #expect(depacketizer.push(rtp([0x7c, 0x05, 3], marker: false, sequence: 3)).isEmpty)
+    let frames = depacketizer.push(rtp([0x7c, 0x45, 4], marker: true, sequence: 4))
     #expect(frames.count == 1)
     #expect(frames.first?.nalUnits == [[0x67, 0xaa], [0x68, 0xbb], [0x65, 1, 2, 3, 4]])
 
     // A single NAL unit frame.
-    let next = depacketizer.push(rtp([0x41, 9], marker: true, timestamp: 4000))
+    let next = depacketizer.push(rtp([0x41, 9], marker: true, timestamp: 4000, sequence: 5))
     #expect(next.first?.nalUnits == [[0x41, 9]])
     #expect(next.first?.timestamp == 4000)
 }
 
 @Test func h264FrameEndsWhenTimestampChangesWithoutMarker() {
     var depacketizer = Depacketizer(codec: .h264)
-    #expect(depacketizer.push(rtp([0x41, 1], marker: false, timestamp: 1000)).isEmpty)
-    let frames = depacketizer.push(rtp([0x41, 2], marker: false, timestamp: 4000))
+    #expect(depacketizer.push(rtp([0x41, 1], marker: false, timestamp: 1000, sequence: 1)).isEmpty)
+    let frames = depacketizer.push(rtp([0x41, 2], marker: false, timestamp: 4000, sequence: 2))
     #expect(frames.count == 1)
     #expect(frames.first?.timestamp == 1000)
     #expect(frames.first?.nalUnits == [[0x41, 1]])
@@ -141,16 +142,16 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
 
 @Test func h264IgnoresFragmentWithoutStart() {
     var depacketizer = Depacketizer(codec: .h264)
-    #expect(depacketizer.push(rtp([0x7c, 0x45, 4], marker: true)).isEmpty)
+    #expect(depacketizer.push(rtp([0x7c, 0x45, 4], marker: true, sequence: 1)).isEmpty)
 }
 
 @Test func h265AggregatedAndFragmentedUnits() {
     var depacketizer = Depacketizer(codec: .h265)
     // Aggregation packet (type 48) with a VPS (type 32) and an SPS (type 33).
-    #expect(depacketizer.push(rtp([0x60, 0x01, 0, 3, 0x40, 0x01, 0xaa, 0, 3, 0x42, 0x01, 0xbb], marker: false)).isEmpty)
+    #expect(depacketizer.push(rtp([0x60, 0x01, 0, 3, 0x40, 0x01, 0xaa, 0, 3, 0x42, 0x01, 0xbb], marker: false, sequence: 1)).isEmpty)
     // An IDR_W_RADL slice (type 19) split in two fragmentation units (type 49).
-    #expect(depacketizer.push(rtp([0x62, 0x01, 0x80 | 19, 1, 2], marker: false)).isEmpty)
-    let frames = depacketizer.push(rtp([0x62, 0x01, 0x40 | 19, 3], marker: true))
+    #expect(depacketizer.push(rtp([0x62, 0x01, 0x80 | 19, 1, 2], marker: false, sequence: 2)).isEmpty)
+    let frames = depacketizer.push(rtp([0x62, 0x01, 0x40 | 19, 3], marker: true, sequence: 3))
     #expect(frames.first?.nalUnits == [[0x40, 0x01, 0xaa], [0x42, 0x01, 0xbb], [0x26, 0x01, 1, 2, 3]])
 }
 
@@ -182,4 +183,77 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
 @Test func buildsBasicAuthorization() {
     let authenticator = RTSPAuthenticator(username: "user", password: "pass", challenge: #"Basic realm="cam""#)
     #expect(authenticator?.header(method: "DESCRIBE", uri: "rtsp://x/", requestCount: 1) == "Basic dXNlcjpwYXNz")
+}
+
+
+// MARK: - Fixes from the review
+
+@Test func aLostPacketDropsTheDamagedFrameAndAsksForAKeyframe() {
+    var depacketizer = Depacketizer(codec: .h264)
+    #expect(depacketizer.push(rtp([0x41, 1], marker: true, timestamp: 1000, sequence: 10)).count == 1)
+    #expect(depacketizer.takeLoss() == false)
+    // An FU-A unit whose middle packet (12) never arrives.
+    #expect(depacketizer.push(rtp([0x7c, 0x85, 1], marker: false, timestamp: 2000, sequence: 11)).isEmpty)
+    #expect(depacketizer.push(rtp([0x7c, 0x45, 3], marker: true, timestamp: 2000, sequence: 13)).isEmpty)
+    #expect(depacketizer.takeLoss() == true)
+    #expect(depacketizer.takeLoss() == false)
+    // The next frame is whole again.
+    let next = depacketizer.push(rtp([0x41, 9], marker: true, timestamp: 3000, sequence: 14))
+    #expect(next.first?.nalUnits == [[0x41, 9]])
+}
+
+@Test func sequenceNumbersWrapAroundWithoutCountingAsLoss() {
+    var depacketizer = Depacketizer(codec: .h264)
+    #expect(depacketizer.push(rtp([0x41, 1], marker: true, timestamp: 1000, sequence: 65535)).count == 1)
+    #expect(depacketizer.push(rtp([0x41, 2], marker: true, timestamp: 2000, sequence: 0)).count == 1)
+    #expect(depacketizer.takeLoss() == false)
+}
+
+@Test func resolvesRootRelativeControlAndKeepsQueryAsCamerasExpect() {
+    let base = "rtsp://192.168.0.1:554/live/main?token=1"
+    #expect(RTSPClient.resolve("/other/track1", against: base) == "rtsp://192.168.0.1:554/other/track1")
+    #expect(RTSPClient.resolve("/other/track1?x=2", against: base) == "rtsp://192.168.0.1:554/other/track1?x=2")
+    // Appended as ffmpeg and live555 do, query included.
+    #expect(RTSPClient.resolve("trackID=0", against: base) == base + "/trackID=0")
+}
+
+@Test func rejectsAPortThatDoesNotFit() {
+    #expect(throws: RTSPError.invalidURL) { try RTSPClient(url: URL(string: "rtsp://192.168.0.1:70000/a")!) }
+    #expect(throws: RTSPError.invalidURL) { try RTSPClient(url: URL(string: "rtsp://192.168.0.1:0/a")!) }
+}
+
+@Test func keepsEveryValueOfARepeatedHeader() throws {
+    var parser = RTSPStreamParser()
+    parser.append(Data("RTSP/1.0 401 Unauthorized\r\nCSeq: 2\r\nWWW-Authenticate: Digest realm=\"cam\", nonce=\"abc\"\r\nWWW-Authenticate: Basic realm=\"cam\"\r\n\r\n".utf8))
+    guard case .response(let response)? = try parser.next() else {
+        Issue.record("no response")
+        return
+    }
+    #expect(response.all("www-authenticate").count == 2)
+    #expect(response.all("cseq") == ["2"])
+    #expect(response.all("missing").isEmpty)
+    // Digest is chosen even when Basic is listed too, in either order.
+    let chosen = RTSPAuthenticator(username: "u", password: "p", challenges: response.all("www-authenticate").reversed())
+    #expect(chosen?.header(method: "DESCRIBE", uri: "rtsp://x/", requestCount: 1).hasPrefix("Digest ") == true)
+}
+
+@Test func recognisesAStaleNonce() {
+    #expect(RTSPAuthenticator.isStale([#"Digest realm="cam", nonce="new", stale=true"#]))
+    #expect(RTSPAuthenticator.isStale([#"Basic realm="cam""#, #"Digest realm="cam", nonce="new", stale="TRUE""#]))
+    #expect(!RTSPAuthenticator.isStale([#"Digest realm="cam", nonce="new""#]))
+    #expect(!RTSPAuthenticator.isStale([#"Digest realm="cam", nonce="new", stale=false"#]))
+    #expect(!RTSPAuthenticator.isStale([]))
+}
+
+@Test func buildsDigestAuthorizationWithQop() {
+    // RFC 2617 section 3.5 with qop=auth; the client nonce is the one this client derives.
+    let challenge = #"Digest realm="testrealm@host.com", qop="auth,auth-int", nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093""#
+    let header = RTSPAuthenticator(username: "Mufasa", password: "Circle Of Life", challenge: challenge)?
+        .header(method: "GET", uri: "/dir/index.html", requestCount: 1) ?? ""
+    #expect(header.contains("qop=auth, nc=00000001"))
+    let cnonce = String(RTSPAuthenticator.md5("dcd98b7102dd2f0e8b11d0f600bfb0c093:1").prefix(16))
+    let ha1 = RTSPAuthenticator.md5("Mufasa:testrealm@host.com:Circle Of Life")
+    let ha2 = RTSPAuthenticator.md5("GET:/dir/index.html")
+    let expected = RTSPAuthenticator.md5("\(ha1):dcd98b7102dd2f0e8b11d0f600bfb0c093:00000001:\(cnonce):auth:\(ha2)")
+    #expect(header.contains("cnonce=\"\(cnonce)\", response=\"\(expected)\""))
 }

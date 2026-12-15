@@ -12,6 +12,30 @@ struct RTSPAuthenticator {
         case digest(realm: String, nonce: String, opaque: String?, qop: Bool)
     }
 
+    /// Picks the strongest scheme among several `WWW-Authenticate` headers: Digest before Basic.
+    init?(username: String, password: String, challenges: [String]) {
+        let digestFirst = challenges.sorted { first, _ in
+            first.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("digest")
+        }
+        for challenge in digestFirst {
+            if let made = RTSPAuthenticator(username: username, password: password, challenge: challenge) {
+                self = made
+                return
+            }
+        }
+        return nil
+    }
+
+    /// Whether a Digest challenge says the nonce used has expired: the credentials were
+    /// right, and the request should be sent again with the new nonce.
+    static func isStale(_ challenges: [String]) -> Bool {
+        challenges.contains { challenge in
+            let trimmed = challenge.trimmingCharacters(in: .whitespaces)
+            guard trimmed.lowercased().hasPrefix("digest") else { return false }
+            return fields(String(trimmed.dropFirst("digest".count)))["stale"]?.lowercased() == "true"
+        }
+    }
+
     /// - Parameter challenge: the value of the `WWW-Authenticate` header.
     init?(username: String, password: String, challenge: String) {
         self.username = username

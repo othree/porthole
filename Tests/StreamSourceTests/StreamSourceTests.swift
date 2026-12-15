@@ -183,3 +183,11 @@ func recognizesYouTubeVideoLinks(text: String) {
         #expect(!StreamSource.isLocalHost(host), "\(host) should not be local")
     }
 }
+
+
+@Test func rtspsKeepsQueryParametersOtherThanProtectsSwitch() {
+    #expect(StreamSource.parse("rtsps://cam.example.com:322/live?token=abc&enableSrtp")
+        == .rtsp(URL(string: "rtsp://cam.example.com:322/live?token=abc")!))
+    #expect(StreamSource.parse("rtsps://192.168.0.1:7441/alias?enableSrtp")
+        == .rtsp(URL(string: "rtsp://192.168.0.1:7447/alias")!))
+}

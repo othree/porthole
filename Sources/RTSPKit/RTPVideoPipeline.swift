@@ -53,7 +53,12 @@ public final class RTPVideoPipeline {
     /// Feeds one RTP packet. Returns the frames it completed, ready for the decoder.
     public func push(rtpPacket bytes: [UInt8]) -> [CMSampleBuffer] {
         guard let packet = RTPPacket(bytes), packet.payloadType == payloadType else { return [] }
-        return depacketizer.push(packet).compactMap { builder.makeSampleBuffer($0) }
+        let units = depacketizer.push(packet)
+        if depacketizer.takeLoss() {
+            // Frames after a lost packet build on one that is missing: wait for a keyframe.
+            builder.requireKeyframe()
+        }
+        return units.compactMap { builder.makeSampleBuffer($0) }
     }
 
     /// Drops frames until the next keyframe. Call after flushing the decoder.

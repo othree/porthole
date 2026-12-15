@@ -45,6 +45,17 @@ struct Depacketizer {
     private var pending: [[UInt8]] = []
     private var pendingTimestamp: UInt32?
     private var fragment: [UInt8]?
+    private var lastSequence: UInt16?
+    /// The frame a lost packet belonged to, or may have: it is incomplete and is not handed on.
+    private var damagedTimestamp: UInt32?
+    private var lost = false
+
+    /// Whether a packet went missing since the last call. What follows a lost packet cannot
+    /// be decoded properly until the next keyframe.
+    mutating func takeLoss() -> Bool {
+        defer { lost = false }
+        return lost
+    }
 
     init(codec: VideoCodec) {
         self.codec = codec
@@ -54,11 +65,24 @@ struct Depacketizer {
         pending = []
         pendingTimestamp = nil
         fragment = nil
+        lastSequence = nil
+        damagedTimestamp = nil
     }
 
     /// Returns the frames completed by this packet: usually none or one.
     mutating func push(_ packet: RTPPacket) -> [AccessUnit] {
         var completed: [AccessUnit] = []
+
+        // Even over TCP a camera drops packets when its send buffer is full. A gap in the
+        // numbering means the frame being put together has a hole in it.
+        if let last = lastSequence, packet.sequenceNumber != last &+ 1 {
+            pending = []
+            pendingTimestamp = nil
+            fragment = nil
+            damagedTimestamp = packet.timestamp
+            lost = true
+        }
+        lastSequence = packet.sequenceNumber
 
         // A new timestamp means the previous frame ended without a marker bit.
         if let timestamp = pendingTimestamp, timestamp != packet.timestamp, !pending.isEmpty {
@@ -77,6 +101,12 @@ struct Depacketizer {
             completed.append(AccessUnit(timestamp: packet.timestamp, nalUnits: pending))
             pending = []
             pendingTimestamp = nil
+        }
+        if let damaged = damagedTimestamp {
+            completed.removeAll { $0.timestamp == damaged }
+            if packet.timestamp != damaged || packet.marker {
+                damagedTimestamp = nil
+            }
         }
         return completed
     }
