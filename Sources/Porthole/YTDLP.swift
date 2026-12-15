@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import StreamSource
 
 enum YTDLPError: Error, LocalizedError {
     case notInstalled
@@ -68,8 +69,43 @@ final class YTDLP {
                     result = lookUp(page)
                 }
             }
-            DispatchQueue.main.async { completion(result) }
+            DispatchQueue.main.async { [self] in
+                if case .success(let found) = result, !found.isOffAir {
+                    remember(found, for: page)
+                }
+                completion(result)
+            }
         }
+    }
+
+    // MARK: Lookups kept between launches (main thread)
+
+    private lazy var lookups: [String: CachedStream] = Preferences.streamLookups
+        .flatMap { try? JSONDecoder().decode([String: CachedStream].self, from: $0) } ?? [:]
+
+    /// The stream last looked up for a page, if its address has not run out. Looking one
+    /// up takes several seconds; this is there at once, and playing it shows whether it still works.
+    func rememberedStream(for page: URL) -> Stream? {
+        guard let kept = lookups[page.absoluteString], kept.isUsable(at: Date()) else { return nil }
+        return Stream(url: kept.url, liveStatus: kept.liveStatus)
+    }
+
+    /// Call when a remembered stream did not play, or a fresh lookup is wanted.
+    func forgetStream(for page: URL) {
+        guard lookups.removeValue(forKey: page.absoluteString) != nil else { return }
+        saveLookups()
+    }
+
+    private func remember(_ stream: Stream, for page: URL) {
+        let now = Date()
+        // Addresses that have run out are of no use to anyone.
+        lookups = lookups.filter { $0.value.isUsable(at: now) }
+        lookups[page.absoluteString] = CachedStream(url: stream.url, liveStatus: stream.liveStatus, now: now)
+        saveLookups()
+    }
+
+    private func saveLookups() {
+        Preferences.streamLookups = try? JSONEncoder().encode(lookups)
     }
 
     /// A playable stream, and whether it is live.

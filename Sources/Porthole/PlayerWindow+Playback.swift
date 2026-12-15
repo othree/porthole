@@ -60,6 +60,19 @@ extension PlayerWindowController {
             stream.stop()
             videoView.setWebView(nil)
             webView = nil
+            if let kept = YTDLP.shared.rememberedStream(for: page) {
+                // Looked up not long ago: play that, and look it up again only if it fails.
+                log("[\(name)] 用上次查到的串流，不重新查詢")
+                rememberedPage = page
+                playNative(kept.url, live: kept.liveStatus == "is_live")
+                // An address that has gone bad may also just hang.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+                    guard let self, generation == self.sourceGeneration, self.rememberedPage == page else { return }
+                    self.nativeFailed("沒有回應")
+                }
+                return
+            }
+            rememberedPage = nil
             videoView.showMessage("正在取得 YouTube 串流…")
             log("[\(name)] 用 yt-dlp 查詢 YouTube 串流")
             YTDLP.shared.streamURL(for: page) { [weak self] result in
@@ -137,6 +150,8 @@ extension PlayerWindowController {
                     log("[\(name)] 開始播放 \(Int(size.width))×\(Int(size.height))")
                     self.nativeFailures = 0
                     self.skipped = 0
+                    // It plays: from here on a failure is the stream's own.
+                    self.rememberedPage = nil
                     self.clearPoster()
                 case .failed:
                     self.nativeFailed(item.error?.localizedDescription ?? "未知錯誤")
@@ -243,8 +258,23 @@ extension PlayerWindowController {
         }
     }
 
+    /// Makes the next start look the current YouTube stream up afresh.
+    func forgetRememberedStream() {
+        rememberedPage = nil
+        if case .youtube(_, let page) = current.source {
+            YTDLP.shared.forgetStream(for: page)
+        }
+    }
+
     func nativeFailed(_ message: String) {
         guard player != nil else { return }
+        if let page = rememberedPage {
+            // The remembered address no longer works. That is no fault of the stream's.
+            rememberedPage = nil
+            YTDLP.shared.forgetStream(for: page)
+            log("[\(config.name)] 上次查到的串流不能用了（\(message)），重新查詢")
+            return play(current.source)
+        }
         nativeFailures += 1
         log("[\(config.name)] 系統播放器失敗：\(message)。重新查詢串流")
         play(current.source)

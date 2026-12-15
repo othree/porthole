@@ -247,6 +247,7 @@ extension PlayerWindowController {
         case .load:
             // Loading afresh starts a broadcast at its newest point, and notices one that has ended.
             log(paused == .broadcast ? "[\(name)] 繼續播放，暫停了 \(Int(pausedFor)) 秒，重新查詢串流" : "[\(name)] 繼續播放")
+            if paused == .broadcast { forgetRememberedStream() }
             return play(current.source)
         case .jumpToLive:
             break

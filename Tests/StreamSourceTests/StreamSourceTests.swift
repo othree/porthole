@@ -314,3 +314,26 @@ func recognizesYouTubeVideoLinks(text: String) {
     feed.setOwner(3)
     #expect(feed.candidate == nil)
 }
+
+// MARK: - Remembered stream addresses
+
+@Test func readsWhenAStreamAddressExpires() {
+    let manifest = URL(string: "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1765812345/ei/abc/id/x.1/file/index.m3u8")!
+    #expect(CachedStream.expiry(of: manifest) == Date(timeIntervalSince1970: 1_765_812_345))
+    let direct = URL(string: "https://rr1.googlevideo.com/videoplayback?expire=1765812345&ei=abc")!
+    #expect(CachedStream.expiry(of: direct) == Date(timeIntervalSince1970: 1_765_812_345))
+    #expect(CachedStream.expiry(of: URL(string: "https://example.com/live.m3u8")!) == nil)
+    #expect(CachedStream.expiry(of: URL(string: "https://example.com/expire/soon/x")!) == nil)
+}
+
+@Test func aRememberedAddressIsUsedOnlyWhileItHasTimeLeft() {
+    let now = Date(timeIntervalSince1970: 1_765_800_000)
+    let url = URL(string: "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1765812345/x.m3u8")!
+    let kept = CachedStream(url: url, liveStatus: "is_live", now: now)
+    #expect(kept.isUsable(at: now))
+    #expect(!kept.isUsable(at: Date(timeIntervalSince1970: 1_765_812_200)))
+    // Without a stated expiry: an hour from the lookup.
+    let plain = CachedStream(url: URL(string: "https://example.com/live.m3u8")!, liveStatus: "is_live", now: now)
+    #expect(plain.isUsable(at: now.addingTimeInterval(3000)))
+    #expect(!plain.isUsable(at: now.addingTimeInterval(3500)))
+}

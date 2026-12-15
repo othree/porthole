@@ -115,6 +115,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         didSet { if autoPaused != oldValue { applyShowInfo() } }
     }
     var hideCheck: DispatchWorkItem?
+    /// Set while a stream address remembered from an earlier lookup is being tried.
+    var rememberedPage: URL?
     /// The picture kept from the last run, shown while the stream is connected to again.
     var launchPoster: CGImage?
     var launchPosterLoaded = false
@@ -260,8 +262,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         startPaused = false
         nativeFailures = 0
         skipped = 0
-        // Fetch the channels' lists again.
+        // Fetch the channels' lists again, and look the stream up afresh.
         listsAreStale = true
+        forgetRememberedStream()
         startSource()
     }
 

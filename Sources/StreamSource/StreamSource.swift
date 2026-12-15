@@ -229,3 +229,39 @@ public struct FeedOwnership: Equatable, Sendable {
         return .takeOver
     }
 }
+
+/// A stream address looked up for a YouTube page, kept so the next launch need not ask again.
+public struct CachedStream: Codable, Equatable, Sendable {
+    public var url: URL
+    public var liveStatus: String
+    /// When the address stops working.
+    public var expires: Date
+
+    /// - Parameter now: the time of the lookup. An address that does not say when it
+    ///   expires is trusted for an hour.
+    public init(url: URL, liveStatus: String, now: Date) {
+        self.url = url
+        self.liveStatus = liveStatus
+        expires = Self.expiry(of: url) ?? now.addingTimeInterval(3600)
+    }
+
+    /// Worth trying: it has at least a few minutes left. Whether it really plays is found
+    /// out by playing it.
+    public func isUsable(at now: Date) -> Bool {
+        expires > now.addingTimeInterval(300)
+    }
+
+    /// YouTube writes the expiry into its stream addresses, as ".../expire/1765812345/..."
+    /// or "...?expire=1765812345".
+    public static func expiry(of url: URL) -> Date? {
+        let parts = url.pathComponents
+        var text: String?
+        if let index = parts.firstIndex(of: "expire"), index + 1 < parts.count {
+            text = parts[index + 1]
+        } else {
+            text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "expire" }?.value
+        }
+        guard let text, let seconds = TimeInterval(text), seconds > 1_000_000_000 else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+}

@@ -51,6 +51,12 @@ enum Preferences {
         set { store.set(newValue, forKey: "cameraHeights") }
     }
 
+    /// Stream addresses looked up for YouTube pages, encoded, by the page's address.
+    static var streamLookups: Data? {
+        get { store.data(forKey: "streamLookups") }
+        set { store.set(newValue, forKey: "streamLookups") }
+    }
+
     /// Titles looked up for list entries that were given no name, by the entry's text.
     static var streamTitles: [String: String] {
         get { store.dictionary(forKey: "streamTitles") as? [String: String] ?? [:] }
