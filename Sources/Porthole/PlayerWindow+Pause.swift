@@ -187,7 +187,7 @@ extension PlayerWindowController {
     func postToEmbeddedPlayer(_ commands: String) {
         webView?.evaluateJavaScript("""
         (function(){var f=document.querySelector('iframe');if(!f)return;
-        \(commands).forEach(function(c){f.contentWindow.postMessage(JSON.stringify({event:'command',func:c[0],args:c[1]}),'*');});})()
+        \(commands).forEach(function(c){f.contentWindow.postMessage(JSON.stringify({event:'command',func:c[0],args:c[1]}),'https://www.youtube.com');});})()
         """)
     }
 }

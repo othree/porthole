@@ -18,8 +18,7 @@ extension PlayerWindowController {
     @discardableResult
     func toggleMute() -> (volume: Double, muted: Bool) {
         settings.update(id) { $0.muted.toggle() }
-        applyVolume()
-        soundChangedWhileHidden()
+        soundSettingsChanged()
         return (config.volume, config.muted)
     }
 
@@ -35,7 +34,7 @@ extension PlayerWindowController {
                 $0.muted = false
             }
         }
-        applyVolume()
+        soundSettingsChanged()
         return (config.volume, config.muted)
     }
 
@@ -50,6 +49,14 @@ extension PlayerWindowController {
         videoView.volumeControl.showBriefly()
     }
 
+    /// Call after the saved volume or mute changed, by whatever route: the window's control,
+    /// the scroll wheel, a menu or the settings. Besides applying it, a window that cannot be
+    /// seen starts playing when its sound came on and pauses when it fell silent.
+    func soundSettingsChanged() {
+        applyVolume()
+        soundChangedWhileHidden()
+    }
+
     /// Applies the saved volume to whatever is playing, and shows it on the window's control.
     func applyVolume() {
         let config = config
@@ -58,14 +65,10 @@ extension PlayerWindowController {
         videoView.setSoundAvailable(hasSound)
         player?.volume = Float(config.volume)
         player?.isMuted = config.muted
-        guard youtubeMode == .embedded, let webView else { return }
-        // The embedded player takes commands as messages posted to its frame.
+        guard youtubeMode == .embedded, webView != nil else { return }
         let commands = volume == 0
             ? #"[["mute",[]]]"#
             : #"[["unMute",[]],["setVolume",[\#(Int(volume * 100))]]]"#
-        webView.evaluateJavaScript("""
-        (function(){var f=document.querySelector('iframe');if(!f)return;
-        \(commands).forEach(function(c){f.contentWindow.postMessage(JSON.stringify({event:'command',func:c[0],args:c[1]}),'*');});})()
-        """)
+        postToEmbeddedPlayer(commands)
     }
 }

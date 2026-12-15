@@ -54,6 +54,24 @@ final class StreamStats: @unchecked Sendable {
     }
 }
 
+/// A switch that one thread sets and another reads.
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func set() {
+        lock.lock()
+        value = true
+        lock.unlock()
+    }
+}
+
 /// Owns one window's connection to its camera: plays the URL into `displayLayer`
 /// and reconnects with a growing delay when the stream drops.
 final class StreamController {
@@ -77,6 +95,8 @@ final class StreamController {
     /// The camera's URL, or nil when the window has none.
     private let url: () -> URL?
     private var client: RTSPClient?
+    /// Raised when the current connection is given up.
+    private var cancelled: Flag?
     /// Bumped on every new attempt so results of an older attempt are ignored.
     private var generation = 0
     private var retryDelay: TimeInterval = 1
@@ -102,8 +122,7 @@ final class StreamController {
     func stop() {
         wantsPlayback = false
         generation += 1
-        client?.stop()
-        client = nil
+        dropClient()
         videoInfo = nil
         setStatus(.needsSetup)
     }
@@ -113,8 +132,7 @@ final class StreamController {
         guard wantsPlayback else { return }
         wantsPlayback = false
         generation += 1
-        client?.stop()
-        client = nil
+        dropClient()
         note("暫停串流")
         setStatus(.paused)
     }
@@ -125,11 +143,20 @@ final class StreamController {
         }
     }
 
+    /// Lets go of the current connection. Stopping it takes a moment on its own queue, and a
+    /// frame may still arrive meanwhile; `cancelled` keeps that frame out of the picture of
+    /// the connection that replaces it.
+    private func dropClient() {
+        cancelled?.set()
+        cancelled = nil
+        client?.stop()
+        client = nil
+    }
+
     private func connect() {
         generation += 1
         let attempt = generation
-        client?.stop()
-        client = nil
+        dropClient()
 
         guard let url = url() else {
             return setStatus(.needsSetup)
@@ -150,7 +177,10 @@ final class StreamController {
         let name = name()
 
         client.onLog = { log("[\(name)] \($0)") }
+        let cancelled = Flag()
+        self.cancelled = cancelled
         client.onSampleBuffer = { [weak client] buffer in
+            guard !cancelled.isSet else { return }
             stats.count(bytes: CMSampleBufferGetTotalSampleSize(buffer))
             if renderer.status == .failed {
                 // The decoder gave up; it can only restart from a keyframe.
@@ -191,8 +221,7 @@ final class StreamController {
 
     private func fail(_ message: String, attempt: Int) {
         guard attempt == generation else { return }
-        client?.stop()
-        client = nil
+        dropClient()
         let delay = retryDelay
         retryDelay = min(retryDelay * 2, 30)
         note("失敗：\(message)。\(Int(delay)) 秒後重試")

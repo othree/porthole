@@ -244,7 +244,10 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
         panel.showsHiddenFiles = true
         panel.message = "選擇「\(file.lastPathComponent)」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。"
         panel.prompt = "讀取"
-        guard panel.runModal() == .OK, let picked = panel.url else { return nil }
+        // The panel holds its delegate weakly, and nothing below mentions `filter`: without
+        // this an optimised build may let it go before the panel is even shown.
+        let answer = withExtendedLifetime(filter) { panel.runModal() }
+        guard answer == .OK, let picked = panel.url else { return nil }
         do {
             let profiles = parse(localState: try Data(contentsOf: picked))
             guard !profiles.isEmpty else { return "這個檔案裡沒有 profile 清單" }

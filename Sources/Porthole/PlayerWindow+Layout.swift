@@ -39,7 +39,7 @@ extension PlayerWindowController {
     /// Resizes to the current widget size, keeping the window by the same screen corner.
     func applySize() {
         let size = spec.size(config.widgetSize)
-        let screen = currentScreen()
+        guard let screen = currentScreen() else { return }
         let position = StickyPosition(frame: panel.frame, area: screen.widgetArea)
         let origin = position.origin(size: size, in: screen.widgetArea)
         panel.setFrame(CGRect(origin: origin, size: size), display: true)
@@ -50,18 +50,27 @@ extension PlayerWindowController {
 
     // MARK: - Position
 
-    func currentScreen() -> NSScreen {
+    /// The screen the window is on. Nil in the moment a Mac has no screen at all, such as
+    /// while displays are being rearranged or the lid closes on an unplugged monitor.
+    func currentScreen() -> NSScreen? {
         let center = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
         return NSScreen.screens.first { $0.frame.contains(center) }
-            ?? panel.screen ?? NSScreen.main ?? NSScreen.screens[0]
+            ?? panel.screen ?? NSScreen.main ?? NSScreen.screens.first
     }
 
-    func savePosition() {
-        let screen = currentScreen()
+    /// Remembers where the window is on its screen.
+    ///
+    /// - Parameter movedByApp: the window was put on this screen because its own is not
+    ///   connected. The screen it belongs on is then left as it was, so the window goes
+    ///   back there when that screen returns; a monitor that wakes late is the usual case.
+    func savePosition(movedByApp: Bool = false) {
+        guard let screen = currentScreen() else { return }
         let position = StickyPosition(frame: panel.frame, area: screen.widgetArea)
         settings.update(id) {
             $0.positions[screen.stableID] = position
-            $0.lastScreenID = screen.stableID
+            if !movedByApp || $0.lastScreenID == nil {
+                $0.lastScreenID = screen.stableID
+            }
         }
     }
 
@@ -80,7 +89,7 @@ extension PlayerWindowController {
         panel.invalidateShadow()
         if saved == nil {
             // Remember the chosen cell so the window does not move when others come and go.
-            savePosition()
+            savePosition(movedByApp: screen.stableID != config.lastScreenID)
         }
     }
 
@@ -101,7 +110,7 @@ extension PlayerWindowController {
                 )
                 let frame = CGRect(origin: position.origin(size: size, in: area), size: size)
                 // Skip cells where the window would be pushed back inside the area.
-                guard area.maxY - frame.maxY == position.dy, area.maxX - frame.maxX == position.dx else { continue }
+                guard abs(area.maxY - frame.maxY - position.dy) < 0.5, abs(area.maxX - frame.maxX - position.dx) < 0.5 else { continue }
                 if !taken.contains(where: { $0.intersects(frame) }) {
                     return position
                 }
@@ -125,18 +134,34 @@ extension PlayerWindowController {
         reconnect()
     }
 
+    // The Mac going to sleep and its screens going dark are announced separately, and so are
+    // the two halves of waking up. `asleep` makes each pair count once.
     @objc func displayWentToSleep() {
+        guard !asleep else { return }
+        asleep = true
         stream.pause()
         player?.pause()
+        if youtubeMode == .embedded {
+            postToEmbeddedPlayer(#"[["pauseVideo",[]]]"#)
+        }
     }
 
     @objc func displayWokeUp() {
+        guard asleep else { return }
+        asleep = false
         // What the user paused stays paused.
         guard panel.isVisible, !isPaused else { return }
         stream.resumeIfPaused()
-        if player != nil {
-            // A live stream is far behind after a sleep; start over at the live edge.
-            startSource()
+        if let player {
+            if nativeIsLive {
+                // A broadcast is far behind after a sleep; start over at its newest point.
+                startSource()
+            } else {
+                // A video carries on where it stopped.
+                player.play()
+            }
+        } else if youtubeMode == .embedded {
+            postToEmbeddedPlayer(#"[["playVideo",[]]]"#)
         }
     }
 
@@ -159,7 +184,7 @@ extension PlayerWindowController {
         var frame = panel.frame
         frame.origin = CGPoint(x: dragStart.origin.x + delta.x, y: dragStart.origin.y + delta.y)
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        let screen = NSScreen.screens.first { $0.frame.contains(center) } ?? currentScreen()
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? currentScreen() else { return }
         let area = screen.widgetArea
 
         // Holding Command moves freely.

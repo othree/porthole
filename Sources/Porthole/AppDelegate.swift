@@ -530,7 +530,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if old.fillMode != new.fillMode { player.applyFillMode() }
         if old.level != new.level || old.allDesktops != new.allDesktops { player.applyLevel() }
         if old.showInfo != new.showInfo { player.applyShowInfo() }
-        if old.volume != new.volume || old.muted != new.muted { player.applyVolume() }
+        if old.volume != new.volume || old.muted != new.muted { player.soundSettingsChanged() }
     }
 
     private func openSettings(selecting id: UUID? = nil) {

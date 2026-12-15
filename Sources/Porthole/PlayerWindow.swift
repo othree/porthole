@@ -109,6 +109,11 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         didSet { if autoPaused != oldValue { applyShowInfo() } }
     }
     var hideCheck: DispatchWorkItem?
+    /// Between the Mac or its screens going to sleep and waking up.
+    var asleep = false
+    /// Bumped when the window's address is read afresh, so a channel listing asked for
+    /// under the old address is ignored when it comes back.
+    var listGeneration = 0
     /// Set while starting a window that was paused when the app last quit.
     var startPaused = false
     /// Gives access to the picture being shown, for the poster of a paused window.
@@ -248,6 +253,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     func startSource() {
         listTimer?.invalidate()
         listTimer = nil
+        listGeneration += 1
+        picker.model.refreshing = false
 
         switch StreamPlan.parse(settings.url(for: id)) {
         case .single(let source):
@@ -282,8 +289,13 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         sourceGeneration += 1
+        listGeneration += 1
         listTimer?.invalidate()
         infoTimer?.invalidate()
+        overlay.hide()
+        // Taking the web view out ends its page, and with it the web content process.
+        videoView.setWebView(nil)
+        webView = nil
         picker.close()
         Preferences.setChannelStreams(nil, for: id)
         Poster.remove(for: id)

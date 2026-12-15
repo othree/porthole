@@ -134,9 +134,11 @@ extension PlayerWindowController {
         }
         let name = config.name
         var pending = wanted.count
+        let generation = listGeneration
         for channel in wanted {
             YTDLP.shared.liveStreams(for: channel.streams) { [weak self] result in
-                guard let self else { return }
+                // The address changed, or the window was closed, while the listing was on its way.
+                guard let self, generation == self.listGeneration else { return }
                 switch result {
                 case .success(let list):
                     self.channelLists[channel.streams.absoluteString] = SavedChannel(

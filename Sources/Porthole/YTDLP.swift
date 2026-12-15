@@ -27,14 +27,14 @@ final class YTDLP {
     /// Only one update or install at a time.
     private let updateLock = NSLock()
     private var installStarted = false
+    private var installing = false
     /// Posted on the main thread after yt-dlp was installed or updated, so YouTube windows can try it.
     static let didChange = Notification.Name("PortholeYTDLPDidChange")
     private static let updateInterval: TimeInterval = 24 * 3600
     /// After a failed lookup, an update is only tried again after this long.
     private static let retryUpdateInterval: TimeInterval = 3600
     private static let assetName = "yt-dlp_macos"
-    private static let downloadURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/\(assetName)")!
-    private static let checksumsURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")!
+    private static let releases = URL(string: "https://github.com/yt-dlp/yt-dlp/releases")!
 
     /// Where the copy installed by this app lives. A test build outside the app bundle gets its own folder.
     let managedURL = AppFolder.url.appendingPathComponent("bin/yt-dlp")
@@ -220,8 +220,11 @@ final class YTDLP {
     /// Installs yt-dlp when there is none, at most once per launch. Called when a YouTube
     /// window finds nothing to look its stream up with.
     func installIfMissing() {
-        guard locate() == nil, !installStarted else { return }
+        updateLock.lock()
+        let first = !installStarted
         installStarted = true
+        updateLock.unlock()
+        guard first, locate() == nil else { return }
         install { _ in }
     }
 
@@ -229,8 +232,19 @@ final class YTDLP {
     /// if it matches the checksum published with the release.
     /// `completion` runs on the main thread with an error message, or nil on success.
     func install(completion: @escaping (String?) -> Void) {
+        // One install at a time: the automatic one and the button in the settings may meet.
+        updateLock.lock()
+        let busy = installing
+        installing = true
+        updateLock.unlock()
+        guard !busy else {
+            return DispatchQueue.main.async { completion("yt-dlp 正在安裝中") }
+        }
         log("yt-dlp：從 GitHub 下載官方版本")
-        let finish: (String?) -> Void = { message in
+        let finish: (String?) -> Void = { [self] message in
+            updateLock.lock()
+            installing = false
+            updateLock.unlock()
             if let message {
                 log("yt-dlp：安裝失敗：\(message)")
             }
@@ -241,32 +255,72 @@ final class YTDLP {
                 completion(message)
             }
         }
-        fetch(Self.checksumsURL) { [self] sums, problem in
-            guard let sums, let text = try? String(contentsOf: sums, encoding: .utf8),
-                  let expected = Self.checksum(for: Self.assetName, in: text) else {
-                return finish(problem ?? "讀不到官方的校驗碼，沒有安裝")
-            }
-            fetch(Self.downloadURL) { [self] file, problem in
-                guard let file else { return finish(problem) }
-                do {
-                    let actual = try Self.sha256(of: file)
-                    guard actual == expected else {
-                        try? FileManager.default.removeItem(at: file)
-                        return finish("下載的檔案和官方校驗碼不符，沒有安裝")
+        // Ask which release is the latest first, and take both the checksums and the tool
+        // from that one. Asking for "latest" twice could straddle a new release, and the
+        // checksum would then be for a different file.
+        latestTag { [self] tag in
+            let base = tag.map { Self.releases.appendingPathComponent("download").appendingPathComponent($0) }
+                ?? Self.releases.appendingPathComponent("latest/download")
+            fetch(base.appendingPathComponent("SHA2-256SUMS")) { [self] sums, problem in
+                guard let sums, let text = try? String(contentsOf: sums, encoding: .utf8),
+                      let expected = Self.checksum(for: Self.assetName, in: text) else {
+                    return finish(problem ?? "讀不到官方的校驗碼，沒有安裝")
+                }
+                fetch(base.appendingPathComponent(Self.assetName)) { [self] file, problem in
+                    guard let file else { return finish(problem) }
+                    do {
+                        let actual = try Self.sha256(of: file)
+                        guard actual == expected else {
+                            try? FileManager.default.removeItem(at: file)
+                            return finish("下載的檔案和官方校驗碼不符，沒有安裝")
+                        }
+                        try place(file)
+                        Preferences.ytdlpLastUpdate = Date()
+                        log("yt-dlp：\(tag ?? "最新版") 校驗碼相符（SHA-256 \(actual.prefix(12))…），已安裝到 \(managedURL.path)")
+                        finish(nil)
+                    } catch {
+                        finish(error.localizedDescription)
                     }
-                    let manager = FileManager.default
-                    try manager.createDirectory(at: managedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try? manager.removeItem(at: managedURL)
-                    try manager.moveItem(at: file, to: managedURL)
-                    try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: managedURL.path)
-                    Preferences.ytdlpLastUpdate = Date()
-                    log("yt-dlp：校驗碼相符（SHA-256 \(actual.prefix(12))…），已安裝到 \(managedURL.path)")
-                    finish(nil)
-                } catch {
-                    finish(error.localizedDescription)
                 }
             }
         }
+    }
+
+    /// Puts a verified download where the tool lives, in one step: a lookup running at that
+    /// moment sees either the old tool or the new one, never a missing or half-written file.
+    private func place(_ file: URL) throws {
+        let manager = FileManager.default
+        let folder = managedURL.deletingLastPathComponent()
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Staged in the same folder, so the final step is a rename on one volume.
+        let staged = folder.appendingPathComponent(".yt-dlp.\(UUID().uuidString)")
+        try manager.moveItem(at: file, to: staged)
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
+        // Not while an update is rewriting the same file.
+        updateLock.lock()
+        defer { updateLock.unlock() }
+        if manager.fileExists(atPath: managedURL.path) {
+            _ = try manager.replaceItemAt(managedURL, withItemAt: staged)
+        } else {
+            try manager.moveItem(at: staged, to: managedURL)
+        }
+    }
+
+    /// The tag of the latest release, read from where GitHub sends a request for "latest".
+    /// Nil when it cannot be told.
+    private func latestTag(completion: @escaping (String?) -> Void) {
+        var request = URLRequest(url: Self.releases.appendingPathComponent("latest"))
+        request.httpMethod = "HEAD"
+        URLSession.shared.dataTask(with: request) { _, response, _ in
+            completion(response?.url.flatMap(Self.tag(inReleasePage:)))
+        }.resume()
+    }
+
+    /// "…/releases/tag/2026.12.12" → "2026.12.12".
+    static func tag(inReleasePage url: URL) -> String? {
+        let parts = url.pathComponents
+        guard parts.count >= 2, parts[parts.count - 2] == "tag", !parts[parts.count - 1].isEmpty else { return nil }
+        return parts[parts.count - 1]
     }
 
     /// Downloads to a temporary file that lasts until `completion` returns.
@@ -305,6 +359,20 @@ final class YTDLP {
 
     // MARK: - Running
 
+    /// Where yt-dlp looks for its helpers: the usual places for Homebrew and for JavaScript
+    /// runtimes installed in the home folder, then whatever the app was started with.
+    static func searchPath(home: String, inherited: String?) -> String {
+        var folders = [
+            "/opt/homebrew/bin", "/usr/local/bin",
+            "\(home)/.deno/bin", "\(home)/.bun/bin", "\(home)/.local/bin",
+            "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+        ]
+        for folder in (inherited ?? "").split(separator: ":").map(String.init) where !folders.contains(folder) {
+            folders.append(folder)
+        }
+        return folders.joined(separator: ":")
+    }
+
     private struct Output {
         var status: Int32
         var stdout: String
@@ -318,7 +386,7 @@ final class YTDLP {
         process.arguments = arguments
         // Apps start with a bare PATH; yt-dlp looks there for the helpers it needs (a JavaScript runtime, ffmpeg).
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        environment["PATH"] = Self.searchPath(home: NSHomeDirectory(), inherited: environment["PATH"])
         process.environment = environment
         let stdout = Pipe()
         let stderr = Pipe()
@@ -327,14 +395,18 @@ final class YTDLP {
         process.standardInput = FileHandle.nullDevice
 
         // Read both pipes while the tool runs, or a full pipe would block it forever.
+        let lock = NSLock()
         var outData = Data()
         var errData = Data()
+        var didTimeOut = false
         let group = DispatchGroup()
         for (pipe, isError) in [(stdout, false), (stderr, true)] {
             group.enter()
             DispatchQueue.global().async {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                lock.lock()
                 if isError { errData = data } else { outData = data }
+                lock.unlock()
                 group.leave()
             }
         }
@@ -343,13 +415,26 @@ final class YTDLP {
         } catch {
             return Output(status: -1, stdout: "", stderr: error.localizedDescription)
         }
-        let timer = DispatchWorkItem { process.terminate() }
+        let timer = DispatchWorkItem {
+            lock.lock()
+            didTimeOut = true
+            lock.unlock()
+            process.terminate()
+            // A tool that will not go when asked is not asked a second time.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+                if process.isRunning {
+                    kill(process.processIdentifier, SIGKILL)
+                }
+            }
+        }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
         process.waitUntilExit()
-        let timedOut = timer.isCancelled == false && process.terminationReason == .uncaughtSignal
         timer.cancel()
-        group.wait()
-        if timedOut { return nil }
+        // A helper the tool started may still hold the pipes open; do not wait for it forever.
+        _ = group.wait(timeout: .now() + 5)
+        lock.lock()
+        defer { lock.unlock() }
+        if didTimeOut { return nil }
         return Output(
             status: process.terminationStatus,
             stdout: String(decoding: outData, as: UTF8.self),
