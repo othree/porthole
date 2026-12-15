@@ -184,6 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return menu
             }
             player.restorePosition()
+            // Only now is it known which screen, and so how many pixels, the window has.
+            player.updatePreferredResolution()
             players[id] = player
             if !window.hidden {
                 player.show()
@@ -265,8 +267,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         badgeTimer = timer
-        // Bring the figures up to date, graphics included, now that they are on screen.
+        // Bring the figures up to date, graphics included, now that they are on screen. Twice:
+        // a reading taken a moment ago makes the first one a no-op, and the app's own
+        // graphics share needs two readings to be a rate.
         sampleTraffic()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let self, self.badgeTimer != nil else { return }
+            self.sampleTraffic()
+        }
     }
 
     func menuDidClose(_ menu: NSMenu) {

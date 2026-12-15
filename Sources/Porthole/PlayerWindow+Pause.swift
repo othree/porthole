@@ -107,6 +107,12 @@ extension PlayerWindowController {
     static let screenSaverStarted = Notification.Name("com.apple.screensaver.didstart")
     static let screenSaverStopped = Notification.Name("com.apple.screensaver.didstop")
 
+    /// Whether the login session says its screen is locked.
+    private static var sessionIsLocked: Bool {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
     private static func darkReason(for name: Notification.Name) -> DarkReason? {
         switch name {
         case NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification: .displayOff
@@ -136,6 +142,22 @@ extension PlayerWindowController {
     @objc func screenCameBack(_ notification: Notification) {
         guard let reason = Self.darkReason(for: notification.name) else { return }
         darkReasons.remove(reason)
+        // The notices about locking and the screen saver are not ones macOS promises to send,
+        // and the one that ends a state is sometimes left out (a Mac that sleeps during the
+        // screen saver wakes straight to the lock screen). What can be told for sure clears the rest.
+        switch reason {
+        case .locked:
+            // Unlocked: someone is looking at the desktop.
+            darkReasons.removeAll()
+        case .displayOff:
+            // The screen saver does not outlast the screen going off.
+            darkReasons.remove(.screenSaver)
+        case .screenSaver, .asleep:
+            break
+        }
+        if darkReasons.contains(.locked), !Self.sessionIsLocked {
+            darkReasons.remove(.locked)
+        }
         // Waking a locked Mac shows the lock screen first: wait for the last reason to go.
         guard darkReasons.isEmpty, autoPaused else { return }
         // A window on another desktop stays paused, as it would have been anyway.

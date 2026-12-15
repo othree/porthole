@@ -225,6 +225,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     }
 
     func hide() {
+        endZoom(animated: false)
         settings.update(id) { $0.hidden = true }
         panel.orderOut(nil)
         sourceGeneration += 1

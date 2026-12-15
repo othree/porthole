@@ -252,3 +252,65 @@ func recognizesYouTubeVideoLinks(text: String) {
     #expect(StreamPlan.lines(in: "rtsp://192.168.0.1:7447/a oops").map(\.kind) == [.invalid])
     #expect(StreamPlan.lines(in: "  \n").isEmpty)
 }
+
+@Test func angleBracketedCameraAddressesStayOneCamera() {
+    let entries = StreamPlan.entries(inFile: "- <rtsp://192.168.0.1:7447/high> <rtsp://192.168.0.1:7447/low> 門口")
+    #expect(entries.first?.source.cameraURLs.count == 2)
+    #expect(entries.first?.name == "門口")
+}
+
+// MARK: - Whose pictures are shown
+
+@Test func aCandidateTakesOverWithItsFirstPicture() {
+    var feed = FeedOwnership()
+    feed.setOwner(1)
+    let r1 = feed.admit(1)
+    #expect(r1 == .show)
+    // A connection nobody asked for is ignored.
+    let r2 = feed.admit(2)
+    #expect(r2 == .drop)
+    feed.setCandidate(2)
+    let r3 = feed.admit(2)
+    #expect(r3 == .takeOver)
+    let r4 = feed.admit(2)
+    #expect(r4 == .show)
+    // The one it replaced may still deliver a picture or two.
+    let r5 = feed.admit(1)
+    #expect(r5 == .drop)
+}
+
+@Test func aWithdrawnCandidateCannotTakeOver() {
+    var feed = FeedOwnership()
+    feed.setOwner(1)
+    feed.setCandidate(2)
+    // The window went back to its small size before the larger stream arrived.
+    let r6 = feed.withdraw(2)
+    #expect(r6)
+    // Its first picture still turns up, from its own thread.
+    let r7 = feed.admit(2)
+    #expect(r7 == .drop)
+    let r8 = feed.admit(1)
+    #expect(r8 == .show)
+}
+
+@Test func withdrawingTooLateSaysSo() {
+    var feed = FeedOwnership()
+    feed.setOwner(1)
+    feed.setCandidate(2)
+    let r9 = feed.admit(2)
+    #expect(r9 == .takeOver)
+    // It is the connection now; the caller must treat it as such rather than stop it.
+    let r10 = feed.withdraw(2)
+    #expect(!r10)
+    let r11 = feed.admit(2)
+    #expect(r11 == .show)
+}
+
+@Test func nobodyTakesOverWhileNothingIsShown() {
+    var feed = FeedOwnership()
+    feed.setCandidate(2)
+    let r12 = feed.admit(2)
+    #expect(r12 == .drop)
+    feed.setOwner(3)
+    #expect(feed.candidate == nil)
+}

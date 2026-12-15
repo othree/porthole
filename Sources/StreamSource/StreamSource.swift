@@ -185,3 +185,47 @@ public enum CameraQuality {
         return known.max(by: { $0.1 < $1.1 })?.0
     }
 }
+
+/// Whose pictures a camera window shows, when a second connection is on its way to replace
+/// the first. Every connection has a number; zero is nobody.
+public struct FeedOwnership: Equatable, Sendable {
+    public enum Decision: Equatable, Sendable {
+        case show
+        /// Show it, and this connection has just taken over.
+        case takeOver
+        case drop
+    }
+
+    public private(set) var owner = 0
+    /// The one connection allowed to take over, with its first picture.
+    public private(set) var candidate: Int?
+
+    public init() {}
+
+    /// Shows this connection from now on, and forgets any candidate.
+    public mutating func setOwner(_ id: Int) {
+        owner = id
+        candidate = nil
+    }
+
+    public mutating func setCandidate(_ id: Int) {
+        candidate = id
+    }
+
+    /// Takes back a candidate's permission. False when it is too late: the candidate has
+    /// taken over already, and is the connection now.
+    public mutating func withdraw(_ id: Int) -> Bool {
+        if owner == id { return false }
+        if candidate == id { candidate = nil }
+        return true
+    }
+
+    /// What to do with a picture from this connection.
+    public mutating func admit(_ id: Int) -> Decision {
+        if id == owner { return .show }
+        guard id == candidate, owner != 0 else { return .drop }
+        owner = id
+        candidate = nil
+        return .takeOver
+    }
+}

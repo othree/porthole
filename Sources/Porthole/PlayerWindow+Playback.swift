@@ -165,7 +165,7 @@ extension PlayerWindowController {
 
     /// Pixel rows of a 16:9 picture that the window shows, at the size it has or is growing to.
     func neededPictureHeight() -> CGFloat {
-        let scale = panel.screen?.backingScaleFactor ?? 2
+        let scale = (panel.screen ?? currentScreen())?.backingScaleFactor ?? 2
         let frame = targetFrame ?? panel.frame
         let width = frame.width * scale
         let height = frame.height * scale

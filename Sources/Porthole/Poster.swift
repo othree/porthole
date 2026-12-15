@@ -1,5 +1,7 @@
 import AppKit
 import CoreImage
+import ImageIO
+import UniformTypeIdentifiers
 
 /// The still picture a paused window shows after the app is started again. One file per
 /// paused window; a window that plays again, or is removed, has none.
@@ -21,8 +23,11 @@ enum Poster {
         guard let picture = context.createCGImage(image, from: image.extent) else { return nil }
         let file = file(for: id)
         queue.async {
-            guard let data = NSBitmapImageRep(cgImage: picture)
-                .representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { return }
+            // ImageIO throughout: unlike AppKit's image classes it is at home on any thread.
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+            CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: file, options: .atomic)
         }
@@ -32,8 +37,8 @@ enum Poster {
     static func load(for id: UUID) -> CGImage? {
         // After any write still on its way.
         queue.sync {
-            guard let image = NSImage(contentsOf: file(for: id)) else { return nil }
-            return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            guard let source = CGImageSourceCreateWithURL(file(for: id) as CFURL, nil) else { return nil }
+            return CGImageSourceCreateImageAtIndex(source, 0, nil)
         }
     }
 

@@ -257,3 +257,20 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
     let expected = RTSPAuthenticator.md5("\(ha1):dcd98b7102dd2f0e8b11d0f600bfb0c093:00000001:\(cnonce):auth:\(ha2)")
     #expect(header.contains("cnonce=\"\(cnonce)\", response=\"\(expected)\""))
 }
+
+@Test func severalDigestChallengesAreHandledInTheOrderGiven() {
+    let challenges = [
+        #"Basic realm="cam""#,
+        #"Digest realm="cam", nonce="aaa", algorithm=SHA-256"#,
+        #"Digest realm="cam", nonce="bbb""#,
+        #"Digest realm="cam", nonce="ccc""#,
+    ]
+    // Many orders, as a sort that is handed a bad comparison misbehaves only for some.
+    for shift in 0..<challenges.count {
+        let rotated = Array(challenges[shift...] + challenges[..<shift])
+        let chosen = RTSPAuthenticator(username: "u", password: "p", challenges: rotated)
+        #expect(chosen != nil)
+        #expect(chosen?.header(method: "DESCRIBE", uri: "rtsp://cam/", requestCount: 1).hasPrefix("Digest") == true)
+    }
+    #expect(RTSPAuthenticator(username: "u", password: "p", challenges: []) == nil)
+}

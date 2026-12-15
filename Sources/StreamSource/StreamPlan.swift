@@ -126,8 +126,11 @@ public enum StreamPlan: Equatable, Sendable {
         var address = words.remove(at: index).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
         // More camera addresses right after a camera's are the same camera in other resolutions.
         if address.lowercased().hasPrefix("rtsp") {
-            while index < words.count, words[index].lowercased().hasPrefix("rtsp"), words[index].contains("://") {
-                address += " " + words.remove(at: index)
+            // Markdown may wrap each one in angle brackets.
+            let brackets = CharacterSet(charactersIn: "<>")
+            while index < words.count, words[index].contains("://"),
+                  words[index].trimmingCharacters(in: brackets).lowercased().hasPrefix("rtsp") {
+                address += " " + words.remove(at: index).trimmingCharacters(in: brackets)
             }
         }
         // What is left is the name, without the punctuation that joined it to the address.

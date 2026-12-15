@@ -69,7 +69,7 @@ final class Feed: @unchecked Sendable {
 
     private let lock = NSLock()
     private let renderer: AVSampleBufferVideoRenderer
-    private var owner = 0
+    private var ownership = FeedOwnership()
 
     init(renderer: AVSampleBufferVideoRenderer) {
         self.renderer = renderer
@@ -78,22 +78,38 @@ final class Feed: @unchecked Sendable {
     /// Whose pictures are shown from now on. Zero: nobody's.
     func setOwner(_ id: Int, flush: Bool) {
         lock.lock()
-        owner = id
+        ownership.setOwner(id)
         if flush { renderer.flush() }
         lock.unlock()
     }
 
-    /// - Parameter takingOver: this connection is to replace the one being shown, starting
-    ///   with this picture. A connection's first picture is always a keyframe.
-    func enqueue(_ buffer: CMSampleBuffer, from id: Int, takingOver: Bool) -> Result {
+    /// Lets this connection replace the one being shown, starting with its first picture,
+    /// which is always a keyframe.
+    func setCandidate(_ id: Int) {
+        lock.lock()
+        ownership.setCandidate(id)
+        lock.unlock()
+    }
+
+    /// Takes that permission back. False when the connection has taken over already.
+    func withdraw(_ id: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return ownership.withdraw(id)
+    }
+
+    func enqueue(_ buffer: CMSampleBuffer, from id: Int) -> Result {
         lock.lock()
         defer { lock.unlock() }
         var result = Result.shown
-        if owner != id {
-            guard takingOver, owner != 0 else { return .dropped }
-            owner = id
+        switch ownership.admit(id) {
+        case .drop:
+            return .dropped
+        case .takeOver:
             renderer.flush()
             result = .tookOver
+        case .show:
+            break
         }
         if renderer.status == .failed {
             let reason = renderer.error?.localizedDescription ?? "未知錯誤"
@@ -262,19 +278,35 @@ final class StreamController {
               let showing, let best = choose(among: urls) else { return }
         if best == showing.url {
             // What plays is right after all, for example after a short look at a larger size.
-            replacement?.client.stop()
-            replacement = nil
+            // Unless the other one got its picture in first: then it is what plays, and the
+            // question is asked again.
+            if !cancelReplacement() { reconsider() }
             return
         }
         guard replacement?.url != best else { return }
-        replacement?.client.stop()
-        replacement = nil
+        guard cancelReplacement() else { return reconsider() }
         let id = newID()
-        guard let client = try? makeClient(best, id: id, takingOver: true) else { return }
+        guard let client = try? makeClient(best, id: id) else { return }
         let height = heights[Self.key(for: best)].map { "\($0)p" } ?? "另一個"
         note("視窗需要 \(neededHeight)p，改接 \(height) 的串流")
         replacement = Connection(client: client, url: best, id: id)
+        feed.setCandidate(id)
         client.start()
+    }
+
+    /// Gives up the connection that was to replace the one playing. Its pictures arrive on
+    /// another thread, so it may have taken over in this very moment: then it is promoted
+    /// instead, and false is returned.
+    @discardableResult
+    private func cancelReplacement() -> Bool {
+        guard let next = replacement else { return true }
+        guard feed.withdraw(next.id) else {
+            promote(next.id)
+            return false
+        }
+        next.client.stop()
+        replacement = nil
+        return true
     }
 
     /// The replacement's first picture is on screen: it is the connection now.
@@ -340,7 +372,7 @@ final class StreamController {
         setStatus(.connecting)
         note("連線到 \(url.host ?? "?"):\(url.port ?? 554)")
         do {
-            let client = try makeClient(url, id: attempt, takingOver: false)
+            let client = try makeClient(url, id: attempt)
             showing = Connection(client: client, url: url, id: attempt)
             stats.reset()
             feed.setOwner(attempt, flush: true)
@@ -350,7 +382,7 @@ final class StreamController {
         }
     }
 
-    private func makeClient(_ url: URL, id: Int, takingOver: Bool) throws -> RTSPClient {
+    private func makeClient(_ url: URL, id: Int) throws -> RTSPClient {
         let client = try RTSPClient(url: url)
         let feed = feed
         let stats = stats
@@ -358,7 +390,7 @@ final class StreamController {
 
         client.onLog = { log("[\(name)] \($0)") }
         client.onSampleBuffer = { [weak self, weak client] buffer in
-            switch feed.enqueue(buffer, from: id, takingOver: takingOver) {
+            switch feed.enqueue(buffer, from: id) {
             case .shown:
                 stats.count(bytes: CMSampleBufferGetTotalSampleSize(buffer))
             case .tookOver:
@@ -389,12 +421,13 @@ final class StreamController {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if id == self.replacement?.id {
-                    if case .failed(let error) = state {
+                    guard case .failed(let error) = state else { return }
+                    if self.cancelReplacement() {
                         self.note("另一個解析度的串流接不上：\(error.localizedDescription)。維持原來的")
-                        self.replacement = nil
                         self.avoided.insert(url)
+                        return
                     }
-                    return
+                    // It had taken over just before failing: it fails as the connection it now is.
                 }
                 guard id == self.showingID else { return }
                 switch state {

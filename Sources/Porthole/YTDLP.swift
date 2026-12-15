@@ -295,14 +295,19 @@ final class YTDLP {
         // Staged in the same folder, so the final step is a rename on one volume.
         let staged = folder.appendingPathComponent(".yt-dlp.\(UUID().uuidString)")
         try manager.moveItem(at: file, to: staged)
-        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
-        // Not while an update is rewriting the same file.
-        updateLock.lock()
-        defer { updateLock.unlock() }
-        if manager.fileExists(atPath: managedURL.path) {
-            _ = try manager.replaceItemAt(managedURL, withItemAt: staged)
-        } else {
-            try manager.moveItem(at: staged, to: managedURL)
+        do {
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
+            // Not while an update is rewriting the same file.
+            updateLock.lock()
+            defer { updateLock.unlock() }
+            if manager.fileExists(atPath: managedURL.path) {
+                _ = try manager.replaceItemAt(managedURL, withItemAt: staged)
+            } else {
+                try manager.moveItem(at: staged, to: managedURL)
+            }
+        } catch {
+            try? manager.removeItem(at: staged)
+            throw error
         }
     }
 

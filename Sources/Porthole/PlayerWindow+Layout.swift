@@ -121,6 +121,7 @@ extension PlayerWindowController {
     }
 
     @objc func screensChanged() {
+        endZoom(animated: false)
         restorePosition()
         updatePreferredResolution()
     }
@@ -140,6 +141,9 @@ extension PlayerWindowController {
     func dragBegan() {
         dragStart = (NSEvent.mouseLocation, panel.frame.origin)
         dragMoved = false
+        // One left over from a press whose release never arrived.
+        zoomTimer?.cancel()
+        zoomTimer = nil
         guard config.holdZoom != .off else { return }
         // A press that stays put this long is a hold, not the start of a click or a drag.
         let timer = DispatchWorkItem { [weak self] in self?.beginZoom() }

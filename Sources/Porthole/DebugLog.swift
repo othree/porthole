@@ -167,5 +167,6 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
     @objc private func clearAll() {
         DebugLog.shared.clear()
         textView.string = ""
+        shown = 0
     }
 }

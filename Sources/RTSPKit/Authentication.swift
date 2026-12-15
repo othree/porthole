@@ -14,9 +14,8 @@ struct RTSPAuthenticator {
 
     /// Picks the strongest scheme among several `WWW-Authenticate` headers: Digest before Basic.
     init?(username: String, password: String, challenges: [String]) {
-        let digestFirst = challenges.sorted { first, _ in
-            first.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("digest")
-        }
+        let isDigest: (String) -> Bool = { $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("digest") }
+        let digestFirst = challenges.filter(isDigest) + challenges.filter { !isDigest($0) }
         for challenge in digestFirst {
             if let made = RTSPAuthenticator(username: username, password: password, challenge: challenge) {
                 self = made
