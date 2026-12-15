@@ -157,4 +157,4 @@ swift Scripts/make-tray-icon.swift tray.jpeg     # 選單列圖示 → Resources
 
 ## 授權
 
-還沒有選定授權條款。
+MIT，見 [LICENSE](LICENSE)。

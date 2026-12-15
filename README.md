@@ -157,4 +157,4 @@ The prompts the images were generated from are in [logo-prompt.md](logo-prompt.m
 
 ## License
 
-No license has been chosen yet.
+MIT. See [LICENSE](LICENSE).
