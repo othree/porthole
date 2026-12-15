@@ -1,0 +1,180 @@
+import AppKit
+import AVFoundation
+import GridSnap
+import StreamSource
+import WebKit
+
+// Pausing: by the user, and by the app for windows that cannot be seen.
+
+extension PlayerWindowController {
+    // MARK: - Pause
+
+    /// Whether there is something playing that can be paused: a camera, or YouTube by either method.
+    var canPause: Bool {
+        if userPaused { return true }
+        if player != nil || youtubeMode == .embedded { return true }
+        if case .rtsp = current.source { return true }
+        return false
+    }
+
+    /// Pauses, or plays again from the newest point of the stream.
+    func togglePause() {
+        guard panel.isVisible, canPause else { return }
+        if userPaused {
+            setUserPaused(false)
+            autoPaused = false
+            resume()
+        } else {
+            log("[\(config.name)] 暫停")
+            // Keep the picture, so the window has something to show if the app is restarted.
+            savePoster()
+            setUserPaused(true)
+            if !autoPaused {
+                pausedAt = Date()
+                stopPlayback()
+            }
+        }
+        updatePauseButton()
+    }
+
+    /// Records the user's pause, so it survives a restart. A window that is no longer paused has no poster.
+    func setUserPaused(_ paused: Bool) {
+        userPaused = paused
+        if config.paused != paused {
+            settings.update(id) { $0.paused = paused }
+        }
+        if !paused {
+            Poster.remove(for: id)
+            videoView.setPoster(nil)
+        }
+    }
+
+    /// Saves the picture now on screen, for a paused window to show after a restart.
+    func savePoster() {
+        if let item = player?.currentItem, let output = videoOutput,
+           let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) {
+            Poster.save(buffer, for: id)
+        } else if player == nil, case .rtsp = current.source,
+                  let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer() {
+            Poster.save(buffer, for: id)
+        }
+    }
+
+    /// Stops whatever is playing, keeping the last picture on screen.
+    func stopPlayback() {
+        if let player {
+            player.pause()
+        } else if youtubeMode == .embedded {
+            postToEmbeddedPlayer(#"[["pauseVideo",[]]]"#)
+        } else {
+            stream.pause()
+        }
+    }
+
+    // MARK: Pausing what cannot be seen
+
+    /// Whether the window's sound is on: such a window keeps playing when it cannot be seen.
+    var isAudible: Bool { hasSound && !config.muted }
+
+    @objc func visibilityChanged() {
+        hideCheck?.cancel()
+        if panel.occlusionState.contains(.visible) {
+            guard autoPaused else { return }
+            autoPaused = false
+            guard !userPaused, panel.isVisible else { return }
+            log("[\(config.name)] 又看得到了，繼續播放")
+            resume()
+            updatePauseButton()
+        } else {
+            // Wait a moment: moving between desktops and Mission Control hide windows briefly.
+            let check = DispatchWorkItem { [weak self] in self?.pauseIfHidden() }
+            hideCheck = check
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: check)
+        }
+    }
+
+    func pauseIfHidden() {
+        guard settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
+              !isPaused, !isAudible, player != nil || youtubeMode == .embedded || stream.status == .playing
+        else { return }
+        log("[\(config.name)] 看不到視窗（在別的桌面或被蓋住），暫停")
+        autoPaused = true
+        pausedAt = Date()
+        stopPlayback()
+    }
+
+    /// Called when the sound is switched: a hidden window that fell silent is paused, one that became audible plays.
+    func soundChangedWhileHidden() {
+        guard !panel.occlusionState.contains(.visible) else { return }
+        if autoPaused, isAudible, !userPaused {
+            autoPaused = false
+            resume()
+        } else {
+            pauseIfHidden()
+        }
+    }
+
+    /// Plays again after a pause. A live stream may have ended meanwhile; every path here
+    /// ends in the ordinary handling of that (`streamEnded`), so the next stream comes on
+    /// just as if the end had been watched.
+    func resume() {
+        let name = config.name
+        let pausedFor = -(pausedAt ?? Date()).timeIntervalSinceNow
+        pausedAt = nil
+
+        let paused: StreamRotation.Paused
+        if player?.currentItem != nil {
+            paused = nativeIsLive ? .broadcast : .video
+        } else if case .rtsp = current.source {
+            paused = .camera
+        } else {
+            paused = .unloaded
+        }
+        switch StreamRotation.resume(paused, pausedFor: pausedFor, trusted: Self.trustedPause) {
+        case .reconnect:
+            log("[\(name)] 繼續播放")
+            videoView.showMessage(nil)
+            return stream.start()
+        case .carryOn:
+            log("[\(name)] 繼續播放")
+            player?.play()
+            return
+        case .load:
+            // Loading afresh starts a broadcast at its newest point, and notices one that has ended.
+            log(paused == .broadcast ? "[\(name)] 繼續播放，暫停了 \(Int(pausedFor)) 秒，重新查詢串流" : "[\(name)] 繼續播放")
+            return play(current.source)
+        case .jumpToLive:
+            break
+        }
+        guard let player, let item = player.currentItem else { return }
+        // A short pause: jump to what is being broadcast now.
+        player.seek(to: .positiveInfinity) { _ in
+            DispatchQueue.main.async {
+                guard let end = item.seekableTimeRanges.last?.timeRangeValue.end else { return }
+                let behind = max(end.seconds - item.currentTime().seconds, 0)
+                log(String(format: "[%@] 已跳到最新的位置（落後直播 %.0f 秒）", name, behind))
+            }
+        }
+        player.play()
+        // If nothing moves after that, the broadcast ended during the pause: look it up to find out.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, self.player === player, player.currentItem === item, !self.isPaused,
+                  player.timeControlStatus != .playing
+            else { return }
+            log("[\(name)] 繼續播放後沒有畫面，重新查詢串流")
+            self.play(self.current.source)
+        }
+    }
+
+    func updatePauseButton() {
+        videoView.setPause(available: canPause, paused: userPaused)
+    }
+
+    /// The embedded player takes commands as messages posted to its frame.
+    func postToEmbeddedPlayer(_ commands: String) {
+        webView?.evaluateJavaScript("""
+        (function(){var f=document.querySelector('iframe');if(!f)return;
+        \(commands).forEach(function(c){f.contentWindow.postMessage(JSON.stringify({event:'command',func:c[0],args:c[1]}),'*');});})()
+        """)
+    }
+}

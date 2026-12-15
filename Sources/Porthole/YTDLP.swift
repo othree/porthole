@@ -38,11 +38,7 @@ final class YTDLP {
     private static let checksumsURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")!
 
     /// Where the copy installed by this app lives. A test build outside the app bundle gets its own folder.
-    let managedURL: URL = {
-        let folder = Bundle.main.bundleIdentifier == nil ? "Porthole-dev" : "Porthole"
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(folder).appendingPathComponent("bin/yt-dlp")
-    }()
+    let managedURL = AppFolder.url.appendingPathComponent("bin/yt-dlp")
 
     /// The yt-dlp to use: this app's own copy first, then one installed on the system.
     func locate() -> URL? {

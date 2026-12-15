@@ -1,0 +1,317 @@
+import AppKit
+import AVFoundation
+import GridSnap
+import StreamSource
+import WebKit
+
+// Playing one source: a camera, YouTube in the system player, or a web view.
+
+extension PlayerWindowController {
+    // MARK: One source
+
+    /// Plays one source: a camera stream, a YouTube video or a web page.
+    func play(_ source: StreamSource) {
+        sourceGeneration += 1
+        let generation = sourceGeneration
+        let name = config.name
+        stopNative()
+        current.source = source
+        idle = false
+        autoPaused = false
+        defer { updatePauseButton() }
+        if startPaused {
+            // Paused when the app last quit: show the saved picture and wait for the play button.
+            startPaused = false
+            userPaused = true
+            pausedAt = .distantPast
+            stream.stop()
+            videoView.setWebView(nil)
+            webView = nil
+            youtubeMode = nil
+            let poster = Poster.load(for: id)
+            videoView.setPoster(poster)
+            videoView.showMessage(poster == nil ? "已暫停" : nil)
+            log("[\(name)] 上次是暫停的，維持暫停")
+            return
+        }
+        setUserPaused(false)
+
+        switch source {
+        case .youtube(let embed, let page):
+            let hasTool = YTDLP.shared.locate() != nil
+            // With other streams to turn to, one that keeps failing is skipped.
+            if inPlaylist, hasTool, nativeFailures >= 2 {
+                log("[\(name)] 播放連續失敗，換下一個")
+                return advance()
+            }
+            // Native playback needs yt-dlp. Without it, or after it failed twice in a row, use the embedded player.
+            guard hasTool, nativeFailures < 2 else {
+                // No yt-dlp yet: fetch it in the background. The window switches over when it arrives.
+                YTDLP.shared.installIfMissing()
+                return showYouTubeWeb(embed, page: page)
+            }
+            stream.stop()
+            videoView.setWebView(nil)
+            webView = nil
+            videoView.showMessage("正在取得 YouTube 串流…")
+            log("[\(name)] 用 yt-dlp 查詢 YouTube 串流")
+            YTDLP.shared.streamURL(for: page) { [weak self] result in
+                guard let self, generation == self.sourceGeneration, self.panel.isVisible else { return }
+                switch result {
+                case .success(let found):
+                    // In a list, a broadcast that is over is skipped instead of replaying its recording.
+                    if self.inPlaylist, found.isOffAir {
+                        log("[\(name)] 這個直播已經結束或尚未開始")
+                        self.nativeIsLive = true
+                        self.streamEnded()
+                    } else {
+                        self.playNative(found.url, live: found.liveStatus == "is_live")
+                    }
+                case .failure(let error):
+                    log("[\(name)] \(error.localizedDescription)")
+                    if self.inPlaylist {
+                        self.advance()
+                    } else {
+                        self.showYouTubeWeb(embed, page: page)
+                    }
+                }
+            }
+        case .web(let url):
+            log("[\(name)] 顯示網頁 \(url.host ?? "")")
+            youtubeMode = nil
+            videoView.setSoundAvailable(false)
+            showWeb().load(URLRequest(url: url))
+        case .invalid:
+            log("[\(name)] 網址格式不正確")
+            fallthrough
+        case .rtsp, .empty:
+            youtubeMode = nil
+            videoView.setSoundAvailable(false)
+            videoView.showMessage(nil)
+            videoView.setWebView(nil)
+            webView = nil
+            stream.start()
+        }
+    }
+
+    // MARK: YouTube, played by the system player
+
+    func playNative(_ url: URL, live: Bool) {
+        let name = config.name
+        log("[\(name)] 取得串流（\(url.host ?? "")），用系統播放器播放")
+        let item = AVPlayerItem(url: url)
+        item.preferredMaximumResolution = preferredResolution()
+        // Lets the picture on screen be saved as a poster when the window is paused.
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        item.add(output)
+        videoOutput = output
+        let player = AVPlayer(playerItem: item)
+        player.volume = Float(config.volume)
+        player.isMuted = config.muted
+        nativeIsLive = live
+        let layer = AVPlayerLayer(player: player)
+        layer.videoGravity = config.fillMode == .fill ? .resizeAspectFill : .resizeAspect
+        self.player = player
+        playerLayer = layer
+        youtubeMode = .native
+        videoView.showMessage(nil)
+        videoView.setPlayerLayer(layer)
+        applyVolume()
+        updatePauseButton()
+
+        itemObservation = item.observe(\.status) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self, self.player?.currentItem === item else { return }
+                switch item.status {
+                case .readyToPlay:
+                    let size = item.presentationSize
+                    log("[\(name)] 開始播放 \(Int(size.width))×\(Int(size.height))")
+                    self.nativeFailures = 0
+                    self.skipped = 0
+                case .failed:
+                    self.nativeFailed(item.error?.localizedDescription ?? "未知錯誤")
+                default:
+                    break
+                }
+            }
+        }
+        // The stream URL expires after some hours; playback then fails and a new one is looked up.
+        failureObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] notification in
+            let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            self?.nativeFailed(error?.localizedDescription ?? "播放中斷")
+        }
+        // A live stream that ends, or a video that reaches its end.
+        endObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.player?.currentItem === item else { return }
+            self.streamEnded()
+        }
+        player.play()
+    }
+
+    /// The most detail the window can show: the smallest of YouTube's usual resolutions that
+    /// still covers the window's pixels. Anything above it costs bandwidth and decoding for nothing.
+    func preferredResolution() -> CGSize {
+        let scale = panel.screen?.backingScaleFactor ?? 2
+        let width = panel.frame.width * scale
+        let height = panel.frame.height * scale
+        // A 16:9 picture that fills the window is as tall as the window or as wide, whichever asks more;
+        // one that fits inside needs less.
+        let needed = config.fillMode == .fill ? max(height, width * 9 / 16) : min(height, width * 9 / 16)
+        let rung = [144, 240, 360, 480, 720, 1080].first { CGFloat($0) >= needed } ?? 1080
+        return CGSize(width: CGFloat(rung) * 16 / 9, height: CGFloat(rung))
+    }
+
+    /// Call when the window's size, screen or fill mode changed.
+    func updatePreferredResolution() {
+        guard let item = player?.currentItem else { return }
+        let size = preferredResolution()
+        if item.preferredMaximumResolution != size {
+            item.preferredMaximumResolution = size
+            log("[\(config.name)] 視窗大小改變，解析度上限改為 \(Int(size.height))p")
+        }
+    }
+
+    // MARK: Stream info
+
+    /// Shows or hides the line of stream details in the window's corner, following the setting.
+    func applyShowInfo() {
+        infoTimer?.invalidate()
+        infoTimer = nil
+        guard config.showInfo, panel.isVisible else {
+            return videoView.showInfo(nil)
+        }
+        videoView.showInfo(infoText())
+        infoTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.videoView.showInfo(self.infoText())
+        }
+    }
+
+    /// The summary without the window's name, which the window does not need to be told.
+    func infoText() -> String {
+        var text = summary()
+        // Small windows have little room: drop what the picture already says.
+        for prefix in ["\(config.name)：", "YouTube（系統播放器）· ", "播放中 · "] where text.hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+        }
+        return text
+    }
+
+    /// The one place that acts on the end of the current stream, however the end was noticed:
+    /// the player reached it, yt-dlp reported the broadcast over, or playback could not be
+    /// picked up again after a pause. What to do is decided by `StreamRotation.afterEnd`.
+    func streamEnded() {
+        let name = config.name
+        let isVideo = player != nil && !nativeIsLive
+        switch StreamRotation.afterEnd(choices: choices.count, isVideo: isVideo, inPlaylist: inPlaylist) {
+        case .next:
+            log("[\(name)] 播放結束，換下一個")
+            advance()
+        case .replay:
+            log("[\(name)] 播放結束，從頭重播")
+            player?.seek(to: .zero)
+            player?.play()
+        case .lookAgain:
+            log("[\(name)] 直播結束，重新看清單")
+            advance()
+        case .nothing:
+            log("[\(name)] 直播結束")
+        }
+    }
+
+    func nativeFailed(_ message: String) {
+        guard player != nil else { return }
+        nativeFailures += 1
+        log("[\(config.name)] 系統播放器失敗：\(message)。重新查詢串流")
+        play(current.source)
+    }
+
+    func stopNative() {
+        itemObservation?.invalidate()
+        itemObservation = nil
+        if let failureObserver {
+            NotificationCenter.default.removeObserver(failureObserver)
+        }
+        failureObserver = nil
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        endObserver = nil
+        player?.pause()
+        player = nil
+        videoOutput = nil
+        playerLayer = nil
+        videoView.setPlayerLayer(nil)
+        videoView.setSoundAvailable(false)
+    }
+
+    // MARK: YouTube and web pages, shown in a web view
+
+    /// The fallback when yt-dlp is missing or failed: YouTube's embedded player, or for a
+    /// page that cannot be embedded, the page itself.
+    func showYouTubeWeb(_ embed: URL?, page: URL) {
+        videoView.showMessage(nil)
+        guard let embed else {
+            log("[\(config.name)] 這個網址無法內嵌，直接顯示 YouTube 頁面")
+            youtubeMode = .page
+            showWeb().load(URLRequest(url: page))
+            return
+        }
+        log("[\(config.name)] 用 YouTube 內嵌播放器播放")
+        youtubeMode = .embedded
+        applyVolume()
+        showWeb().loadHTMLString(
+            Self.youtubePage(embed: embed, fill: config.fillMode == .fill),
+            // YouTube refuses to play in a page that does not identify itself with a web address.
+            baseURL: URL(string: "https://porthole.local/")
+        )
+    }
+
+    func showWeb() -> WKWebView {
+        stream.stop()
+        if let webView { return webView }
+        let configuration = WKWebViewConfiguration()
+        // Start playing without a click; the window does not pass clicks to the page.
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        let view = WKWebView(frame: videoView.bounds, configuration: configuration)
+        view.underPageBackgroundColor = .black
+        view.navigationDelegate = self
+        webView = view
+        videoView.setWebView(view)
+        return view
+    }
+
+    // The embedded player ignores commands until it has loaded, and gives no simple signal
+    // for that, so the volume is sent a few times after the page finishes loading.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        for delay in [1.0, 3.0, 6.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+                guard let self, let webView, self.webView === webView else { return }
+                self.applyVolume()
+            }
+        }
+    }
+
+    /// A page holding only the YouTube player. With `fill` the 16:9 player covers the
+    /// window and is cropped, like the camera view; otherwise it fits inside.
+    static func youtubePage(embed: URL, fill: Bool) -> String {
+        let size = fill
+            ? "width:max(100vw,177.78vh);height:max(100vh,56.25vw)"
+            : "width:100vw;height:100vh"
+        return """
+        <!doctype html><html><head><meta charset="utf-8"><style>
+        html,body{margin:0;height:100%;background:#000;overflow:hidden}
+        iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:0;\(size)}
+        </style></head><body>
+        <iframe src="\(embed.absoluteString)" allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </body></html>
+        """
+    }
+}

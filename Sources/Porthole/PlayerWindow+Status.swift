@@ -1,0 +1,78 @@
+import AppKit
+import AVFoundation
+import GridSnap
+import StreamSource
+import WebKit
+
+// What a window reports about itself: for the menu, the debug window and the traffic totals.
+
+extension PlayerWindowController {
+    /// Whether what is playing comes from the local network rather than the internet.
+    var isLocalNetwork: Bool {
+        if case .rtsp(let url) = current.source, let host = url.host { return StreamSource.isLocalHost(host) }
+        return false
+    }
+
+    /// For a camera: how many bytes of video arrived so far, from which the caller works out a rate.
+    var cameraBytesReceived: Int64? {
+        guard panel.isVisible, !isPaused, player == nil, case .rtsp = current.source, stream.status == .playing else { return nil }
+        return stream.stats.totalBytes
+    }
+
+    /// For YouTube in the system player: the bitrate of the quality being played. The download
+    /// itself comes in bursts and runs ahead of playback, so its momentary speed says little.
+    var playerMbps: Double? {
+        // A paused stream uses no bandwidth.
+        guard panel.isVisible, !isPaused, let item = player?.currentItem else { return nil }
+        return max(item.accessLog()?.events.last?.indicatedBitrate ?? 0, 0) / 1_000_000
+    }
+
+    /// The window's state as a symbol and a few words, for the list in the menu bar menu.
+    var statusBadge: (symbol: String, text: String) {
+        guard panel.isVisible else { return ("eye.slash", "已隱藏") }
+        if userPaused { return ("pause.fill", "已暫停") }
+        if autoPaused { return ("pause.circle", "看不到視窗，自動暫停中") }
+        if idle { return ("exclamationmark.triangle", "沒有可播放的串流") }
+        if let player {
+            return player.timeControlStatus == .playing ? ("play.fill", "播放中") : ("hourglass", "緩衝中")
+        }
+        if webView != nil { return ("play.fill", youtubeMode == nil ? "顯示網頁" : "播放中") }
+        if case .rtsp = current.source {
+            switch stream.status {
+            case .playing: return ("play.fill", "播放中")
+            case .connecting: return ("hourglass", "連線中")
+            case .retrying: return ("exclamationmark.triangle", "連線失敗，等待重試")
+            case .paused: return ("pause.fill", "已暫停")
+            case .needsSetup: return ("questionmark.circle", "尚未設定")
+            }
+        }
+        if case .empty = current.source, !inPlaylist { return ("questionmark.circle", "尚未設定") }
+        return ("hourglass", "準備中")
+    }
+
+    /// One line describing what the window is playing, for the debug window.
+    func summary() -> String {
+        if userPaused {
+            return "\(config.name)：已暫停"
+        }
+        if autoPaused {
+            return "\(config.name)：看不到視窗，自動暫停中"
+        }
+        if idle || (inPlaylist && current.source == .empty) {
+            return "\(config.name)：沒有播放中的串流（清單 \(choices.count) 個）"
+        }
+        switch current.source {
+        case .youtube:
+            guard let player, let item = player.currentItem, youtubeMode == .native else {
+                return "\(config.name)：YouTube（\(youtubeMode?.title ?? "查詢中")）"
+            }
+            let size = item.presentationSize
+            // The bitrate the stream is encoded at, not the speed of the connection.
+            let mbps = max(item.accessLog()?.events.last?.indicatedBitrate ?? 0, 0) / 1_000_000
+            return String(format: "%@：YouTube（系統播放器）· %d×%d · %.2f Mbps",
+                          config.name, Int(size.width), Int(size.height), mbps)
+        case .web(let url): return "\(config.name)：網頁 \(url.host ?? "")"
+        default: return stream.summary()
+        }
+    }
+}

@@ -167,7 +167,7 @@ final class SettingsStore {
     func url(for id: UUID) -> String {
         // PORTHOLE_URL overrides the saved URLs, for testing against other streams.
         // Several URLs separated by commas go to the windows in order.
-        if let override = ProcessInfo.processInfo.environment["PORTHOLE_URL"] {
+        if let override = TestHooks.setting("PORTHOLE_URL") {
             let list = override.split(separator: ",").map(String.init)
             let index = windows.firstIndex { $0.id == id } ?? 0
             return list.indices.contains(index) ? list[index] : list.last ?? ""
@@ -237,11 +237,7 @@ final class SettingsStore {
 /// and macOS asked for the login password again. An address can hold a camera's access
 /// token, which is why the file is private to the user rather than part of the ordinary settings.
 enum AddressFile {
-    private static let url: URL = {
-        let name = Bundle.main.bundleIdentifier == nil ? "Porthole-dev" : "Porthole"
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(name).appendingPathComponent("streams.json")
-    }()
+    private static let url = AppFolder.url.appendingPathComponent("streams.json")
 
     /// Nil when the file does not exist yet.
     static func read() -> [String: String]? {

@@ -1,0 +1,281 @@
+import AppKit
+import AVFoundation
+import GridSnap
+import StreamSource
+import WebKit
+
+// The streams a window can choose from: a channel's broadcasts or a list, and moving between them.
+
+extension PlayerWindowController {
+    // MARK: Saved lists
+
+    /// A channel's live streams as last fetched, kept between launches so the window can
+    /// start playing at once instead of waiting for the list.
+    struct SavedChannel: Codable {
+        struct Item: Codable {
+            var id: String
+            var title: String
+        }
+
+        var loaded: Date
+        var items: [Item]
+    }
+
+    var channelCacheKey: String { "channelStreams.\(id.uuidString)" }
+    static let titleCacheKey = "streamTitles"
+
+    func saveChannelLists() {
+        let wanted = Set(channels.map(\.streams.absoluteString))
+        let kept = channelLists.filter { wanted.contains($0.key) }
+        UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: channelCacheKey)
+    }
+
+    /// Reads the saved lists of this window's channels, for those not fetched yet.
+    func restoreChannelLists() {
+        guard let data = UserDefaults.standard.data(forKey: channelCacheKey),
+              let saved = try? JSONDecoder().decode([String: SavedChannel].self, from: data)
+        else { return }
+        var restored = 0
+        for channel in channels where channelLists[channel.streams.absoluteString] == nil {
+            if let list = saved[channel.streams.absoluteString] {
+                channelLists[channel.streams.absoluteString] = list
+                restored += list.items.count
+            }
+        }
+        if restored > 0 {
+            log("[\(config.name)] 用上次存的直播清單（\(restored) 個）")
+        }
+    }
+
+    /// Turns the entries into choices: a channel becomes its live streams, anything else stays one choice.
+    func rebuildChoices() {
+        if fetchedTitles.isEmpty {
+            // Titles looked up in earlier launches.
+            fetchedTitles = UserDefaults.standard.dictionary(forKey: Self.titleCacheKey) as? [String: String] ?? [:]
+        }
+        choices = StreamChoice.build(
+            from: entries, canListChannels: YTDLP.shared.locate() != nil,
+            live: { [channelLists] channel in
+                (channelLists[channel.streams.absoluteString]?.items ?? []).map { .init(id: $0.id, title: $0.title) }
+            },
+            title: { [fetchedTitles] in fetchedTitles[$0] }
+        )
+        fetchTitles(for: entries.filter { $0.channel == nil })
+    }
+
+
+    // MARK: Several streams to choose from
+
+    /// Plays from a list of entries, fetching the live streams of the channels among them first if needed.
+    func startList(_ list: [StreamPlan.Entry]) {
+        entries = list
+        startListTimer()
+        guard channel != nil, YTDLP.shared.locate() != nil else {
+            rebuildChoices()
+            return playCurrentChoice()
+        }
+        restoreChannelLists()
+        rebuildChoices()
+        let age = -(choicesLoaded ?? .distantPast).timeIntervalSinceNow
+        // Wait while a channel's list is missing, or the window would start on a later entry.
+        guard !choices.isEmpty, choicesLoaded != nil else {
+            showIdle("正在取得直播清單…", retryLater: false)
+            return loadChannels { [weak self] in
+                guard let self, self.panel.isVisible else { return }
+                self.playCurrentChoice()
+            }
+        }
+        // Start with what is at hand. Old lists are refreshed meanwhile; a stream that has
+        // ended since is noticed when it is looked up, and skipped.
+        playCurrentChoice()
+        if listsAreStale || age >= Self.listRefreshInterval {
+            listsAreStale = false
+            loadChannels { [weak self] in self?.playIfIdle() }
+        }
+    }
+
+    func playIfIdle() {
+        guard idle, panel.isVisible else { return }
+        skipped = 0
+        playCurrentChoice()
+    }
+
+    /// Reads the list file. Nil when it cannot be read.
+    func readListFile() -> [StreamPlan.Entry]? {
+        guard let listFile else { return nil }
+        guard let text = try? String(contentsOf: listFile, encoding: .utf8) else {
+            log("[\(config.name)] 讀不到清單檔案 \(listFile.lastPathComponent)")
+            return nil
+        }
+        return StreamPlan.entries(inFile: text)
+    }
+
+    func startListTimer() {
+        listTimer = Timer.scheduledTimer(withTimeInterval: Self.listRefreshInterval, repeats: true) { [weak self] _ in
+            guard let self, self.panel.isVisible else { return }
+            // Pick up edits to the list file.
+            if self.listFile != nil, let list = self.readListFile(), list != self.entries {
+                self.entries = list
+                self.rebuildChoices()
+                log("[\(self.config.name)] 清單檔案有更新，現在 \(self.choices.count) 個串流")
+            }
+            if self.channel != nil {
+                // Keep the lists current; start playing if a stream appeared while there was none.
+                self.loadChannels { [weak self] in self?.playIfIdle() }
+            } else {
+                self.playIfIdle()
+            }
+        }
+    }
+
+    /// Fetches the live streams of every channel, side by side. A channel whose fetch fails keeps its old list.
+    func loadChannels(then: @escaping () -> Void) {
+        let wanted = channels
+        guard !wanted.isEmpty, YTDLP.shared.locate() != nil else {
+            rebuildChoices()
+            return then()
+        }
+        let name = config.name
+        var pending = wanted.count
+        for channel in wanted {
+            YTDLP.shared.liveStreams(for: channel.streams) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let list):
+                    self.channelLists[channel.streams.absoluteString] = SavedChannel(
+                        loaded: Date(),
+                        items: list.map { .init(id: $0.id, title: StreamSource.windowName(fromTitle: $0.title, limit: 48)) }
+                    )
+                    log("[\(name)] \(channel.name) 有 \(list.count) 個直播")
+                case .failure(let error):
+                    log("[\(name)] 無法取得 \(channel.name) 的直播清單：\(error.localizedDescription)")
+                }
+                pending -= 1
+                guard pending == 0 else { return }
+                // A hidden window still keeps the list and tells whoever asked; it just plays nothing.
+                self.saveChannelLists()
+                self.rebuildChoices()
+                then()
+            }
+        }
+    }
+
+    /// Plays the stream chosen last time, or the first one.
+    func playCurrentChoice() {
+        let key = currentKey ?? config.selectedStream
+        guard let choice = choices.first(where: { $0.key == key }) ?? choices.first else {
+            return showIdle(channel != nil ? "目前沒有直播" : "清單是空的", retryLater: true)
+        }
+        currentKey = choice.key
+        log("[\(config.name)] 播放「\(choice.title)」")
+        play(choice.source)
+    }
+
+    /// Switches to one of the choices: the user's pick, or the next one after a stream ended.
+    func select(_ key: String, byUser: Bool = true) {
+        guard choices.contains(where: { $0.key == key }) else { return }
+        currentKey = key
+        settings.update(id) { $0.selectedStream = key }
+        nativeFailures = 0
+        if byUser {
+            skipped = 0
+        }
+        playCurrentChoice()
+    }
+
+    /// The current stream ended or cannot be played: move on to the next one.
+    func advance() {
+        skipped += 1
+        nativeFailures = 0
+        let oldIndex = choices.firstIndex { $0.key == currentKey }
+        let pickNext = { [weak self] in
+            guard let self, self.panel.isVisible else { return }
+            let next = StreamRotation.next(
+                keys: self.choices.map(\.key), current: self.currentKey, previousIndex: oldIndex, skipped: self.skipped
+            )
+            guard let next else {
+                return self.showIdle(self.channel != nil ? "目前沒有直播" : "清單裡目前沒有可播放的串流", retryLater: true)
+            }
+            self.select(next, byUser: false)
+        }
+        // A stream that ended is a reason to look at the channel again, but not more than once a minute.
+        if channel != nil, -(choicesLoaded ?? .distantPast).timeIntervalSinceNow > 60 {
+            showIdle("正在取得直播清單…", retryLater: false)
+            loadChannels(then: pickNext)
+        } else {
+            pickNext()
+        }
+    }
+
+    /// Shows a message in place of the picture. With `retryLater` the timer starts playback again.
+    func showIdle(_ text: String, retryLater: Bool) {
+        sourceGeneration += 1
+        stopNative()
+        stream.stop()
+        videoView.setWebView(nil)
+        webView = nil
+        youtubeMode = nil
+        current.source = .empty
+        // A window that starts paused keeps waiting for its source; anything else is no longer paused.
+        if !startPaused {
+            setUserPaused(false)
+        }
+        updatePauseButton()
+        idle = retryLater
+        if retryLater {
+            log("[\(config.name)] \(text)，\(Int(Self.listRefreshInterval / 60)) 分鐘後再試")
+        }
+        videoView.showMessage(text)
+    }
+
+    /// Whether a click on the window has anything to offer.
+    var hasChoices: Bool { inPlaylist && YTDLP.shared.locate() != nil || !choices.isEmpty }
+
+    /// The menu shown when the window is clicked: the streams to choose from.
+    func choiceMenu() -> NSMenu? {
+        guard hasChoices else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if choices.isEmpty {
+            let item = NSMenuItem(title: "目前沒有直播", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        for choice in choices {
+            menu.addItem(ActionItem(choice.title, checked: choice.key == currentKey) { [weak self] in
+                self?.select(choice.key)
+            })
+        }
+        if channel != nil {
+            menu.addItem(.separator())
+            menu.addItem(ActionItem("重新整理清單") { [weak self] in
+                guard let self else { return }
+                self.loadChannels { [weak self] in self?.playIfIdle() }
+            })
+        }
+        return menu
+    }
+
+    /// Looks up the titles of YouTube entries that were given no name, for the menu.
+    func fetchTitles(for entries: [StreamPlan.Entry]) {
+        for entry in entries where entry.name == nil && fetchedTitles[entry.text] == nil {
+            guard case .youtube(_, let page) = entry.source,
+                  let lookup = StreamSource.youtubeTitleLookupURL(forPage: page)
+            else { continue }
+            Task { @MainActor [weak self] in
+                guard let (data, _) = try? await URLSession.shared.data(from: lookup),
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let title = object["title"] as? String, let self
+                else { return }
+                let short = StreamSource.windowName(fromTitle: title, limit: 48)
+                self.fetchedTitles[entry.text] = short
+                var saved = UserDefaults.standard.dictionary(forKey: Self.titleCacheKey) as? [String: String] ?? [:]
+                saved[entry.text] = short
+                UserDefaults.standard.set(saved, forKey: Self.titleCacheKey)
+                if let index = self.choices.firstIndex(where: { $0.key == entry.text }) {
+                    self.choices[index].title = short
+                }
+            }
+        }
+    }
+}

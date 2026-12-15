@@ -4,11 +4,7 @@ import CoreImage
 /// The still picture a paused window shows after the app is started again. One file per
 /// paused window; a window that plays again, or is removed, has none.
 enum Poster {
-    private static let folder: URL = {
-        let name = Bundle.main.bundleIdentifier == nil ? "Porthole-dev" : "Porthole"
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(name).appendingPathComponent("posters")
-    }()
+    private static let folder = AppFolder.url.appendingPathComponent("posters")
 
     private static func file(for id: UUID) -> URL {
         folder.appendingPathComponent("\(id.uuidString).jpg")

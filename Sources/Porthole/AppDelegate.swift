@@ -81,14 +81,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
         }
         // `Porthole --install-yt-dlp` does what the menu item does, for use from a terminal.
-        if CommandLine.arguments.contains("--install-yt-dlp") {
+        if TestHooks.flag("--install-yt-dlp") {
             YTDLP.shared.install { _ in }
         }
         // In the common modes, so the figure keeps updating while the menu is open.
         let trafficTimer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.sampleTraffic() }
         RunLoop.main.add(trafficTimer, forMode: .common)
         // `Porthole --traffic` writes the figure to the log, for testing without opening the menu.
-        if CommandLine.arguments.contains("--traffic") {
+        if TestHooks.flag("--traffic") {
             Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
                 guard let self else { return }
                 log(self.internetTraffic.title("外網"))
@@ -97,8 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // `Porthole --pause-test` pauses every window after a while and plays again later, for testing.
-        if CommandLine.arguments.contains("--pause-test") {
-            let delays = ProcessInfo.processInfo.environment["PORTHOLE_PAUSE_AT"]?
+        if TestHooks.flag("--pause-test") {
+            let delays = TestHooks.value("PORTHOLE_PAUSE_AT")?
                 .split(separator: ",").compactMap { Double($0) } ?? [20, 40]
             for delay in delays {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
@@ -107,16 +107,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // `Porthole --settings` opens the settings window, on the page named by PORTHOLE_SETTINGS_PAGE, for screenshots.
-        if CommandLine.arguments.contains("--settings") {
+        if TestHooks.flag("--settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
-                let page = ProcessInfo.processInfo.environment["PORTHOLE_SETTINGS_PAGE"] ?? "general"
+                let page = TestHooks.value("PORTHOLE_SETTINGS_PAGE") ?? "general"
                 openSettings(selecting: page == "general" ? nil : settings.windows.first?.id)
                 settingsModel?.showGeneral = page == "general"
                 settingsModel?.tab = page == "display" ? .display : page == "doubleclick" ? .doubleClick : .source
             }
         }
         // `Porthole --picker` opens every window's stream picker after a moment, for screenshots.
-        if CommandLine.arguments.contains("--picker") {
+        if TestHooks.flag("--picker") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in
                 for player in players.values where player.hasChoices {
                     player.showPicker()
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // `Porthole --debug` opens the debug window right away.
-        if CommandLine.arguments.contains("--debug") {
+        if TestHooks.argument("--debug") {
             openDebugWindow()
         }
     }
@@ -306,6 +306,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if held.isEmpty {
             let playing = players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
             let item = ActionItem("全部暫停") { [self] in
+                // Look again now: a window may have been paused since the menu was opened,
+                // and toggling that one would start it instead.
+                let playing = players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
                 settings.pausedByAll = Set(playing.keys)
                 playing.values.forEach { $0.togglePause() }
                 log("全部暫停：\(playing.count) 個視窗")
@@ -315,10 +318,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         } else {
             let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in
+                let held = settings.pausedByAll.filter { players[$0]?.userPaused == true }
                 settings.pausedByAll = []
-                for id in held where players[id]?.userPaused == true {
-                    players[id]?.togglePause()
-                }
+                held.forEach { players[$0]?.togglePause() }
                 log("全部恢復播放：\(held.count) 個視窗")
             }
             item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
