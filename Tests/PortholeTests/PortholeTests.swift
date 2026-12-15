@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Foundation
 import Testing
 @testable import Porthole
@@ -172,4 +173,40 @@ private let calendar: Calendar = {
     #expect(read("porthole://cameras/zoom") == nil)
     #expect(read("porthole://delete/all") == nil)
     #expect(read("https://show/all") == nil)
+}
+
+// MARK: - Shortcuts
+
+
+@Test func shortcutsNeedAStrongModifierUnlessAFunctionKey() throws {
+    #expect(Shortcut(keyCode: kVK_ANSI_H, flags: []) == nil)
+    #expect(Shortcut(keyCode: kVK_ANSI_H, flags: [.shift]) == nil)
+    // A modifier key by itself is not a shortcut.
+    #expect(Shortcut(keyCode: kVK_Command, flags: [.command]) == nil)
+    let f5 = try #require(Shortcut(keyCode: kVK_F5, flags: []))
+    #expect(f5.text == "F5")
+    let shortcut = try #require(Shortcut(keyCode: kVK_ANSI_H, flags: [.command, .shift, .control, .option]))
+    // In the order macOS writes them, whatever order they were pressed in.
+    #expect(shortcut.text == "⌃⌥⇧⌘H")
+    #expect(shortcut.modifierFlags == [.command, .shift, .control, .option])
+    #expect(Shortcut(keyCode: kVK_Space, flags: [.option])?.text == "⌥Space")
+    #expect(Shortcut(keyCode: kVK_UpArrow, flags: [.control])?.text == "⌃↑")
+}
+
+@Test func aShortcutBelongsToOneActionAtATime() {
+    let store = SettingsStore()
+    let saved = Preferences.hotKeys
+    defer { Preferences.hotKeys = saved }
+    store.resetShortcuts()
+    #expect(store.shortcut(for: .toggleAll)?.text == "⌃⌥⌘H")
+    // Giving one action another's keys takes them from the other.
+    let cameras = store.shortcut(for: .toggleCameras)
+    store.setShortcut(cameras, for: .pauseAll)
+    #expect(store.shortcut(for: .pauseAll) == cameras)
+    #expect(store.shortcut(for: .toggleCameras) == nil)
+    // Setting the default again stores nothing.
+    store.setShortcut(HotKeyAction.pauseAll.defaultShortcut, for: .pauseAll)
+    #expect(Preferences.hotKeys[.pauseAll] == nil)
+    store.resetShortcuts()
+    #expect(store.shortcut(for: .toggleCameras)?.text == "⌃⌥⌘C")
 }

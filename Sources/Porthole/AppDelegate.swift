@@ -211,6 +211,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 openSettings(selecting: page == "general" ? nil : settings.windows.first?.id)
                 settingsModel?.showGeneral = page == "general"
                 settingsModel?.tab = page == "display" ? .display : page == "doubleclick" ? .doubleClick : .source
+                if let action = TestHooks.value("PORTHOLE_RECORD").flatMap(HotKeyAction.init) {
+                    settingsModel?.startRecording(action)
+                }
+            }
+            // PORTHOLE_SNAPSHOT=path draws the settings window into a picture, which works with the screen off.
+            if let path = TestHooks.value("PORTHOLE_SNAPSHOT") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [self] in
+                    guard let view = settingsWindow?.contentView,
+                          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                    log("設定視窗的圖存到 \(path)")
+                }
             }
         }
         // `Porthole --picker` opens every window's stream picker after a moment, for screenshots.
@@ -514,19 +527,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let item = ActionItem("全部暫停") { [self] in pauseAll() }
             item.allowed = !playingWindows.isEmpty
             item.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
-            showShortcut(HotKeys.pauseAll, on: item)
+            showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         } else {
             let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in resumeAll() }
             item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
-            showShortcut(HotKeys.pauseAll, on: item)
+            showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         }
         let allItem = ActionItem("暫時隱藏全部視窗", checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
-        showShortcut(HotKeys.toggleAll, on: allItem)
+        showShortcut(.toggleAll, on: allItem)
         menu.addItem(allItem)
         let cameraItem = ActionItem("暫時隱藏攝影機", checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
-        showShortcut(HotKeys.toggleCameras, on: cameraItem)
+        showShortcut(.toggleCameras, on: cameraItem)
         cameraItem.allowed = players.values.contains { $0.showsCamera }
         menu.addItem(cameraItem)
         menu.addItem(ActionItem("新增視窗…") { [self] in
@@ -729,21 +742,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func showShortcut(_ key: HotKeys.Key, on item: NSMenuItem) {
-        guard settings.hotKeysEnabled else { return }
-        item.keyEquivalent = key.title.lowercased()
-        item.keyEquivalentModifierMask = [.control, .option, .command]
+    private func showShortcut(_ action: HotKeyAction, on item: NSMenuItem) {
+        guard settings.hotKeysEnabled, let shortcut = settings.shortcut(for: action),
+              !failedShortcuts.contains(shortcut), let key = shortcut.menuKey else { return }
+        item.keyEquivalent = key
+        item.keyEquivalentModifierMask = shortcut.modifierFlags
     }
+
+    /// Shortcuts another app holds.
+    private var failedShortcuts: Set<Shortcut> = []
 
     private let hotKeys = HotKeys()
 
     private func applyHotKeys() {
-        guard settings.hotKeysEnabled else { return hotKeys.unregister() }
-        hotKeys.register([
-            (HotKeys.toggleAll, { [weak self] in self.map { $0.setAllConcealed(!$0.allConcealed) } }),
-            (HotKeys.toggleCameras, { [weak self] in self.map { $0.setCamerasConcealed(!$0.camerasConcealed) } }),
-            (HotKeys.pauseAll, { [weak self] in self?.togglePauseAll() }),
-        ])
+        // While a shortcut is being recorded, the keys go to the recorder, not to what they did.
+        guard settings.hotKeysEnabled, settingsModel?.recording == nil else {
+            hotKeys.unregister()
+            return
+        }
+        let list: [(Shortcut, () -> Void)] = HotKeyAction.allCases.compactMap { action in
+            guard let shortcut = settings.shortcut(for: action) else { return nil }
+            return (shortcut, { [weak self] in self?.runShortcut(action) })
+        }
+        failedShortcuts = hotKeys.register(list)
+        settingsModel?.failedShortcuts = failedShortcuts
+    }
+
+    private func runShortcut(_ action: HotKeyAction) {
+        switch action {
+        case .toggleAll: setAllConcealed(!allConcealed)
+        case .toggleCameras: setCamerasConcealed(!camerasConcealed)
+        case .pauseAll: togglePauseAll()
+        }
     }
 
     // MARK: - porthole:// commands
@@ -853,6 +883,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.center()
             settingsModel = model
             settingsWindow = window
+            // A recording left open when the window goes would hold the shortcuts off.
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak model] _ in
+                MainActor.assumeIsolated { model?.stopRecording() }
+            }
+            NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak model] _ in
+                MainActor.assumeIsolated { model?.stopRecording() }
+            }
         } else if settingsWindow?.isVisible == false {
             // Reopening starts from what is saved, not from abandoned edits.
             settingsModel?.reload()

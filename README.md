@@ -80,15 +80,15 @@ In a channel or list window, the next stream starts when the current one ends, w
 
 ### Keyboard shortcuts
 
-They work in any app, and can be turned off on the General page of the settings:
+They work in any app. These are the defaults; on the General page of the settings each can be changed to other keys or cleared, or all turned off:
 
-| Keys | Action |
+| Default keys | Action |
 | --- | --- |
 | ⌃⌥⌘H | Put all windows away for now, or bring them back |
 | ⌃⌥⌘C | Put camera windows away for now, or bring them back (before sharing your screen, say) |
 | ⌃⌥⌘P | Pause all, or resume |
 
-Windows put away stop playing, but this is not saved: they come back when the app is restarted.
+A shortcut needs ⌘, ⌥ or ⌃, except F1–F20, which may stand alone. Keys another app already holds are marked with a warning. Windows put away stop playing, but this is not saved: they come back when the app is restarted.
 
 ### Schedules
 

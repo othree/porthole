@@ -35,6 +35,21 @@ enum Preferences {
         set { store.set(newValue, forKey: "hotKeysEnabled") }
     }
 
+    /// Shortcuts changed from their defaults, by action. A null turns the action's shortcut off.
+    static var hotKeys: [HotKeyAction: Shortcut?] {
+        get {
+            guard let data = store.data(forKey: "hotKeys"),
+                  let saved = try? JSONDecoder().decode([String: Shortcut?].self, from: data) else { return [:] }
+            return Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in
+                HotKeyAction(rawValue: key).map { ($0, value) }
+            })
+        }
+        set {
+            let saved = Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.rawValue, $0.value) })
+            store.set(try? JSONEncoder().encode(saved), forKey: "hotKeys")
+        }
+    }
+
     static var snapEnabled: Bool {
         get { store.object(forKey: "snapEnabled") as? Bool ?? true }
         set { store.set(newValue, forKey: "snapEnabled") }

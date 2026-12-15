@@ -1,5 +1,6 @@
 import StreamSource
 import GridSnap
+import Carbon.HIToolbox
 import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
@@ -73,6 +74,67 @@ final class SettingsModel: ObservableObject {
     }
 
     var hotKeysEnabled: Bool { store.hotKeysEnabled }
+
+    // MARK: Recording a shortcut
+
+    /// The action whose shortcut is being recorded.
+    @Published private(set) var recording: HotKeyAction?
+    /// Shortcuts another app holds.
+    @Published var failedShortcuts: Set<Shortcut> = []
+    /// Said under the shortcuts after a key that cannot be one was pressed.
+    @Published private(set) var recordingHint: String?
+    private var keyMonitor: Any?
+
+    func shortcut(for action: HotKeyAction) -> Shortcut? { store.shortcut(for: action) }
+
+    func startRecording(_ action: HotKeyAction) {
+        stopRecording()
+        recording = action
+        recordingHint = nil
+        // The app's own shortcuts let go of their keys, so pressing one records it.
+        hotKeysChanged()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            self?.recordKey(event)
+            return nil
+        }
+    }
+
+    func stopRecording() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+        guard recording != nil else { return }
+        recording = nil
+        hotKeysChanged()
+    }
+
+    private func recordKey(_ event: NSEvent) {
+        guard let action = recording else { return }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        // Escape alone stops recording; delete alone takes the shortcut away.
+        if flags.isEmpty, Int(event.keyCode) == kVK_Escape { return stopRecording() }
+        if flags.isEmpty, [kVK_Delete, kVK_ForwardDelete].contains(Int(event.keyCode)) {
+            setShortcut(nil, for: action)
+            return stopRecording()
+        }
+        guard let shortcut = Shortcut(event: event) else {
+            recordingHint = "要加上 ⌘、⌥ 或 ⌃ 其中一個（F1–F20 可以單獨使用）"
+            return
+        }
+        setShortcut(shortcut, for: action)
+        stopRecording()
+    }
+
+    func setShortcut(_ shortcut: Shortcut?, for action: HotKeyAction) {
+        objectWillChange.send()
+        store.setShortcut(shortcut, for: action)
+        hotKeysChanged()
+    }
+
+    func resetShortcuts() {
+        objectWillChange.send()
+        store.resetShortcuts()
+        hotKeysChanged()
+    }
 
     var canLaunchAtLogin: Bool { Bundle.main.bundleIdentifier != nil }
     var launchAtLogin: Bool { canLaunchAtLogin && SMAppService.mainApp.status == .enabled }
@@ -562,6 +624,41 @@ struct SettingsView: View {
         }
     }
 
+    /// A button showing a shortcut; clicked, it waits for the keys of a new one.
+    @ViewBuilder
+    private func shortcutRecorder(_ action: HotKeyAction) -> some View {
+        let shortcut = model.shortcut(for: action)
+        let recording = model.recording == action
+        let failed = shortcut.map { model.failedShortcuts.contains($0) } ?? false
+        HStack(spacing: 6) {
+            if failed {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .help("這組按鍵被其他 app 或系統佔用了，換一組吧")
+            }
+            Button {
+                recording ? model.stopRecording() : model.startRecording(action)
+            } label: {
+                Text(recording ? "按下快捷鍵…" : shortcut?.text ?? "未設定")
+                    .monospaced()
+                    .foregroundStyle(recording ? Color.accentColor : shortcut == nil ? .secondary : .primary)
+                    .frame(minWidth: 90)
+            }
+            // Always there, unseen when there is nothing to clear, so the buttons line up.
+            let clearable = shortcut != nil && !recording
+            Button {
+                model.setShortcut(nil, for: action)
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.tertiary)
+            }
+            .buttonStyle(.plain)
+            .help("清除這個快捷鍵")
+            .opacity(clearable ? 1 : 0)
+            .disabled(!clearable)
+        }
+    }
+
     /// A time of day, as minutes since midnight, for a time picker that wants a date.
     static func timeBinding(_ minutes: Int, set: @escaping (Int) -> Void) -> Binding<Date> {
         Binding(
@@ -645,18 +742,23 @@ struct SettingsView: View {
             }
             Section("快捷鍵") {
                 Toggle("使用快捷鍵", isOn: model.generalBinding(\.hotKeysEnabled) { model.hotKeysChanged() })
-                ForEach([
-                    (HotKeys.toggleAll, "暫時隱藏或顯示全部視窗"),
-                    (HotKeys.toggleCameras, "暫時隱藏或顯示攝影機視窗"),
-                    (HotKeys.pauseAll, "全部暫停或恢復播放"),
-                ], id: \.0.title) { key, text in
-                    LabeledContent(text) {
-                        Text(HotKeys.modifierText + key.title)
-                            .monospaced()
-                            .foregroundStyle(model.hotKeysEnabled ? .primary : .tertiary)
+                ForEach(HotKeyAction.allCases, id: \.self) { action in
+                    LabeledContent(action.title) {
+                        shortcutRecorder(action)
                     }
+                    .disabled(!model.hotKeysEnabled)
                 }
-                caption("在任何 app 裡都能用。暫時隱藏的視窗不會記住，重新啟動 app 後會回來。")
+                if let hint = model.recordingHint, model.recording != nil {
+                    Text(hint)
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+                HStack {
+                    caption("點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。暫時隱藏的視窗不會記住，重新啟動 app 後會回來。")
+                    Spacer()
+                    Button("恢復預設") { model.resetShortcuts() }
+                        .disabled(!model.hotKeysEnabled)
+                }
             }
             Section("啟動") {
                 if model.canLaunchAtLogin {
@@ -774,12 +876,20 @@ struct SettingsView: View {
                                 // Monday first, as calendars here are laid out.
                                 ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
                                     let on = schedule.days.contains(day)
-                                    Button(ShowSchedule.dayNames[day - 1]) {
-                                        set { if on { $0.days.remove(day) } else { $0.days.insert(day) } }
+                                    let toggle = { set { if on { $0.days.remove(day) } else { $0.days.insert(day) } } }
+                                    // Chosen days are filled in, in a colour that stays when the window is not in front.
+                                    Button(action: toggle) {
+                                        Text(ShowSchedule.dayNames[day - 1])
+                                            .frame(width: 26, height: 22)
+                                            .foregroundStyle(on ? Color.white : Color.secondary)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 6)
+                                                    .fill(on ? Color.blue : Color.gray.opacity(0.2))
+                                            )
+                                            .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.bordered)
-                                    .tint(on ? .accentColor : nil)
-                                    .foregroundStyle(on ? Color.accentColor : .secondary)
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(on ? .isSelected : [])
                                 }
                             }
                         }

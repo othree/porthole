@@ -109,41 +109,33 @@ struct RemoteCommand: Equatable {
 /// Keyboard shortcuts that work whichever app is in front. Carbon's hot keys need no
 /// permission from the user, unlike watching every key press.
 final class HotKeys {
-    struct Key {
-        let code: Int
-        let title: String
-    }
-
-    /// The modifiers every shortcut of the app uses: control, option and command.
-    static let modifiers = UInt32(controlKey | optionKey | cmdKey)
-    static let modifierText = "⌃⌥⌘"
-    static let toggleAll = Key(code: kVK_ANSI_H, title: "H")
-    static let toggleCameras = Key(code: kVK_ANSI_C, title: "C")
-    static let pauseAll = Key(code: kVK_ANSI_P, title: "P")
-
     nonisolated(unsafe) private static var actions: [UInt32: () -> Void] = [:]
     nonisolated(unsafe) private static var handlerInstalled = false
     private var refs: [EventHotKeyRef] = []
 
     /// Replaces the registered shortcuts with these. An empty list turns them all off.
-    func register(_ list: [(Key, () -> Void)]) {
+    /// Returns the ones that could not be had: another app, or macOS, holds the same keys.
+    @discardableResult
+    func register(_ list: [(Shortcut, () -> Void)]) -> Set<Shortcut> {
         unregister()
         Self.installHandler()
-        for (index, (key, action)) in list.enumerated() {
+        var failed: Set<Shortcut> = []
+        for (index, (shortcut, action)) in list.enumerated() {
             let id = UInt32(index + 1)
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(
-                UInt32(key.code), Self.modifiers, EventHotKeyID(signature: 0x5054_484C, id: id), // "PTHL"
+                UInt32(shortcut.keyCode), shortcut.modifiers, EventHotKeyID(signature: 0x5054_484C, id: id), // "PTHL"
                 GetApplicationEventTarget(), 0, &ref
             )
             if status == noErr, let ref {
                 refs.append(ref)
                 Self.actions[id] = action
             } else {
-                // Another app holds the same keys.
-                log("快捷鍵 \(Self.modifierText)\(key.title) 無法使用，可能被其他 app 佔用了")
+                failed.insert(shortcut)
+                log("快捷鍵 \(shortcut.text) 無法使用，可能被其他 app 佔用了")
             }
         }
+        return failed
     }
 
     func unregister() {

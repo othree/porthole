@@ -252,6 +252,30 @@ final class SettingsStore {
         set { Preferences.hotKeysEnabled = newValue }
     }
 
+    /// The action's shortcut, or nil when it has none.
+    func shortcut(for action: HotKeyAction) -> Shortcut? {
+        if let changed = Preferences.hotKeys[action] { return changed }
+        return action.defaultShortcut
+    }
+
+    /// Gives the action this shortcut, or none. A shortcut another action had is taken from it.
+    func setShortcut(_ shortcut: Shortcut?, for action: HotKeyAction) {
+        var saved = Preferences.hotKeys
+        if let shortcut {
+            for other in HotKeyAction.allCases where other != action && self.shortcut(for: other) == shortcut {
+                saved[other] = .some(nil)
+            }
+        }
+        saved[action] = shortcut == action.defaultShortcut ? nil : .some(shortcut)
+        // The default is kept as no entry, so a later change of defaults reaches it.
+        if saved[action] == nil { saved.removeValue(forKey: action) }
+        Preferences.hotKeys = saved
+    }
+
+    func resetShortcuts() {
+        Preferences.hotKeys = [:]
+    }
+
     /// Pause windows that cannot be seen (another desktop, or covered) unless their sound is on.
     var pauseWhenHidden: Bool {
         get { Preferences.pauseWhenHidden }
