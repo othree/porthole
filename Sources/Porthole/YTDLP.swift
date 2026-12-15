@@ -29,7 +29,6 @@ final class YTDLP {
     private var installStarted = false
     /// Posted on the main thread after yt-dlp was installed or updated, so YouTube windows can try it.
     static let didChange = Notification.Name("PortholeYTDLPDidChange")
-    private let defaults = UserDefaults.standard
     private static let updateInterval: TimeInterval = 24 * 3600
     /// After a failed lookup, an update is only tried again after this long.
     private static let retryUpdateInterval: TimeInterval = 3600
@@ -178,14 +177,14 @@ final class YTDLP {
     }
 
     private func shouldUpdate(after interval: TimeInterval) -> Bool {
-        Date().timeIntervalSince1970 - defaults.double(forKey: "ytdlpLastUpdate") > interval
+        -Preferences.ytdlpLastUpdate.timeIntervalSinceNow > interval
     }
 
     /// How to update depends on how yt-dlp was installed. Returns false when it could not be updated.
     @discardableResult
     private func updateNow() -> Bool {
         guard let tool = locate() else { return false }
-        defaults.set(Date().timeIntervalSince1970, forKey: "ytdlpLastUpdate")
+        Preferences.ytdlpLastUpdate = Date()
         let resolved = tool.resolvingSymlinksInPath().path
 
         if tool == managedURL {
@@ -260,7 +259,7 @@ final class YTDLP {
                     try? manager.removeItem(at: managedURL)
                     try manager.moveItem(at: file, to: managedURL)
                     try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: managedURL.path)
-                    defaults.set(Date().timeIntervalSince1970, forKey: "ytdlpLastUpdate")
+                    Preferences.ytdlpLastUpdate = Date()
                     log("yt-dlp：校驗碼相符（SHA-256 \(actual.prefix(12))…），已安裝到 \(managedURL.path)")
                     finish(nil)
                 } catch {

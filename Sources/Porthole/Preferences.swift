@@ -1,0 +1,76 @@
+import Foundation
+
+/// Everything the app keeps in its preferences (UserDefaults), in one place: each value has
+/// one name and one type here, and nothing else in the app touches UserDefaults.
+///
+/// Stream addresses are not here. They can hold a camera's access token and live in a
+/// private file instead; see `AddressFile`.
+enum Preferences {
+    private static let store = UserDefaults.standard
+
+    // MARK: Windows
+
+    /// The saved windows, encoded. Nil on first launch.
+    static var windows: Data? {
+        get { store.data(forKey: "windows") }
+        set { store.set(newValue, forKey: "windows") }
+    }
+
+    /// The windows paused by "pause all", which "resume all" starts again.
+    static var pausedByAll: Set<UUID> {
+        get { Set((store.stringArray(forKey: "pausedByAll") ?? []).compactMap(UUID.init)) }
+        set { store.set(newValue.map(\.uuidString), forKey: "pausedByAll") }
+    }
+
+    // MARK: General options
+
+    static var pauseWhenHidden: Bool {
+        get { store.object(forKey: "pauseWhenHidden") as? Bool ?? true }
+        set { store.set(newValue, forKey: "pauseWhenHidden") }
+    }
+
+    static var snapEnabled: Bool {
+        get { store.object(forKey: "snapEnabled") as? Bool ?? true }
+        set { store.set(newValue, forKey: "snapEnabled") }
+    }
+
+    // MARK: Things looked up, kept to save asking again
+
+    /// A window's channels with their live streams as last fetched, encoded. Nil removes it.
+    static func channelStreams(for window: UUID) -> Data? {
+        store.data(forKey: "channelStreams.\(window.uuidString)")
+    }
+
+    static func setChannelStreams(_ data: Data?, for window: UUID) {
+        store.set(data, forKey: "channelStreams.\(window.uuidString)")
+    }
+
+    /// Titles looked up for list entries that were given no name, by the entry's text.
+    static var streamTitles: [String: String] {
+        get { store.dictionary(forKey: "streamTitles") as? [String: String] ?? [:] }
+        set { store.set(newValue, forKey: "streamTitles") }
+    }
+
+    // MARK: yt-dlp
+
+    /// When yt-dlp was last installed or checked for an update. The distant past if never.
+    static var ytdlpLastUpdate: Date {
+        get { Date(timeIntervalSince1970: store.double(forKey: "ytdlpLastUpdate")) }
+        set { store.set(newValue.timeIntervalSince1970, forKey: "ytdlpLastUpdate") }
+    }
+
+    // MARK: Installing
+
+    /// The user said no to moving the app to Applications; do not ask again.
+    static var installDeclined: Bool {
+        get { store.bool(forKey: "installDeclined") }
+        set { store.set(newValue, forKey: "installDeclined") }
+    }
+
+    /// Set by the copy that installed the app, for the installed copy to switch
+    /// "open at login" back on.
+    static var restoreLoginItem: Bool {
+        get { store.bool(forKey: "restoreLoginItem") }
+        set { newValue ? store.set(true, forKey: "restoreLoginItem") : store.removeObject(forKey: "restoreLoginItem") }
+    }
+}

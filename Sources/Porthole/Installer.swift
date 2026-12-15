@@ -36,8 +36,6 @@ enum SingleInstance {
 /// Offers to move the app into the Applications folder, where it survives a rebuild and
 /// where "launch at login" keeps pointing at the right place.
 enum Installer {
-    private static let declinedKey = "installDeclined"
-    private static let loginItemKey = "restoreLoginItem"
     static let destination = URL(fileURLWithPath: "/Applications/Porthole.app")
 
     private static var isInstalled: Bool {
@@ -47,9 +45,8 @@ enum Installer {
 
     /// After a move, turns "launch at login" back on for the app's new place.
     static func restoreLoginItem() {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: loginItemKey) else { return }
-        defaults.removeObject(forKey: loginItemKey)
+        guard Preferences.restoreLoginItem else { return }
+        Preferences.restoreLoginItem = false
         do {
             try SMAppService.mainApp.register()
             log("已在新位置重新設定登入時啟動")
@@ -62,7 +59,7 @@ enum Installer {
     /// Returns true when the app was moved and this copy is about to quit.
     static func offerIfNeeded() -> Bool {
         guard Bundle.main.bundleIdentifier != nil, Bundle.main.bundleURL.pathExtension == "app",
-              !isInstalled, !UserDefaults.standard.bool(forKey: declinedKey)
+              !isInstalled, !Preferences.installDeclined
         else { return false }
         return offer()
     }
@@ -83,7 +80,7 @@ enum Installer {
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
         if alert.suppressionButton?.state == .on {
-            UserDefaults.standard.set(true, forKey: declinedKey)
+            Preferences.installDeclined = true
         }
         guard response == .alertFirstButtonReturn else { return false }
 
@@ -104,7 +101,7 @@ enum Installer {
 
         // "Launch at login" is tied to the app's place: take it along.
         if SMAppService.mainApp.status == .enabled {
-            UserDefaults.standard.set(true, forKey: loginItemKey)
+            Preferences.restoreLoginItem = true
             try? SMAppService.mainApp.unregister()
         }
         try? files.removeItem(at: source)

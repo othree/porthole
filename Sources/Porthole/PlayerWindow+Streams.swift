@@ -21,18 +21,15 @@ extension PlayerWindowController {
         var items: [Item]
     }
 
-    var channelCacheKey: String { "channelStreams.\(id.uuidString)" }
-    static let titleCacheKey = "streamTitles"
-
     func saveChannelLists() {
         let wanted = Set(channels.map(\.streams.absoluteString))
         let kept = channelLists.filter { wanted.contains($0.key) }
-        UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: channelCacheKey)
+        Preferences.setChannelStreams(try? JSONEncoder().encode(kept), for: id)
     }
 
     /// Reads the saved lists of this window's channels, for those not fetched yet.
     func restoreChannelLists() {
-        guard let data = UserDefaults.standard.data(forKey: channelCacheKey),
+        guard let data = Preferences.channelStreams(for: id),
               let saved = try? JSONDecoder().decode([String: SavedChannel].self, from: data)
         else { return }
         var restored = 0
@@ -51,7 +48,7 @@ extension PlayerWindowController {
     func rebuildChoices() {
         if fetchedTitles.isEmpty {
             // Titles looked up in earlier launches.
-            fetchedTitles = UserDefaults.standard.dictionary(forKey: Self.titleCacheKey) as? [String: String] ?? [:]
+            fetchedTitles = Preferences.streamTitles
         }
         choices = StreamChoice.build(
             from: entries, canListChannels: YTDLP.shared.locate() != nil,
@@ -269,9 +266,7 @@ extension PlayerWindowController {
                 else { return }
                 let short = StreamSource.windowName(fromTitle: title, limit: 48)
                 self.fetchedTitles[entry.text] = short
-                var saved = UserDefaults.standard.dictionary(forKey: Self.titleCacheKey) as? [String: String] ?? [:]
-                saved[entry.text] = short
-                UserDefaults.standard.set(saved, forKey: Self.titleCacheKey)
+                Preferences.streamTitles[entry.text] = short
                 if let index = self.choices.firstIndex(where: { $0.key == entry.text }) {
                     self.choices[index].title = short
                 }

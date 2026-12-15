@@ -276,7 +276,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         listTimer?.invalidate()
         infoTimer?.invalidate()
         picker.close()
-        UserDefaults.standard.removeObject(forKey: channelCacheKey)
+        Preferences.setChannelStreams(nil, for: id)
         Poster.remove(for: id)
         hideCheck?.cancel()
         stream.pause()

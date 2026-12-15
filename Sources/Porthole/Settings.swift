@@ -100,17 +100,16 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     }
 }
 
-/// Preferences live in UserDefaults. Stream URLs live in the Keychain, because a URL is
-/// all it takes to watch the camera. All URLs share one Keychain item so macOS asks for
-/// access once, not once per window.
+/// The saved windows and options. They are kept in the preferences (see `Preferences`);
+/// stream addresses are kept apart in a private file (see `AddressFile`), because an
+/// address is all it takes to watch a camera.
 final class SettingsStore {
     static let shared = SettingsStore()
-    private let defaults = UserDefaults.standard
     private(set) var windows: [WindowConfig] = []
     private var urls: [String: String]?
 
     init() {
-        if let data = defaults.data(forKey: "windows"),
+        if let data = Preferences.windows,
            let saved = try? JSONDecoder().decode([WindowConfig].self, from: data) {
             windows = saved
         } else {
@@ -158,7 +157,7 @@ final class SettingsStore {
     }
 
     private func saveWindows() {
-        defaults.set(try? JSONEncoder().encode(windows), forKey: "windows")
+        Preferences.windows = try? JSONEncoder().encode(windows)
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
@@ -214,19 +213,19 @@ final class SettingsStore {
     /// The windows paused by "pause all", which "resume all" starts again. Windows that
     /// were already paused are not in it, and stay paused.
     var pausedByAll: Set<UUID> {
-        get { Set((defaults.stringArray(forKey: "pausedByAll") ?? []).compactMap(UUID.init)) }
-        set { defaults.set(newValue.map(\.uuidString), forKey: "pausedByAll") }
+        get { Preferences.pausedByAll }
+        set { Preferences.pausedByAll = newValue }
     }
 
     /// Pause windows that cannot be seen (another desktop, or covered) unless their sound is on.
     var pauseWhenHidden: Bool {
-        get { defaults.object(forKey: "pauseWhenHidden") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "pauseWhenHidden") }
+        get { Preferences.pauseWhenHidden }
+        set { Preferences.pauseWhenHidden = newValue }
     }
 
     var snapEnabled: Bool {
-        get { defaults.object(forKey: "snapEnabled") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "snapEnabled") }
+        get { Preferences.snapEnabled }
+        set { Preferences.snapEnabled = newValue }
     }
 }
 
