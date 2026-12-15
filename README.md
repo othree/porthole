@@ -76,7 +76,39 @@ In a channel or list window, the next stream starts when the current one ends, w
 - **Volume** (YouTube): the speaker at the top right mutes; resting on it opens a slider. Scrolling over the window changes the volume too.
 - **Double-click**: opens the stream picker in a channel or list window, or the video's page in a YouTube window, unless the window has its own double-click action.
 - **Right-click**: everything else for that window.
-- **Menu bar**: the same per-window menus, plus pause all and resume all, settings and the debug log.
+- **Menu bar**: the same per-window menus, plus pause all and resume all, putting windows away for now, settings and the debug log.
+
+### Keyboard shortcuts
+
+They work in any app, and can be turned off on the General page of the settings:
+
+| Keys | Action |
+| --- | --- |
+| ⌃⌥⌘H | Put all windows away for now, or bring them back |
+| ⌃⌥⌘C | Put camera windows away for now, or bring them back (before sharing your screen, say) |
+| ⌃⌥⌘P | Pause all, or resume |
+
+Windows put away stop playing, but this is not saved: they come back when the app is restarted.
+
+### Schedules
+
+Each window can be set to show only on some days and between two times (the 顯示 page of the settings), and is hidden, and stopped, the rest of the time. An end before the start runs past midnight: 22:00–07:00 is that night until the next morning.
+
+### Commands by address
+
+Other apps and scripts can control windows with `porthole://` addresses, such as `open "porthole://zoom/Front%20Door"` in a terminal, or an Open URL action in Shortcuts:
+
+| Address | Action |
+| --- | --- |
+| `porthole://show/name`, `hide/name`, `toggle/name` | Show, hide or toggle, as in the menu |
+| `porthole://pause/name`, `resume/name` | Pause, resume |
+| `porthole://zoom/name?size=8x4&seconds=15` | Show it larger for a while. Sizes are `4x2`, `6x3` and `8x4`; by default the window's hold-to-enlarge size, for 10 seconds |
+| `porthole://unzoom/name`, `reconnect/name` | Back to size early, reconnect |
+| `porthole://cameras/hide`, `cameras/show`, `cameras/toggle` | Put camera windows away for now, or bring them back |
+
+The name is the window's name, percent-encoded; `all`, or no name, means every window. Home Assistant can run `open` on the Mac over SSH, to enlarge the front door camera when the doorbell rings, for example.
+
+The commands can only show, hide, pause and enlarge; they cannot change addresses or settings. A web page can trigger them with a link too, but the browser asks first whether to open Porthole.
 
 Windows that cannot be seen (on another desktop, or fully covered) pause after 3 seconds and resume when they come back, unless their sound is on. Windows appear on all desktops by default, which keeps them visible; turn that off per window to have them pause when you switch desktops.
 
@@ -109,6 +141,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 - Camera audio is not played.
 - YouTube and web windows do not take clicks (the whole window is a drag handle), so you cannot sign in or operate a page inside one.
 - No prebuilt, notarized release.
+- Camera windows are not hidden by themselves while you share your screen. Since macOS 15, ScreenCaptureKit, which screen sharing uses, ignores a window's request not to be shared, and there is no public way to tell that the screen is being shared; press ⌃⌥⌘C before sharing.
 
 ## Development
 

@@ -90,6 +90,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var autoName: String?
     /// For a window with several streams to choose from: the one last played.
     var selectedStream: String?
+    /// Shown only at these times; nil is always.
+    var schedule: ShowSchedule?
 
     /// The volume to actually play at.
     var effectiveVolume: Double { muted ? 0 : volume }
@@ -121,6 +123,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         muted = try values.decodeIfPresent(Bool.self, forKey: .muted) ?? (volume == 0)
         selectedStream = try values.decodeIfPresent(String.self, forKey: .selectedStream)
         autoName = try values.decodeIfPresent(String.self, forKey: .autoName)
+        schedule = try? values.decodeIfPresent(ShowSchedule.self, forKey: .schedule)
         if volume == 0 {
             volume = 0.5
         }
@@ -242,6 +245,11 @@ final class SettingsStore {
     var pausedByAll: Set<UUID> {
         get { Preferences.pausedByAll }
         set { Preferences.pausedByAll = newValue }
+    }
+
+    var hotKeysEnabled: Bool {
+        get { Preferences.hotKeysEnabled }
+        set { Preferences.hotKeysEnabled = newValue }
     }
 
     /// Pause windows that cannot be seen (another desktop, or covered) unless their sound is on.

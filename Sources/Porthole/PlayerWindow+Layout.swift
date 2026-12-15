@@ -160,7 +160,12 @@ extension PlayerWindowController {
     func beginZoom() {
         zoomTimer = nil
         guard frameBeforeZoom == nil, dragStart != nil, !dragMoved,
-              let cells = config.holdZoom.cells, let screen = currentScreen() else { return }
+              let cells = config.holdZoom.cells else { return }
+        enlarge(to: cells)
+    }
+
+    func enlarge(to cells: (columns: Int, rows: Int)) {
+        guard let screen = currentScreen() else { return }
         let area = screen.widgetArea
         var size = spec.size(columns: cells.columns, rows: cells.rows)
         // A small screen shows as much as it has room for.
@@ -183,6 +188,8 @@ extension PlayerWindowController {
     func endZoom(animated: Bool = true) -> Bool {
         zoomTimer?.cancel()
         zoomTimer = nil
+        zoomEnd?.cancel()
+        zoomEnd = nil
         guard let frame = frameBeforeZoom else { return false }
         frameBeforeZoom = nil
         setFrame(frame, animated: animated)

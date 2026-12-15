@@ -100,3 +100,76 @@ import Testing
     #expect(first.mbps == second.mbps)
     #expect(stats.totalBytes == 750_000)
 }
+
+// MARK: - Schedules
+
+private func date(_ weekday: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+    // 2026-12-13 is a Sunday (weekday 1).
+    var parts = DateComponents(year: 2026, month: 12, day: 12 + weekday, hour: hour, minute: minute)
+    parts.timeZone = TimeZone(identifier: "Asia/Taipei")
+    return calendar.date(from: parts)!
+}
+
+private let calendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Taipei")!
+    return calendar
+}()
+
+@Test func scheduleWithinOneDay() {
+    let schedule = ShowSchedule(days: Set(2...6), start: 9 * 60, end: 18 * 60)
+    #expect(schedule.isActive(at: date(2, 9), calendar: calendar))
+    #expect(schedule.isActive(at: date(6, 17, 59), calendar: calendar))
+    #expect(!schedule.isActive(at: date(6, 18), calendar: calendar))
+    #expect(!schedule.isActive(at: date(2, 8, 59), calendar: calendar))
+    // Saturday is not among the days.
+    #expect(!schedule.isActive(at: date(7, 12), calendar: calendar))
+}
+
+@Test func schedulePastMidnightBelongsToTheDayItStarts() {
+    // Friday and Saturday nights, 22:00 to 07:00.
+    let schedule = ShowSchedule(days: [6, 7], start: 22 * 60, end: 7 * 60)
+    #expect(schedule.isActive(at: date(6, 23), calendar: calendar))
+    // Saturday 03:00 is still Friday night.
+    #expect(schedule.isActive(at: date(7, 3), calendar: calendar))
+    // Sunday 03:00 is Saturday night.
+    #expect(schedule.isActive(at: date(1, 3), calendar: calendar))
+    // Friday 03:00 would be Thursday night, which is not chosen.
+    #expect(!schedule.isActive(at: date(6, 3), calendar: calendar))
+    #expect(!schedule.isActive(at: date(7, 12), calendar: calendar))
+    #expect(!schedule.isActive(at: date(7, 7), calendar: calendar))
+}
+
+@Test func scheduleWithTheSameStartAndEndIsAllDay() {
+    let schedule = ShowSchedule(days: [1, 7], start: 0, end: 0)
+    #expect(schedule.isActive(at: date(1, 0), calendar: calendar))
+    #expect(schedule.isActive(at: date(7, 23, 59), calendar: calendar))
+    #expect(!schedule.isActive(at: date(2, 12), calendar: calendar))
+    #expect(schedule.summary == "週末整天")
+    #expect(ShowSchedule(days: Set(2...6), start: 22 * 60, end: 7 * 60).summary == "週一到週五 22:00–07:00（隔天）")
+}
+
+// MARK: - porthole:// commands
+
+@Test func readsRemoteCommands() throws {
+    func read(_ text: String) -> RemoteCommand? { RemoteCommand(url: URL(string: text)!) }
+    #expect(read("porthole://show/%E5%A4%A7%E9%96%80") == RemoteCommand(action: .show, target: .window("大門")))
+    #expect(read("porthole://hide/all") == RemoteCommand(action: .hide))
+    #expect(read("porthole://pause") == RemoteCommand(action: .pause))
+    #expect(read("PORTHOLE://Toggle/Front%20Door")?.target == .window("Front Door"))
+
+    let zoom = try #require(read("porthole://zoom/%E5%A4%A7%E9%96%80?size=8x4&seconds=20"))
+    #expect(zoom.action == .zoom && zoom.target == .window("大門"))
+    #expect(zoom.size == .huge && zoom.seconds == 20)
+    #expect(read("porthole://zoom/a")?.size == nil)
+    #expect(read("porthole://zoom/a")?.seconds == 10)
+    // A size that is not offered, or a time that is not one, is refused rather than guessed.
+    #expect(read("porthole://zoom/a?size=5x5") == nil)
+    #expect(read("porthole://zoom/a?seconds=-1") == nil)
+
+    #expect(read("porthole://cameras/hide")?.cameraAction == .hide)
+    #expect(read("porthole://cameras") == nil)
+    #expect(read("porthole://cameras/zoom") == nil)
+    #expect(read("porthole://delete/all") == nil)
+    #expect(read("https://show/all") == nil)
+}

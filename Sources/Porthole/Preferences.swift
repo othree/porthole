@@ -29,6 +29,12 @@ enum Preferences {
         set { store.set(newValue, forKey: "pauseWhenHidden") }
     }
 
+    /// The app's keyboard shortcuts work whichever app is in front.
+    static var hotKeysEnabled: Bool {
+        get { store.object(forKey: "hotKeysEnabled") as? Bool ?? true }
+        set { store.set(newValue, forKey: "hotKeysEnabled") }
+    }
+
     static var snapEnabled: Bool {
         get { store.object(forKey: "snapEnabled") as? Bool ?? true }
         set { store.set(newValue, forKey: "snapEnabled") }

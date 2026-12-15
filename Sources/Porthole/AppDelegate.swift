@@ -134,6 +134,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncWindows()
         YTDLP.shared.updateIfDue()
         NetworkWatch.shared.start()
+        applyHotKeys()
+        // Windows come and go with their schedules. Checked often, so a change shows within the minute.
+        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
+        // PORTHOLE_OPEN="seconds:address seconds:address" runs porthole:// commands, as `open` would, for testing.
+        for part in (TestHooks.value("PORTHOLE_OPEN") ?? "").split(separator: " ") {
+            guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]),
+                  let url = URL(string: String(part[part.index(after: colon)...])) else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.run(url) }
+        }
         // Windows that fell back on the embedded player try the system player again now and then.
         Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             self?.players.values.forEach { $0.retryNativeIfLongOnFallback() }
@@ -252,6 +261,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Only now is it known which screen, and so how many pixels, the window has.
             player.updatePreferredResolution()
             players[id] = player
+            // Put away before it is ever shown, for what puts the other windows away.
+            if let schedule = window.schedule, !schedule.isActive(at: Date()) {
+                player.concealments.insert(.schedule)
+                if !window.hidden { log("[\(window.name)] \(Concealment.schedule.text)（\(schedule.summary)）") }
+            }
+            if allConcealed { player.concealments.insert(.all) }
+            if camerasConcealed, player.showsCamera { player.concealments.insert(.cameras) }
             if !window.hidden {
                 player.show()
             }
@@ -492,30 +508,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         // Pause everything, and later bring back only what this paused.
-        let held = settings.pausedByAll.filter { players[$0]?.userPaused == true }
+        let held = heldByPauseAll
         if held.isEmpty {
-            let playing = players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
-            let item = ActionItem("全部暫停") { [self] in
-                // Look again now: a window may have been paused since the menu was opened,
-                // and toggling that one would start it instead.
-                let playing = players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
-                settings.pausedByAll = Set(playing.keys)
-                playing.values.forEach { $0.togglePause() }
-                log("全部暫停：\(playing.count) 個視窗")
-            }
-            item.allowed = !playing.isEmpty
+            // A window may be paused between now and the choice: `pauseAll` looks again.
+            let item = ActionItem("全部暫停") { [self] in pauseAll() }
+            item.allowed = !playingWindows.isEmpty
             item.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
+            showShortcut(HotKeys.pauseAll, on: item)
             menu.addItem(item)
         } else {
-            let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in
-                let held = settings.pausedByAll.filter { players[$0]?.userPaused == true }
-                settings.pausedByAll = []
-                held.forEach { players[$0]?.togglePause() }
-                log("全部恢復播放：\(held.count) 個視窗")
-            }
+            let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in resumeAll() }
             item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
+            showShortcut(HotKeys.pauseAll, on: item)
             menu.addItem(item)
         }
+        let allItem = ActionItem("暫時隱藏全部視窗", checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
+        showShortcut(HotKeys.toggleAll, on: allItem)
+        menu.addItem(allItem)
+        let cameraItem = ActionItem("暫時隱藏攝影機", checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
+        showShortcut(HotKeys.toggleCameras, on: cameraItem)
+        cameraItem.allowed = players.values.contains { $0.showsCamera }
+        menu.addItem(cameraItem)
         menu.addItem(ActionItem("新增視窗…") { [self] in
             openSettings()
             settingsModel?.add()
@@ -662,6 +675,134 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ActionItem("移除此視窗…") { [self] in remove(id) })
     }
 
+    // MARK: - Pausing and putting away every window
+
+    private var playingWindows: [UUID: PlayerWindowController] {
+        players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
+    }
+
+    private var heldByPauseAll: Set<UUID> {
+        settings.pausedByAll.filter { players[$0]?.userPaused == true }
+    }
+
+    /// Pauses everything that plays, to bring back later only what this paused.
+    private func pauseAll() {
+        let playing = playingWindows
+        guard !playing.isEmpty else { return }
+        settings.pausedByAll = Set(playing.keys)
+        playing.values.forEach { $0.togglePause() }
+        log("全部暫停：\(playing.count) 個視窗")
+    }
+
+    private func resumeAll() {
+        let held = heldByPauseAll
+        settings.pausedByAll = []
+        held.forEach { players[$0]?.togglePause() }
+        log("全部恢復播放：\(held.count) 個視窗")
+    }
+
+    private func togglePauseAll() {
+        heldByPauseAll.isEmpty ? pauseAll() : resumeAll()
+    }
+
+    private var allConcealed = false
+    private var camerasConcealed = false
+
+    private func setAllConcealed(_ on: Bool) {
+        allConcealed = on
+        log(on ? "暫時隱藏全部視窗" : "顯示暫時隱藏的視窗")
+        players.values.forEach { $0.setConcealed(.all, on) }
+    }
+
+    private func setCamerasConcealed(_ on: Bool) {
+        camerasConcealed = on
+        log(on ? "暫時隱藏攝影機" : "顯示暫時隱藏的攝影機")
+        players.values.forEach { $0.setConcealed(.cameras, on && $0.showsCamera) }
+    }
+
+    /// Puts away the windows outside their schedule, and brings back those inside it.
+    private func applySchedules() {
+        let now = Date()
+        for player in players.values {
+            let outside = player.config.schedule.map { !$0.isActive(at: now) } ?? false
+            player.setConcealed(.schedule, outside)
+        }
+    }
+
+    private func showShortcut(_ key: HotKeys.Key, on item: NSMenuItem) {
+        guard settings.hotKeysEnabled else { return }
+        item.keyEquivalent = key.title.lowercased()
+        item.keyEquivalentModifierMask = [.control, .option, .command]
+    }
+
+    private let hotKeys = HotKeys()
+
+    private func applyHotKeys() {
+        guard settings.hotKeysEnabled else { return hotKeys.unregister() }
+        hotKeys.register([
+            (HotKeys.toggleAll, { [weak self] in self.map { $0.setAllConcealed(!$0.allConcealed) } }),
+            (HotKeys.toggleCameras, { [weak self] in self.map { $0.setCamerasConcealed(!$0.camerasConcealed) } }),
+            (HotKeys.pauseAll, { [weak self] in self?.togglePauseAll() }),
+        ])
+    }
+
+    // MARK: - porthole:// commands
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        urls.forEach(run)
+    }
+
+    private func run(_ url: URL) {
+        guard let command = RemoteCommand(url: url) else {
+            return log("看不懂的指令：\(url.host ?? url.absoluteString)")
+        }
+        let targets: [PlayerWindowController]
+        switch command.target {
+        case .all:
+            targets = settings.windows.compactMap { players[$0.id] }
+        case .window(let name):
+            let found = settings.windows.filter { $0.name == name || $0.id.uuidString.lowercased() == name.lowercased() }
+            guard !found.isEmpty else { return log("指令 \(command.action.rawValue)：沒有叫「\(name)」的視窗") }
+            targets = found.compactMap { players[$0.id] }
+        }
+        if command.action != .cameras {
+            log("指令 \(command.action.rawValue)：\(targets.map(\.config.name).joined(separator: "、"))")
+        }
+        switch command.action {
+        case .show:
+            targets.forEach { player in updateWindow(player.id) { $0.hidden = false } }
+        case .hide:
+            targets.forEach { player in updateWindow(player.id) { $0.hidden = true } }
+        case .toggle:
+            targets.forEach { player in updateWindow(player.id) { $0.hidden.toggle() } }
+        case .pause:
+            if command.target == .all { return pauseAll() }
+            targets.filter { $0.isVisible && $0.canPause && !$0.userPaused }.forEach { $0.togglePause() }
+        case .resume:
+            if command.target == .all { return resumeAll() }
+            targets.filter { $0.userPaused }.forEach { $0.togglePause() }
+        case .zoom:
+            for player in targets {
+                guard player.isVisible else {
+                    log("[\(player.config.name)] 沒有顯示在畫面上，不放大")
+                    continue
+                }
+                let size = command.size ?? (player.config.holdZoom == .off ? .large : player.config.holdZoom)
+                player.zoom(to: size, for: command.seconds)
+            }
+        case .unzoom:
+            targets.forEach { $0.endZoom() }
+        case .reconnect:
+            targets.forEach { $0.reconnect() }
+        case .cameras:
+            switch command.cameraAction {
+            case .hide: setCamerasConcealed(true)
+            case .show: setCamerasConcealed(false)
+            default: setCamerasConcealed(!camerasConcealed)
+            }
+        }
+    }
+
     private func showAlert(_ title: String, _ text: String) {
         let alert = NSAlert()
         alert.messageText = title
@@ -689,6 +830,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if old.level != new.level || old.allDesktops != new.allDesktops { player.applyLevel() }
         if old.showInfo != new.showInfo { player.applyShowInfo() }
         if old.volume != new.volume || old.muted != new.muted { player.soundSettingsChanged() }
+        if old.schedule != new.schedule { applySchedules() }
     }
 
     private func openSettings(selecting id: UUID? = nil) {
@@ -699,8 +841,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 for id in changed {
                     self.players[id]?.reconnect()
                 }
+                // A window may have gained or lost a camera.
+                if self.camerasConcealed { self.setCamerasConcealed(true) }
             }
             model.updateWindow = { [weak self] id, change in self?.updateWindow(id, change) }
+            model.hotKeysChanged = { [weak self] in self?.applyHotKeys() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = "Porthole 設定"
             window.styleMask = [.titled, .closable]

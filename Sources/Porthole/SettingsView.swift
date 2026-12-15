@@ -25,6 +25,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var ytdlpBusy = false
     /// Applies a change to a window's saved settings and to the window itself. Set by the app.
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
+    var hotKeysChanged: () -> Void = {}
 
     // MARK: - Options that take effect at once
 
@@ -60,15 +61,18 @@ final class SettingsModel: ObservableObject {
         return Binding(get: { plain.wrappedValue != inverted }, set: { plain.wrappedValue = $0 != inverted })
     }
 
-    func generalBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
+    func generalBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>, then: (() -> Void)? = nil) -> Binding<Bool> {
         Binding(
             get: { [self] in store[keyPath: keyPath] },
             set: { [self] value in
                 objectWillChange.send()
                 store[keyPath: keyPath] = value
+                then?()
             }
         )
     }
+
+    var hotKeysEnabled: Bool { store.hotKeysEnabled }
 
     var canLaunchAtLogin: Bool { Bundle.main.bundleIdentifier != nil }
     var launchAtLogin: Bool { canLaunchAtLogin && SMAppService.mainApp.status == .enabled }
@@ -558,6 +562,17 @@ struct SettingsView: View {
         }
     }
 
+    /// A time of day, as minutes since midnight, for a time picker that wants a date.
+    static func timeBinding(_ minutes: Int, set: @escaping (Int) -> Void) -> Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date() },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                set((parts.hour ?? 0) * 60 + (parts.minute ?? 0))
+            }
+        )
+    }
+
     static func describe(_ lines: [StreamPlan.Line]) -> String {
         func one(_ kind: StreamPlan.Line.Kind) -> String {
             switch kind {
@@ -627,6 +642,21 @@ struct SettingsView: View {
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
                 """)
+            }
+            Section("快捷鍵") {
+                Toggle("使用快捷鍵", isOn: model.generalBinding(\.hotKeysEnabled) { model.hotKeysChanged() })
+                ForEach([
+                    (HotKeys.toggleAll, "暫時隱藏或顯示全部視窗"),
+                    (HotKeys.toggleCameras, "暫時隱藏或顯示攝影機視窗"),
+                    (HotKeys.pauseAll, "全部暫停或恢復播放"),
+                ], id: \.0.title) { key, text in
+                    LabeledContent(text) {
+                        Text(HotKeys.modifierText + key.title)
+                            .monospaced()
+                            .foregroundStyle(model.hotKeysEnabled ? .primary : .tertiary)
+                    }
+                }
+                caption("在任何 app 裡都能用。暫時隱藏的視窗不會記住，重新啟動 app 後會回來。")
             }
             Section("啟動") {
                 if model.canLaunchAtLogin {
@@ -724,6 +754,43 @@ struct SettingsView: View {
                         ForEach(HoldZoom.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .help("按住滑鼠不放，視窗會暫時放大成這個尺寸，放開就復原")
+                }
+                Section("顯示時段") {
+                    Toggle("只在指定時段顯示", isOn: Binding(
+                        get: { config.schedule != nil },
+                        set: { on in model.updateWindow(id) { $0.schedule = on ? ShowSchedule() : nil }; model.refreshConfigs() }
+                    ))
+                    if let schedule = config.schedule {
+                        let set: (@escaping (inout ShowSchedule) -> Void) -> Void = { change in
+                            model.updateWindow(id) { config in
+                                guard var value = config.schedule else { return }
+                                change(&value)
+                                config.schedule = value
+                            }
+                            model.refreshConfigs()
+                        }
+                        LabeledContent("星期") {
+                            HStack(spacing: 4) {
+                                // Monday first, as calendars here are laid out.
+                                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
+                                    let on = schedule.days.contains(day)
+                                    Button(ShowSchedule.dayNames[day - 1]) {
+                                        set { if on { $0.days.remove(day) } else { $0.days.insert(day) } }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .tint(on ? .accentColor : nil)
+                                    .foregroundStyle(on ? Color.accentColor : .secondary)
+                                }
+                            }
+                        }
+                        DatePicker("開始", selection: Self.timeBinding(schedule.start) { minutes in set { $0.start = minutes } },
+                                   displayedComponents: .hourAndMinute)
+                        DatePicker("結束", selection: Self.timeBinding(schedule.end) { minutes in set { $0.end = minutes } },
+                                   displayedComponents: .hourAndMinute)
+                        caption(schedule.days.isEmpty
+                            ? "沒有選任何一天，視窗不會出現。"
+                            : "\(schedule.summary)顯示，其他時間隱藏並停止播放。結束早於開始時，會跨過午夜到隔天。")
+                    }
                 }
                 Section("聲音（YouTube）") {
                     Toggle("靜音", isOn: model.binding(id, \.muted))

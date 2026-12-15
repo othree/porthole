@@ -32,7 +32,12 @@ extension PlayerWindowController {
     /// commands ("pause all", "resume all") use: a crossed-out waveform for paused, a
     /// sleeping moon for paused until the window can be seen again.
     var statusBadge: (symbol: String, text: String) {
-        guard panel.isVisible else { return ("eye.slash", "已隱藏") }
+        guard panel.isVisible else {
+            if !config.hidden, let reason = concealments.min(by: { $0.rawValue < $1.rawValue }) {
+                return ("eye.slash", reason.text)
+            }
+            return ("eye.slash", "已隱藏")
+        }
         if userPaused { return ("waveform.slash", "已暫停") }
         if autoPaused { return ("moon.zzz", darkReasons.isEmpty ? "看不到視窗，自動暫停中" : "螢幕看不到，自動暫停中") }
         if waitingForNetwork { return ("wifi.slash", "等待網路連線") }

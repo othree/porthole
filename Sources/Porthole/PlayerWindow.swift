@@ -128,6 +128,10 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// The web page failed to load, or its process ended.
     var webLoadFailed = false
     var webRetryDelay: TimeInterval = 30
+    /// Why a window that is not hidden is put away for now. Unlike hiding it, this is not saved.
+    var concealments: Set<Concealment> = []
+    /// Puts the window back after `zoom(to:for:)`.
+    var zoomEnd: DispatchWorkItem?
     var stallTimer: Timer?
     /// On the uptime clock: since when the system player has waited for data.
     var stalledSince: TimeInterval?
@@ -248,6 +252,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
 
     func show() {
         settings.update(id) { $0.hidden = false }
+        // It comes out when what put it away has passed.
+        guard concealments.isEmpty else { return }
         panel.orderFrontRegardless()
         // A window paused when the app last quit comes back paused.
         startPaused = config.paused
@@ -273,8 +279,13 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     }
 
     func hide() {
-        endZoom(animated: false)
         settings.update(id) { $0.hidden = true }
+        putAway()
+    }
+
+    /// Takes the window off the screen and stops what it plays.
+    func putAway() {
+        endZoom(animated: false)
         panel.orderOut(nil)
         sourceGeneration += 1
         listTimer?.invalidate()
