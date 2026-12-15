@@ -28,6 +28,11 @@ extension PlayerWindowController {
             log("[\(config.name)] 暫停")
             // Keep the picture, so the window has something to show if the app is restarted.
             savePoster()
+            if player != nil {
+                // Looking the stream up again after a long pause takes the player away; this
+                // keeps the picture on screen meanwhile.
+                videoView.setPoster(Poster.load(for: id))
+            }
             setUserPaused(true)
             if !autoPaused {
                 pausedAt = Date()
@@ -44,9 +49,15 @@ extension PlayerWindowController {
             settings.update(id) { $0.paused = paused }
         }
         if !paused {
+            // The file is for a restart. The picture on screen stays as a background until
+            // the stream is showing again; see `clearPoster`.
             Poster.remove(for: id)
-            videoView.setPoster(nil)
         }
+    }
+
+    /// Takes the paused picture off the window, once there is a live one to show or nothing to wait for.
+    func clearPoster() {
+        videoView.setPoster(nil)
     }
 
     /// Saves the picture now on screen, for a paused window to show after a restart.
@@ -137,6 +148,7 @@ extension PlayerWindowController {
             return stream.start()
         case .carryOn:
             log("[\(name)] 繼續播放")
+            clearPoster()
             player?.play()
             return
         case .load:
@@ -147,6 +159,7 @@ extension PlayerWindowController {
             break
         }
         guard let player, let item = player.currentItem else { return }
+        clearPoster()
         // A short pause: jump to what is being broadcast now.
         player.seek(to: .positiveInfinity) { _ in
             DispatchQueue.main.async {

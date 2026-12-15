@@ -263,14 +263,19 @@ final class VideoView: NSView {
     }
 
     private func refresh() {
-        let otherContent = webView != nil || playerLayer != nil || posterLayer != nil
-        displayLayer.isHidden = otherContent || message != nil
+        let covered = webView != nil || playerLayer != nil
+        // The poster is a background: text goes on top of it, and it is dimmed to keep the text readable.
+        let hasPoster = posterLayer != nil
+        defer { posterLayer?.opacity = statusLabel.isHidden ? 1 : 0.4 }
+        displayLayer.isHidden = covered || hasPoster || message != nil
         if let message {
             statusLabel.stringValue = message
             statusLabel.isHidden = false
             return
         }
-        guard !otherContent else {
+        // A poster with nothing under way says "paused" by itself.
+        let waiting = status != .playing && status != .paused && status != .needsSetup
+        guard !covered, !hasPoster || waiting else {
             statusLabel.isHidden = true
             return
         }

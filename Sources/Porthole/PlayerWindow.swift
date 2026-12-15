@@ -167,7 +167,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         applyLevel()
         applyFillMode()
 
-        stream.onStatus = { [weak self] status in self?.videoView.show(status) }
+        stream.onStatus = { [weak self] status in
+            if status == .playing {
+                self?.clearPoster()
+            }
+            self?.videoView.show(status)
+        }
         videoView.show(stream.status)
 
         NotificationCenter.default.addObserver(

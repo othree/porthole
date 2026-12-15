@@ -172,13 +172,28 @@ struct BrowserProfile: Identifiable, Equatable {
 
     /// The profiles of the browser at `appPath`. Empty for other apps and for browsers with no profile list.
     static func profiles(forAppAt appPath: String?) -> [BrowserProfile] {
+        lookup(forAppAt: appPath).profiles
+    }
+
+    /// Whether the app is a browser this knows how to pick a profile for.
+    static func isBrowser(appAt appPath: String?) -> Bool {
+        guard let appPath, let bundleID = Bundle(path: appPath)?.bundleIdentifier else { return false }
+        return dataFolders[bundleID] != nil
+    }
+
+    /// The profiles, and for a known browser whose list could not be read, why not.
+    static func lookup(forAppAt appPath: String?) -> (profiles: [BrowserProfile], problem: String?) {
         guard let appPath, let bundleID = Bundle(path: appPath)?.bundleIdentifier,
               let folder = dataFolders[bundleID]
-        else { return [] }
+        else { return ([], nil) }
         let state = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folder).appendingPathComponent("Local State")
-        guard let data = try? Data(contentsOf: state) else { return [] }
-        return parse(localState: data)
+        do {
+            let profiles = parse(localState: try Data(contentsOf: state))
+            return (profiles, profiles.isEmpty ? "在 \(state.path) 裡找不到 profile 清單" : nil)
+        } catch {
+            return ([], "讀不到 \(state.path)：\(error.localizedDescription)")
+        }
     }
 
     /// Reads the profile list out of the browser's "Local State" file.

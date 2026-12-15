@@ -130,6 +130,7 @@ extension PlayerWindowController {
                     log("[\(name)] 開始播放 \(Int(size.width))×\(Int(size.height))")
                     self.nativeFailures = 0
                     self.skipped = 0
+                    self.clearPoster()
                 case .failed:
                     self.nativeFailed(item.error?.localizedDescription ?? "未知錯誤")
                 default:
@@ -275,6 +276,7 @@ extension PlayerWindowController {
 
     func showWeb() -> WKWebView {
         stream.stop()
+        clearPoster()
         if let webView { return webView }
         let configuration = WKWebViewConfiguration()
         // Start playing without a click; the window does not pass clicks to the page.

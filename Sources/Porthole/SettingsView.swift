@@ -639,7 +639,18 @@ struct SettingsView: View {
                 }
                 .disabled(action.appPath == nil)
             }
-            let profiles = BrowserProfile.profiles(forAppAt: model.items[index].doubleClick.appPath)
+            let found = BrowserProfile.lookup(forAppAt: model.items[index].doubleClick.appPath)
+            let profiles = found.profiles
+            if let problem = found.problem {
+                // The list could not be read: say why, and let the folder be typed instead.
+                TextField("Profile", text: Binding(
+                    get: { model.items[index].doubleClick.profile ?? "" },
+                    set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
+                ), prompt: Text("Default、Profile 1…（留空用上次的）"))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 320)
+                caption("無法列出這個瀏覽器的 profile：\(problem)\n可以直接填 profile 的資料夾名稱（在瀏覽器網址列開 chrome://version，看「設定檔路徑」最後一段）。")
+            }
             if !profiles.isEmpty {
                 Picker("Profile", selection: $model.items[index].doubleClick.profile) {
                     Text("不指定（用上次的）").tag(String?.none)

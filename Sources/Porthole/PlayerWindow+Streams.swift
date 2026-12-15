@@ -176,6 +176,8 @@ extension PlayerWindowController {
         nativeFailures = 0
         if byUser {
             skipped = 0
+            // The paused picture belongs to the stream being left.
+            clearPoster()
         }
         playCurrentChoice()
     }
@@ -222,6 +224,7 @@ extension PlayerWindowController {
         if retryLater {
             log("[\(config.name)] \(text)，\(Int(Self.listRefreshInterval / 60)) 分鐘後再試")
         }
+        clearPoster()
         videoView.showMessage(text)
     }
 
