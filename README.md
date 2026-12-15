@@ -6,7 +6,7 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 
 <img src="docs/window.png" width="344" alt="A Porthole window playing a test stream, with the stream details shown in the corner">
 
-> **Status:** a personal project in daily use by its author. The interface is in Traditional Chinese only. The RTSP player has been tested against synthetic H.264 and H.265 streams, **not yet against a real UniFi Protect camera**. See [Limitations](#limitations).
+> **Status:** a personal project in daily use by its author. The interface is in Traditional Chinese only. The RTSP player has been tried with UniFi Protect cameras, including switching between resolutions, but not with other makes. See [Limitations](#limitations).
 
 ## Features
 
@@ -105,7 +105,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 ## Limitations
 
 - The interface is in Traditional Chinese only.
-- Not yet tested against a real UniFi Protect camera, only against streams made with ffmpeg.
+- Of real cameras, only UniFi Protect ones have been tried.
 - Camera audio is not played.
 - YouTube and web windows do not take clicks (the whole window is a drag handle), so you cannot sign in or operate a page inside one.
 - No prebuilt, notarized release.
