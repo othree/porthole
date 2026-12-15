@@ -188,6 +188,8 @@ extension PlayerWindowController {
             return videoView.showInfo(nil)
         }
         videoView.showInfo(infoText())
+        // A paused window has nothing new to report: the line is written once and left.
+        guard !isPaused else { return }
         infoTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.videoView.showInfo(self.infoText())

@@ -100,10 +100,14 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var endObserver: NSObjectProtocol?
     var infoTimer: Timer?
     /// The user paused this window. It stays paused until they press play, even across a sleep.
-    var userPaused = false
+    var userPaused = false {
+        didSet { if userPaused != oldValue { applyShowInfo() } }
+    }
     var pausedAt: Date?
     /// Paused by the app because the window cannot be seen. Ends by itself when it can.
-    var autoPaused = false
+    var autoPaused = false {
+        didSet { if autoPaused != oldValue { applyShowInfo() } }
+    }
     var hideCheck: DispatchWorkItem?
     /// Set while starting a window that was paused when the app last quit.
     var startPaused = false
