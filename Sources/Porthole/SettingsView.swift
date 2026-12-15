@@ -356,7 +356,9 @@ final class SettingsModel: ObservableObject {
             let url = item.url.trimmingCharacters(in: .whitespacesAndNewlines)
             if !StreamPlan.parse(url).isValid {
                 selection = item.id
-                message = "「\(item.name)」的網址格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭"
+                let bad = StreamPlan.lines(in: url).filter { $0.kind == .invalid }.map { "\($0.number)" }
+                let place = bad.isEmpty ? "" : "第 \(bad.joined(separator: "、")) 行"
+                message = "「\(item.name)」的網址\(place)格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭"
                 return
             }
         }
@@ -538,6 +540,54 @@ struct SettingsView: View {
     /// Help text: a quiet block with an info symbol, set apart from the controls it explains.
     /// Each line of `text` is a paragraph, with a little air between them. A paragraph that
     /// opens with a short label and a full-width colon gets the label set in a stronger weight.
+    /// One line saying how the addresses were understood, so a slip shows before saving.
+    @ViewBuilder
+    private func addressSummary(_ lines: [StreamPlan.Line]) -> some View {
+        if !lines.isEmpty {
+            let invalid = lines.filter { $0.kind == .invalid }.map { "\($0.number)" }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Self.describe(lines))
+                    .foregroundStyle(.secondary)
+                if !invalid.isEmpty {
+                    Text("第 \(invalid.joined(separator: "、")) 行看不懂")
+                        .foregroundStyle(.red)
+                }
+            }
+            .font(.callout)
+            .lineLimit(2)
+        }
+    }
+
+    static func describe(_ lines: [StreamPlan.Line]) -> String {
+        func one(_ kind: StreamPlan.Line.Kind) -> String {
+            switch kind {
+            case .camera(let qualities): qualities > 1 ? "攝影機，\(qualities) 種畫質" : "攝影機"
+            case .youtube: "YouTube"
+            case .channel: "YouTube 頻道"
+            case .web: "網頁"
+            case .file: "清單檔案"
+            case .invalid: ""
+            }
+        }
+        if lines.count == 1 { return one(lines[0].kind) }
+        var parts: [String] = []
+        let cameras = lines.filter { if case .camera = $0.kind { return true } else { return false } }
+        if !cameras.isEmpty {
+            // Which lines carry several resolutions is the thing most easily got wrong.
+            let several = cameras.compactMap { line -> String? in
+                guard case .camera(let qualities) = line.kind, qualities > 1 else { return nil }
+                return "第 \(line.number) 行 \(qualities) 種畫質"
+            }
+            parts.append("攝影機 \(cameras.count)" + (several.isEmpty ? "" : "（\(several.joined(separator: "、"))）"))
+        }
+        for (kind, title) in [(StreamPlan.Line.Kind.youtube, "YouTube"), (.channel, "YouTube 頻道"), (.web, "網頁")] {
+            let count = lines.filter { $0.kind == kind }.count
+            if count > 0 { parts.append("\(title) \(count)") }
+        }
+        let valid = lines.filter { $0.kind != .invalid }.count
+        return "清單 \(valid) 筆" + (parts.isEmpty ? "" : "：" + parts.joined(separator: "、"))
+    }
+
     private func caption(_ text: String) -> some View {
         let paragraphs = text.split(separator: "\n").map(String.init)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -626,24 +676,24 @@ struct SettingsView: View {
             Text("網址")
                 .font(.headline)
                 .padding(.top, 10)
-            TextEditor(text: $model.items[index].url)
-                .font(.system(.body, design: .monospaced))
-                .multilineTextAlignment(.leading)
-                .scrollContentBackground(.hidden)
-                .padding(.horizontal, 3)
-                .padding(.vertical, 5)
-                .frame(height: 110)
-                // SwiftUI has no bordered style for a multi-line field, so this copies the look
-                // of the single-line fields around it: the same fill, corner and hairline.
-                .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            let lines = StreamPlan.lines(in: model.items[index].url)
+            AddressEditor(
+                text: $model.items[index].url,
+                invalidLines: Set(lines.filter { $0.kind == .invalid }.map(\.number))
+            )
+            .frame(height: 110)
+            // Made to look like the single-line fields around it: the same fill, corner and hairline.
+            .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            addressSummary(lines)
             Button("選擇清單檔案…") { model.chooseListFile(for: id) }
                 .controlSize(.small)
             caption("""
             攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
             網頁：任何 https:// 網址。
-            清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
+            清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
             """)
             caption("名稱和網址要按「儲存並連線」才會生效。")
                 .padding(.top, 4)

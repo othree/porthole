@@ -58,6 +58,47 @@ public enum StreamPlan: Equatable, Sendable {
         })
     }
 
+    /// What one line of the address field was taken to be.
+    public struct Line: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            /// A camera, with the number of addresses given for it.
+            case camera(qualities: Int)
+            case youtube, channel, web, file, invalid
+        }
+
+        /// The line's number in the text, counted from 1, empty lines and comments included.
+        public var number: Int
+        public var kind: Kind
+        public var name: String?
+    }
+
+    /// How `parse` reads the text, line by line, for showing to the person typing it.
+    public static func lines(in text: String) -> [Line] {
+        let numbered = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated()
+            .map { (number: $0.offset + 1, text: $0.element.trimmingCharacters(in: .whitespaces)) }
+            .filter { !$0.text.isEmpty && !$0.text.hasPrefix("#") }
+        func kind(_ source: StreamSource) -> Line.Kind {
+            switch source {
+            case .rtsp: .camera(qualities: source.cameraURLs.count)
+            case .youtube: .youtube
+            case .web: .web
+            case .empty, .invalid: .invalid
+            }
+        }
+        if numbered.count == 1, let only = numbered.first {
+            switch parse(only.text) {
+            case .single(let source): return [Line(number: only.number, kind: kind(source), name: nil)]
+            case .channel: return [Line(number: only.number, kind: .channel, name: nil)]
+            case .file: return [Line(number: only.number, kind: .file, name: nil)]
+            case .list: return []
+            }
+        }
+        return numbered.map { line in
+            guard let entry = entry(inLine: line.text) else { return Line(number: line.number, kind: .invalid, name: nil) }
+            return Line(number: line.number, kind: entry.channel != nil ? .channel : kind(entry.source), name: entry.name)
+        }
+    }
+
     /// The entries in the text of a list file. Plain text has one address per line, optionally
     /// followed by a name. Markdown may use bullets and `[name](address)` links; headings and
     /// other lines without an address are skipped.

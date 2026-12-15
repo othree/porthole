@@ -233,3 +233,22 @@ func recognizesYouTubeVideoLinks(text: String) {
     #expect(CameraQuality.pick(heights: [nil, 360], needed: 1000) == 1)
     #expect(CameraQuality.pick(heights: [nil, nil], needed: 1000) == nil)
 }
+
+@Test func describesEachLineOfTheAddressField() {
+    let lines = StreamPlan.lines(in: """
+    # cameras
+    rtsp://192.168.0.1:7447/high rtsp://192.168.0.1:7447/low 門口
+
+    https://www.youtube.com/@LofiGirl
+    not an address
+    https://example.com 首頁
+    """)
+    #expect(lines.map(\.number) == [2, 4, 5, 6])
+    #expect(lines.map(\.kind) == [.camera(qualities: 2), .channel, .invalid, .web])
+    #expect(lines[0].name == "門口")
+    // One line on its own may be things a list cannot hold.
+    #expect(StreamPlan.lines(in: "~/streams.md").map(\.kind) == [.file])
+    #expect(StreamPlan.lines(in: "\nrtsp://192.168.0.1:7447/a").map(\.number) == [2])
+    #expect(StreamPlan.lines(in: "rtsp://192.168.0.1:7447/a oops").map(\.kind) == [.invalid])
+    #expect(StreamPlan.lines(in: "  \n").isEmpty)
+}
