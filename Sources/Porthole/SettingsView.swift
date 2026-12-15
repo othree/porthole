@@ -490,77 +490,20 @@ struct SettingsView: View {
         }
     }
 
-    /// How help text is drawn. `PORTHOLE_HELP_STYLE` picks one in a test build, to compare them.
-    private enum HelpStyle: String {
-        case plain, box, bar, rows
-        static let current = HelpStyle(rawValue: TestHooks.value("PORTHOLE_HELP_STYLE") ?? "") ?? .plain
-    }
-
-    /// Splits "label：text" lines, for the styles that set the label apart.
-    private func helpRows(_ text: String) -> [(label: String?, text: String)] {
-        text.split(separator: "\n").map { line in
-            if let colon = line.firstIndex(of: "："), line.distance(from: line.startIndex, to: colon) <= 8 {
-                return (String(line[..<colon]), String(line[line.index(after: colon)...]))
-            }
-            return (nil, String(line))
-        }
-    }
-
-    @ViewBuilder
+    /// Help text: a quiet block with an info symbol, set apart from the controls it explains.
     private func caption(_ text: String) -> some View {
-        let plain = Text(text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        switch HelpStyle.current {
-        case .plain:
-            plain
-        case .box:
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                plain
-                Spacer(minLength: 0)
-            }
-            .padding(10)
-            .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
-        case .bar:
-            plain
-                .padding(.leading, 10)
-                .padding(.vertical, 2)
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 1.5).fill(Color.accentColor.opacity(0.7)).frame(width: 3)
-                }
-        case .rows:
-            let rows = helpRows(text)
-            Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 6) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    GridRow {
-                        if let label = row.label {
-                            Text(label)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .gridColumnAlignment(.trailing)
-                            Text(row.text)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            Text(row.text)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .gridCellColumns(2)
-                        }
-                    }
-                }
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        .padding(10)
+        .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - General
