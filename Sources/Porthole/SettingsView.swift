@@ -1,0 +1,664 @@
+import StreamSource
+import GridSnap
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The settings window edits a copy of the windows; nothing changes until "儲存並連線".
+final class SettingsModel: ObservableObject {
+    struct Item: Identifiable, Equatable {
+        var id: UUID
+        var name: String
+        var url: String
+        var doubleClick: DoubleClickAction
+    }
+
+    @Published var items: [Item] = []
+    @Published var selection: UUID?
+    @Published var message = ""
+    /// Showing the general page rather than a window.
+    @Published var showGeneral = false
+    enum Tab { case source, display, doubleClick }
+    @Published var tab = Tab.source
+    /// The saved settings of each window, for the options that take effect at once.
+    @Published private(set) var configs: [UUID: WindowConfig] = [:]
+    @Published private(set) var ytdlpBusy = false
+    /// Applies a change to a window's saved settings and to the window itself. Set by the app.
+    var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
+
+    // MARK: - Options that take effect at once
+
+    /// A symbol for what a window shows, for the sidebar.
+    func symbol(for item: Item) -> String {
+        switch StreamPlan.parse(item.url) {
+        case .single(.rtsp): "video"
+        case .single(.youtube): "play.rectangle"
+        case .single(.web): "globe"
+        case .channel: "dot.radiowaves.left.and.right"
+        case .list, .file: "list.bullet.rectangle"
+        case .single: "rectangle.dashed"
+        }
+    }
+
+    func refreshConfigs() {
+        configs = Dictionary(uniqueKeysWithValues: store.windows.map { ($0.id, $0) })
+    }
+
+    func binding<Value>(_ id: UUID, _ keyPath: WritableKeyPath<WindowConfig, Value>) -> Binding<Value> {
+        Binding(
+            get: { [self] in (configs[id] ?? WindowConfig(id: id, name: ""))[keyPath: keyPath] },
+            set: { [self] value in
+                updateWindow(id) { $0[keyPath: keyPath] = value }
+                refreshConfigs()
+            }
+        )
+    }
+
+    /// For a switch that reads the opposite way round from what is stored.
+    func binding(_ id: UUID, _ keyPath: WritableKeyPath<WindowConfig, Bool>, inverted: Bool) -> Binding<Bool> {
+        let plain = binding(id, keyPath)
+        return Binding(get: { plain.wrappedValue != inverted }, set: { plain.wrappedValue = $0 != inverted })
+    }
+
+    func generalBinding(_ keyPath: ReferenceWritableKeyPath<SettingsStore, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { [self] in store[keyPath: keyPath] },
+            set: { [self] value in
+                objectWillChange.send()
+                store[keyPath: keyPath] = value
+            }
+        )
+    }
+
+    var canLaunchAtLogin: Bool { Bundle.main.bundleIdentifier != nil }
+    var launchAtLogin: Bool { canLaunchAtLogin && SMAppService.mainApp.status == .enabled }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        objectWillChange.send()
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            message = "登入時啟動設定失敗：\(error.localizedDescription)"
+        }
+    }
+
+    var ytdlpInstalled: Bool { YTDLP.shared.locate() != nil }
+
+    var ytdlpStatus: String {
+        if ytdlpBusy { return "處理中…" }
+        guard let tool = YTDLP.shared.locate() else { return "尚未安裝" }
+        return YTDLP.shared.isManaged ? "已安裝（app 自己的副本）" : "使用系統的 \(tool.path)"
+    }
+
+    func installOrUpdateYTDLP() {
+        ytdlpBusy = true
+        if ytdlpInstalled {
+            YTDLP.shared.update { [weak self] succeeded in
+                self?.ytdlpBusy = false
+                self?.message = succeeded ? "yt-dlp 已是最新或已更新" : "yt-dlp 沒有更新，詳細原因請看「除錯訊息」"
+            }
+        } else {
+            YTDLP.shared.install { [weak self] error in
+                self?.ytdlpBusy = false
+                self?.message = error.map { "yt-dlp 安裝失敗：\($0)" } ?? "yt-dlp 已安裝"
+            }
+        }
+    }
+
+    /// Names this window filled in by itself, so a later URL may replace them but never a name the user typed.
+    private var autoNames: [UUID: String] = [:]
+    /// Each window's address before the latest edit.
+    private var previousURLs: [UUID: String] = [:]
+    private var titleLookups: [UUID: Task<Void, Never>] = [:]
+
+    private let store: SettingsStore
+    /// Called after saving, with the windows whose URL changed.
+    private let onApply: (Set<UUID>) -> Void
+
+    init(store: SettingsStore, onApply: @escaping (Set<UUID>) -> Void) {
+        self.store = store
+        self.onApply = onApply
+        reload()
+        // The menus change the same settings; keep this window in step.
+        NotificationCenter.default.addObserver(forName: SettingsStore.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshConfigs()
+        }
+    }
+
+    /// Discards unsaved edits and shows what is stored.
+    func reload() {
+        items = store.windows.map { Item(id: $0.id, name: $0.name, url: store.url(for: $0.id), doubleClick: $0.doubleClick) }
+        autoNames = Dictionary(uniqueKeysWithValues: store.windows.compactMap { window in
+            window.autoName.map { (window.id, $0) }
+        })
+        previousURLs = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.url) })
+        refreshConfigs()
+        if !items.contains(where: { $0.id == selection }) {
+            selection = items.first?.id
+        }
+        message = ""
+    }
+
+    func add() {
+        let item = Item(id: UUID(), name: store.unusedName(among: items.map(\.name)), url: "", doubleClick: DoubleClickAction())
+        items.append(item)
+        showGeneral = false
+        tab = .source
+        selection = item.id
+        message = ""
+    }
+
+    func removeSelected() {
+        guard let index = items.firstIndex(where: { $0.id == selection }) else { return }
+        items.remove(at: index)
+        selection = items.indices.contains(index) ? items[index].id : items.last?.id
+        message = "按「儲存並連線」後才會移除視窗"
+    }
+
+    // MARK: - Automatic names
+
+    /// Whether the name is still one the app made up, and so may be replaced.
+    private func hasPlaceholderName(_ item: Item) -> Bool {
+        let name = item.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty || name == autoNames[item.id]
+            || name.range(of: #"^攝影機 \d+$"#, options: .regularExpression) != nil
+    }
+
+    private func setAutoName(_ name: String, for id: UUID, ifURLIs url: String) {
+        guard !name.isEmpty, let index = items.firstIndex(where: { $0.id == id }),
+              items[index].url == url, hasPlaceholderName(items[index])
+        else { return }
+        items[index].name = name
+        autoNames[id] = name
+    }
+
+    /// Called when a window's address changes: a YouTube address names the window after the
+    /// video (or the channel, for a channel's live page) unless the user already named it.
+    func urlChanged(for id: UUID) {
+        titleLookups[id]?.cancel()
+        guard let item = items.first(where: { $0.id == id }) else { return }
+        let url = item.url
+        let previous = previousURLs[id] ?? ""
+        previousURLs[id] = url
+
+        titleLookups[id] = Task { @MainActor [weak self] in
+            // Wait for the typing or pasting to settle.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self else { return }
+            // A window named before the app kept track: if the name is what the old address
+            // would have produced, it was filled in automatically and may be replaced.
+            let typed = item.name.trimmingCharacters(in: .whitespaces)
+            if !self.hasPlaceholderName(item) {
+                // Earlier versions named a channel's window after the handle in its address.
+                if Self.handleName(for: previous) == typed || Self.handleName(for: url) == typed {
+                    self.autoNames[id] = typed
+                } else if let old = await Self.automaticName(for: previous), old == typed {
+                    self.autoNames[id] = old
+                }
+            }
+            guard !Task.isCancelled, let current = self.items.first(where: { $0.id == id }),
+                  self.hasPlaceholderName(current), let name = await Self.automaticName(for: url),
+                  !Task.isCancelled
+            else { return }
+            self.setAutoName(name, for: id, ifURLIs: url)
+        }
+    }
+
+    /// Whether the address is one a name can be taken from.
+    func canNameFromURL(_ id: UUID) -> Bool {
+        guard let item = items.first(where: { $0.id == id }) else { return false }
+        switch StreamPlan.parse(item.url) {
+        case .channel, .single(.youtube): return true
+        default: return false
+        }
+    }
+
+    /// Replaces the name with the one the address suggests, whatever the name was. From then
+    /// on the name follows the address again.
+    func nameFromURL(for id: UUID) {
+        guard let item = items.first(where: { $0.id == id }) else { return }
+        let url = item.url
+        titleLookups[id]?.cancel()
+        titleLookups[id] = Task { @MainActor [weak self] in
+            let name = await Self.automaticName(for: url)
+            guard let self, let index = self.items.firstIndex(where: { $0.id == id }), self.items[index].url == url else { return }
+            guard let name, !name.isEmpty else {
+                self.message = "查不到這個網址的標題"
+                return
+            }
+            self.items[index].name = name
+            self.autoNames[id] = name
+        }
+    }
+
+    /// The handle in a channel address, which is what windows used to be named after.
+    private static func handleName(for url: String) -> String? {
+        switch StreamPlan.parse(url) {
+        case .channel(let channel): return channel.name
+        case .single(.youtube(_, let page)): return StreamSource.youtubeHandle(inPage: page)
+        default: return nil
+        }
+    }
+
+    /// The name YouTube shows for an address: a video's title, or the channel's name for a
+    /// channel and for a channel's live page. Nil for anything else, or when it cannot be fetched.
+    private static func automaticName(for url: String) async -> String? {
+        let plan = StreamPlan.parse(url)
+        if case .channel(let channel) = plan {
+            return await pageTitle(of: channel.home)
+        }
+        guard case .single(.youtube(_, let page)) = plan else { return nil }
+        guard let lookup = StreamSource.youtubeTitleLookupURL(forPage: page) else {
+            // ".../live": named after the channel, since the stream on it changes.
+            return await pageTitle(of: page.deletingLastPathComponent())
+        }
+        guard let (data, response) = try? await URLSession.shared.data(from: lookup),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let title = object["title"] as? String
+        else { return nil }
+        return StreamSource.windowName(fromTitle: title)
+    }
+
+    /// The title a YouTube page announces for itself, which for a channel is the channel's name.
+    private static func pageTitle(of page: URL) async -> String? {
+        var request = URLRequest(url: page, timeoutInterval: 15)
+        // Without a browser's name YouTube answers with a page that has no title in it.
+        request.setValue(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            forHTTPHeaderField: "User-Agent"
+        )
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let html = String(data: data, encoding: .utf8),
+              let pattern = try? Regex(#"<meta property="og:title" content="([^"]*)""#),
+              let match = html.firstMatch(of: pattern), let found = match[1].substring
+        else { return nil }
+        var title = String(found)
+        for (entity, character) in [("&quot;", "\""), ("&#39;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
+            title = title.replacingOccurrences(of: entity, with: character)
+        }
+        let name = StreamSource.windowName(fromTitle: title)
+        return name.isEmpty ? nil : name
+    }
+
+    /// Lets the user pick a text or Markdown file holding a list of streams.
+    func chooseListFile(for id: UUID) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText, UTType(filenameExtension: "md") ?? .plainText]
+        panel.message = "選擇串流清單檔案（.txt 或 .md，一行一個網址）"
+        guard panel.runModal() == .OK, let url = panel.url,
+              let index = items.firstIndex(where: { $0.id == id })
+        else { return }
+        items[index].url = url.path
+    }
+
+    /// Lets the user pick the app a double-click opens.
+    func chooseApp(for id: UUID) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.message = "選擇雙擊視窗時要開啟的 app"
+        panel.prompt = "選擇"
+        guard panel.runModal() == .OK, let url = panel.url,
+              let index = items.firstIndex(where: { $0.id == id })
+        else { return }
+        items[index].doubleClick.appPath = url.path
+        // A profile belongs to one browser.
+        items[index].doubleClick.profile = nil
+    }
+
+    func save() {
+        for item in items {
+            let url = item.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !StreamPlan.parse(url).isValid {
+                selection = item.id
+                message = "「\(item.name)」的網址格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭"
+                return
+            }
+        }
+
+        var changed = Set<UUID>()
+        let kept = Set(items.map(\.id))
+        for window in store.windows where !kept.contains(window.id) {
+            store.remove(window.id)
+        }
+        for item in items {
+            let name = item.name.trimmingCharacters(in: .whitespaces)
+            let url = item.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            var action = item.doubleClick
+            action.argument = action.argument.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Remember that the name was filled in automatically, as long as it was not edited since.
+            let autoName = autoNames[item.id] == name ? name : nil
+            if store.window(item.id) == nil {
+                var window = WindowConfig(id: item.id, name: name)
+                window.doubleClick = action
+                window.autoName = autoName
+                store.add(window)
+                changed.insert(item.id)
+            } else {
+                store.update(item.id) {
+                    $0.name = name
+                    $0.doubleClick = action
+                    $0.autoName = autoName
+                }
+            }
+            if store.url(for: item.id) != url {
+                store.setURL(url, for: item.id)
+                changed.insert(item.id)
+            }
+        }
+        message = "已儲存"
+        onApply(changed)
+        refreshConfigs()
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var model: SettingsModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                sidebar
+                Divider()
+                detail
+            }
+            Divider()
+            HStack {
+                Text(model.message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                Spacer()
+                Button("儲存並連線") { model.save() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+        }
+        .frame(width: 680, height: 560)
+    }
+
+    /// What the sidebar can have selected.
+    private enum Page: Hashable {
+        case general
+        case window(UUID)
+    }
+
+    /// The model keeps "general or a window" as two values; the sidebar list wants one.
+    private var page: Binding<Page?> {
+        Binding(
+            get: { model.showGeneral ? .general : model.selection.map(Page.window) },
+            set: { page in
+                switch page {
+                case .general:
+                    model.showGeneral = true
+                    model.selection = nil
+                case .window(let id):
+                    model.showGeneral = false
+                    model.selection = id
+                case nil:
+                    break
+                }
+            }
+        )
+    }
+
+    /// A sidebar row with its symbol in a column of fixed width, so the names line up and
+    /// have some air between symbol and text.
+    private func sidebarRow(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 22, alignment: .center)
+            Text(title)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 0) {
+            List(selection: page) {
+                sidebarRow("一般", symbol: "gearshape")
+                    .tag(Page.general)
+                Section("視窗") {
+                    ForEach(model.items) { item in
+                        sidebarRow(item.name.isEmpty ? "未命名" : item.name, symbol: model.symbol(for: item))
+                            .tag(Page.window(item.id))
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            Divider()
+            HStack(spacing: 2) {
+                Button { model.add() } label: {
+                    Image(systemName: "plus").frame(width: 22, height: 20)
+                }
+                .help("新增視窗")
+                Button { model.removeSelected() } label: {
+                    Image(systemName: "minus").frame(width: 22, height: 20)
+                }
+                .help("移除選取的視窗")
+                .disabled(model.selection == nil)
+                Spacer()
+            }
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .frame(width: 190)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if model.showGeneral {
+            general
+        } else if let index = model.items.firstIndex(where: { $0.id == model.selection }) {
+            let id = model.items[index].id
+            VStack(alignment: .leading, spacing: 0) {
+                Picker("", selection: $model.tab) {
+                    Text("來源").tag(SettingsModel.Tab.source)
+                    Text("顯示").tag(SettingsModel.Tab.display)
+                    Text("雙擊").tag(SettingsModel.Tab.doubleClick)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 260)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
+
+                Group {
+                    switch model.tab {
+                    case .source: source(index: index, id: id)
+                    case .display: display(id: id)
+                    case .doubleClick: doubleClick(index: index)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .onChange(of: model.items[index].url) { model.urlChanged(for: id) }
+        } else {
+            Text("按左下角的 + 新增一個視窗")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - General
+
+    private var general: some View {
+        Form {
+            Section("視窗") {
+                Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
+                Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
+                caption("視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。聲音開著的視窗不會被暫停。")
+            }
+            Section("啟動") {
+                if model.canLaunchAtLogin {
+                    Toggle("登入時啟動", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                } else {
+                    caption("從 app 啟動時才能設定登入時啟動。")
+                }
+            }
+            Section("YouTube") {
+                LabeledContent("yt-dlp") {
+                    Text(model.ytdlpStatus)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                }
+                HStack {
+                    Spacer()
+                    Button(model.ytdlpInstalled ? "立即更新" : "安裝") { model.installOrUpdateYTDLP() }
+                        .disabled(model.ytdlpBusy)
+                }
+                caption("有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。app 每天自動檢查更新。")
+            }
+        }
+        .formStyle(.grouped)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - One window
+
+    private func source(index: Int, id: UUID) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("名稱")
+                .font(.headline)
+            HStack(spacing: 8) {
+                TextField("名稱", text: $model.items[index].name, prompt: Text("客廳"))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                if model.canNameFromURL(id) {
+                    Button("用標題命名") { model.nameFromURL(for: id) }
+                        .help("把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新")
+                }
+            }
+
+            Text("網址")
+                .font(.headline)
+                .padding(.top, 10)
+            TextEditor(text: $model.items[index].url)
+                .font(.system(.body, design: .monospaced))
+                .multilineTextAlignment(.leading)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 3)
+                .padding(.vertical, 5)
+                .frame(height: 110)
+                // SwiftUI has no bordered style for a multi-line field, so this copies the look
+                // of the single-line fields around it: the same fill, corner and hairline.
+                .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            Button("選擇清單檔案…") { model.chooseListFile(for: id) }
+                .controlSize(.small)
+            caption("攝影機：貼 Protect 的 RTSPS 網址，rtsps://…:7441/…?enableSrtp 會自動改用 rtsp://…:7447/…。\nYouTube：影片或直播的網址；貼頻道網址（youtube.com/@帳號）會列出頻道所有直播。也可以貼任何 https:// 網頁。\n清單：一行一個網址（頻道、影片、攝影機可以混用），網址後面可以空一格寫名稱。也可以填一個 .txt 或 .md 清單檔案的路徑。雙擊視窗可以選台，播完自動換下一個。")
+            caption("名稱和網址要按「儲存並連線」才會生效。")
+                .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func display(id: UUID) -> some View {
+        if let config = model.configs[id] {
+            Form {
+                Section {
+                    Toggle("顯示視窗", isOn: model.binding(id, \.hidden, inverted: true))
+                    Picker("尺寸", selection: model.binding(id, \.widgetSize)) {
+                        ForEach(WidgetSize.allCases, id: \.self) { size in
+                            let points = GridSpec().size(size)
+                            Text("\(size.columns) × \(size.rows)（\(Int(points.width)) × \(Int(points.height)) px）").tag(size)
+                        }
+                    }
+                    Picker("畫面", selection: model.binding(id, \.fillMode)) {
+                        ForEach(FillMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Picker("視窗層級", selection: model.binding(id, \.level)) {
+                        ForEach(WindowLevelMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Toggle("顯示在所有桌面", isOn: model.binding(id, \.allDesktops))
+                    Toggle("顯示串流資訊", isOn: model.binding(id, \.showInfo))
+                }
+                Section("聲音（YouTube）") {
+                    Toggle("靜音", isOn: model.binding(id, \.muted))
+                    HStack {
+                        Image(systemName: VolumeIcon.name(volume: config.volume, muted: config.muted))
+                            .frame(width: 22)
+                        Slider(value: model.binding(id, \.volume), in: 0.05...1)
+                            .disabled(config.muted)
+                        Text("\(Int((config.volume * 100).rounded()))%")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                }
+                Section {
+                    caption("這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。")
+                }
+            }
+            .formStyle(.grouped)
+            .padding(-16)
+        } else {
+            Text("這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func doubleClick(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("雙擊視窗時")
+                .font(.headline)
+            HStack(spacing: 8) {
+                let action = model.items[index].doubleClick
+                if let icon = action.appIcon {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                }
+                Text(action.appName ?? "預設 app")
+                    .foregroundStyle(action.appPath == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                Spacer()
+                Button("選擇 app…") { model.chooseApp(for: model.items[index].id) }
+                Button("清除") {
+                    model.items[index].doubleClick.appPath = nil
+                    model.items[index].doubleClick.profile = nil
+                }
+                .disabled(action.appPath == nil)
+            }
+            let profiles = BrowserProfile.profiles(forAppAt: model.items[index].doubleClick.appPath)
+            if !profiles.isEmpty {
+                Picker("Profile", selection: $model.items[index].doubleClick.profile) {
+                    Text("不指定（用上次的）").tag(String?.none)
+                    ForEach(profiles) { profile in
+                        Text(profile.name).tag(String?.some(profile.directory))
+                    }
+                }
+                .frame(maxWidth: 320)
+            }
+            TextField("網址或參數", text: $model.items[index].doubleClick.argument,
+                      prompt: Text("https://192.168.0.1/protect/dashboard"))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+            Toggle("執行前先確認", isOn: Binding(
+                get: { model.items[index].doubleClick.confirm ?? false },
+                set: { model.items[index].doubleClick.confirm = $0 ? true : nil }
+            ))
+            caption("填網址或檔案路徑，會用選擇的 app 開啟；沒選 app 就用系統預設的。其他文字會當成啟動參數傳給 app。\n都留空時：頻道和清單視窗雙擊會開選台視窗，YouTube 視窗會開啟影片頁面，其他視窗沒有作用。\n這一頁要按「儲存並連線」才會生效。")
+        }
+    }
+}

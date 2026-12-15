@@ -1,0 +1,151 @@
+import Foundation
+
+/// What the text in a window's address field turns out to be.
+public enum StreamSource: Equatable, Sendable {
+    case empty
+    /// A camera stream, played by the built-in RTSP client.
+    case rtsp(URL)
+    /// A YouTube video or live stream. `page` is the address to look the stream up with;
+    /// `embed` is YouTube's embedded player for the same video, used when that fails.
+    /// A channel's live page addressed by @handle has no embedded player: `embed` is nil,
+    /// and the fallback is to show `page` itself.
+    case youtube(embed: URL?, page: URL)
+    /// Any other web page, shown as is.
+    case web(URL)
+    case invalid
+
+    public static func parse(_ text: String) -> StreamSource {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .empty }
+        guard var components = URLComponents(string: trimmed),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased(), !host.isEmpty
+        else { return .invalid }
+
+        switch scheme {
+        case "rtsp":
+            return components.url.map(StreamSource.rtsp) ?? .invalid
+        case "rtsps":
+            // UniFi Protect hands out rtsps://host:7441/alias?enableSrtp; the same stream is
+            // served unencrypted as rtsp://host:7447/alias, which the built-in client can play.
+            components.scheme = "rtsp"
+            if components.port == nil || components.port == 7441 {
+                components.port = 7447
+            }
+            components.query = nil
+            return components.url.map(StreamSource.rtsp) ?? .invalid
+        case "http", "https":
+            guard let url = components.url else { return .invalid }
+            if let (embed, page) = youtubeURLs(host: host, components: components) {
+                return .youtube(embed: embed, page: page)
+            }
+            return .web(url)
+        default:
+            return .invalid
+        }
+    }
+
+    /// The embedded-player URL and the canonical page URL for a YouTube link, or nil when the
+    /// link is not a video, a live stream, or a channel's live page addressed by channel ID.
+    static func youtubeURLs(host: String, components: URLComponents) -> (embed: URL?, page: URL)? {
+        let parts = components.path.split(separator: "/").map(String.init)
+        var target: String?
+
+        if host == "youtu.be" {
+            target = parts.first
+        } else if host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "www.youtube-nocookie.com" {
+            if parts.first == "watch" {
+                target = components.queryItems?.first { $0.name == "v" }?.value
+            } else if parts.count >= 2, ["live", "embed", "shorts", "v"].contains(parts[0]), parts[1] != "live_stream" {
+                target = parts[1]
+            } else if parts.count == 3, parts[0] == "channel", parts[2] == "live", isID(parts[1]) {
+                // A channel's current live stream. Only works with the UC… channel ID, not an @handle.
+                guard let embed = embedURL(path: "live_stream", extra: [URLQueryItem(name: "channel", value: parts[1])]),
+                      let page = URL(string: "https://www.youtube.com/channel/\(parts[1])/live")
+                else { return nil }
+                return (embed, page)
+            } else if parts.last == "live",
+                      (parts.count == 2 && parts[0].hasPrefix("@")) || (parts.count == 3 && ["c", "user"].contains(parts[0])) {
+                // A channel's live page by handle or legacy name: can be looked up, but not embedded.
+                guard let page = URL(string: "https://www.youtube.com/" + parts.joined(separator: "/")) else { return nil }
+                return (nil, page)
+            }
+        }
+        guard let target, isID(target), let embed = embedURL(path: target, extra: []),
+              let page = URL(string: "https://www.youtube.com/watch?v=\(target)")
+        else { return nil }
+        return (embed, page)
+    }
+
+    /// The address of YouTube's official title lookup for a video page, or nil for pages it
+    /// does not cover (a channel's live page).
+    public static func youtubeTitleLookupURL(forPage page: URL) -> URL? {
+        guard page.path == "/watch" else { return nil }
+        var components = URLComponents(string: "https://www.youtube.com/oembed")
+        components?.queryItems = [
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "url", value: page.absoluteString),
+        ]
+        return components?.url
+    }
+
+    /// The handle in a channel live page address, without the "@": a ready-made name for the window.
+    public static func youtubeHandle(inPage page: URL) -> String? {
+        let parts = page.path.split(separator: "/")
+        guard parts.count == 2, parts[1] == "live", parts[0].hasPrefix("@"), parts[0].count > 1 else { return nil }
+        return String(parts[0].dropFirst())
+    }
+
+    /// Whether a host is on the local network: a private or link-local address, a ".local"
+    /// name, or a bare name without a domain. Anything else is taken to be on the internet.
+    public static func isLocalHost(_ host: String) -> Bool {
+        let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".lan") || host.hasSuffix(".home.arpa") { return true }
+        if host.contains(":") {
+            // IPv6: loopback, unique local (fc00::/7) and link-local (fe80::/10).
+            return host == "::1" || host.hasPrefix("fc") || host.hasPrefix("fd")
+                || ["fe8", "fe9", "fea", "feb"].contains { host.hasPrefix($0) }
+        }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let numbers = parts.compactMap { Int($0) }
+        guard parts.count == 4, numbers.count == 4 else {
+            // A name: local when it has no domain.
+            return !host.isEmpty && !host.contains(".")
+        }
+        switch (numbers[0], numbers[1]) {
+        case (10, _), (127, _), (192, 168), (169, 254): return true
+        case (172, 16...31): return true
+        case (100, 64...127): return true // carrier-grade NAT and VPNs such as Tailscale
+        default: return false
+        }
+    }
+
+    /// Shortens a video title to something that fits a menu.
+    public static func windowName(fromTitle title: String, limit: Int = 40) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > limit else { return trimmed }
+        return trimmed.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    private static func isID(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+    }
+
+    private static func embedURL(path: String, extra: [URLQueryItem]) -> URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "www.youtube.com"
+        components.path = "/embed/\(path)"
+        // Browsers only allow autoplay without a click when the video starts muted.
+        // "enablejsapi" lets the app set the volume afterwards.
+        components.queryItems = extra + [
+            URLQueryItem(name: "autoplay", value: "1"),
+            URLQueryItem(name: "mute", value: "1"),
+            URLQueryItem(name: "enablejsapi", value: "1"),
+            URLQueryItem(name: "controls", value: "0"),
+            URLQueryItem(name: "playsinline", value: "1"),
+            URLQueryItem(name: "rel", value: "0"),
+        ]
+        return components.url
+    }
+}

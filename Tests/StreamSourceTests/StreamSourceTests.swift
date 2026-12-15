@@ -1,0 +1,185 @@
+import Foundation
+import Testing
+@testable import StreamSource
+
+private let player = "?autoplay=1&mute=1&enablejsapi=1&controls=0&playsinline=1&rel=0"
+
+@Test func emptyAndInvalidText() {
+    #expect(StreamSource.parse("  \n") == .empty)
+    #expect(StreamSource.parse("192.168.0.1") == .invalid)
+    #expect(StreamSource.parse("ftp://example.com/x") == .invalid)
+    #expect(StreamSource.parse("not a url") == .invalid)
+}
+
+@Test func rewritesProtectStreamToPlainRTSP() {
+    let source = StreamSource.parse(" rtsps://192.168.0.1:7441/AbCdEf123456?enableSrtp\n")
+    #expect(source == .rtsp(URL(string: "rtsp://192.168.0.1:7447/AbCdEf123456")!))
+}
+
+@Test func keepsPlainRTSPUnchanged() {
+    let text = "rtsp://user:pass@192.168.0.1:7447/AbCdEf123456?x=1"
+    #expect(StreamSource.parse(text) == .rtsp(URL(string: text)!))
+}
+
+@Test func keepsCustomPortOfOtherRTSPSServers() {
+    #expect(StreamSource.parse("rtsps://camera.local:322/live") == .rtsp(URL(string: "rtsp://camera.local:322/live")!))
+}
+
+@Test(arguments: [
+    "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+    "https://youtube.com/watch?v=jfKfPfyJRdk&t=10s",
+    "https://m.youtube.com/watch?feature=share&v=jfKfPfyJRdk",
+    "https://youtu.be/jfKfPfyJRdk?si=abc",
+    "https://www.youtube.com/live/jfKfPfyJRdk",
+    "https://www.youtube.com/embed/jfKfPfyJRdk",
+    "https://www.youtube.com/shorts/jfKfPfyJRdk",
+])
+func recognizesYouTubeVideoLinks(text: String) {
+    #expect(StreamSource.parse(text) == .youtube(
+        embed: URL(string: "https://www.youtube.com/embed/jfKfPfyJRdk" + player)!,
+        page: URL(string: "https://www.youtube.com/watch?v=jfKfPfyJRdk")!
+    ))
+}
+
+@Test func recognizesChannelLivePageByChannelID() {
+    let source = StreamSource.parse("https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live")
+    let expected = "https://www.youtube.com/embed/live_stream?channel=UCSJ4gkVC6NrvII8umztf0Ow&autoplay=1&mute=1&enablejsapi=1&controls=0&playsinline=1&rel=0"
+    #expect(source == .youtube(
+        embed: URL(string: expected)!,
+        page: URL(string: "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live")!
+    ))
+}
+
+@Test func channelLivePageByHandleHasNoEmbeddedPlayer() {
+    let handle = "https://www.youtube.com/@LofiGirl/live"
+    #expect(StreamSource.parse(handle + "?si=abc") == .youtube(embed: nil, page: URL(string: handle)!))
+    let legacy = "https://www.youtube.com/c/SomeChannel/live"
+    #expect(StreamSource.parse(legacy) == .youtube(embed: nil, page: URL(string: legacy)!))
+}
+
+@Test func otherPagesAreShownAsWebPages() {
+    #expect(StreamSource.parse("https://www.youtube.com/") == .web(URL(string: "https://www.youtube.com/")!))
+    #expect(StreamSource.parse("http://192.168.0.69:8123/lovelace/cam") == .web(URL(string: "http://192.168.0.69:8123/lovelace/cam")!))
+    // A look-alike host is not YouTube.
+    #expect(StreamSource.parse("https://notyoutube.com/watch?v=jfKfPfyJRdk") == .web(URL(string: "https://notyoutube.com/watch?v=jfKfPfyJRdk")!))
+}
+
+@Test func titleLookupCoversVideoPagesOnly() {
+    let video = URL(string: "https://www.youtube.com/watch?v=jfKfPfyJRdk")!
+    #expect(StreamSource.youtubeTitleLookupURL(forPage: video)?.absoluteString
+        == "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v%3DjfKfPfyJRdk")
+    #expect(StreamSource.youtubeTitleLookupURL(forPage: URL(string: "https://www.youtube.com/@LofiGirl/live")!) == nil)
+}
+
+@Test func handleBecomesTheName() {
+    #expect(StreamSource.youtubeHandle(inPage: URL(string: "https://www.youtube.com/@LofiGirl/live")!) == "LofiGirl")
+    #expect(StreamSource.youtubeHandle(inPage: URL(string: "https://www.youtube.com/watch?v=jfKfPfyJRdk")!) == nil)
+    #expect(StreamSource.youtubeHandle(inPage: URL(string: "https://www.youtube.com/c/Some/live")!) == nil)
+}
+
+@Test func longTitlesAreShortened() {
+    #expect(StreamSource.windowName(fromTitle: "  Short title \n") == "Short title")
+    let long = StreamSource.windowName(fromTitle: "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film")
+    #expect(long == "Big Buck Bunny 60fps 4K - Official Blen…")
+    #expect(long.count == 40)
+}
+
+@Test func oneAddressIsASingleSource() {
+    #expect(StreamPlan.parse("") == .single(.empty))
+    #expect(StreamPlan.parse(" rtsp://192.168.0.1:7447/abc \n") == .single(.rtsp(URL(string: "rtsp://192.168.0.1:7447/abc")!)))
+    // ".../live" is the one stream that is on now, not the whole channel.
+    if case .single(.youtube) = StreamPlan.parse("https://www.youtube.com/@LofiGirl/live") {} else {
+        Issue.record("expected a single YouTube source")
+    }
+    #expect(!StreamPlan.parse("nonsense").isValid)
+}
+
+@Test func channelAddressesListTheChannelsStreams() {
+    let expected = StreamPlan.channel(.init(
+        streams: URL(string: "https://www.youtube.com/@LofiGirl/streams")!,
+        live: URL(string: "https://www.youtube.com/@LofiGirl/live")!,
+        name: "LofiGirl"
+    ))
+    #expect(StreamPlan.parse("https://www.youtube.com/@LofiGirl") == expected)
+    #expect(StreamPlan.parse("https://youtube.com/@LofiGirl/videos?si=x") == expected)
+    #expect(StreamPlan.parse("https://www.youtube.com/@LofiGirl/streams") == expected)
+    #expect(StreamPlan.parse("https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow") == .channel(.init(
+        streams: URL(string: "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/streams")!,
+        live: URL(string: "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live")!,
+        name: "YouTube 頻道"
+    )))
+    // Not a channel.
+    #expect(StreamPlan.parse("https://www.youtube.com/feed/subscriptions") == .single(.web(URL(string: "https://www.youtube.com/feed/subscriptions")!)))
+}
+
+@Test func severalLinesAreAList() {
+    let plan = StreamPlan.parse("""
+    # cameras
+    rtsp://192.168.0.1:7447/abc 前門
+
+    https://youtu.be/jfKfPfyJRdk
+    """)
+    guard case .list(let entries) = plan else {
+        Issue.record("expected a list")
+        return
+    }
+    #expect(entries.count == 2)
+    #expect(entries[0].name == "前門")
+    #expect(entries[0].source == .rtsp(URL(string: "rtsp://192.168.0.1:7447/abc")!))
+    #expect(entries[1].name == nil)
+    #expect(entries[1].text == "https://youtu.be/jfKfPfyJRdk")
+    #expect(plan.isValid)
+    #expect(!StreamPlan.parse("rtsp://a/b\nnonsense").isValid)
+}
+
+@Test func aPathIsAListFile() {
+    #expect(StreamPlan.parse("/Users/me/lofi-streams.md") == .file(URL(fileURLWithPath: "/Users/me/lofi-streams.md")))
+    #expect(StreamPlan.parse("~/lists/cams.txt") == .file(URL(fileURLWithPath: NSHomeDirectory() + "/lists/cams.txt")))
+    #expect(StreamPlan.parse("file:///tmp/a%20b.txt") == .file(URL(fileURLWithPath: "/tmp/a b.txt")))
+}
+
+@Test func markdownListFilesAreUnderstood() {
+    let entries = StreamPlan.entries(inFile: """
+    # Lofi streams
+
+    Some text without an address.
+
+    - [Lofi Girl](https://www.youtube.com/watch?v=jfKfPfyJRdk)
+    * https://youtu.be/4xDzrJKXOOY synthwave radio
+    1. 前門 - rtsp://192.168.0.1:7447/abc
+    - [ ] <https://www.youtube.com/watch?v=aqz-KE-bpKQ>
+    https://example.com/page
+    """)
+    #expect(entries.map(\.name) == ["Lofi Girl", "synthwave radio", "前門", nil, nil])
+    #expect(entries.map(\.text) == [
+        "https://www.youtube.com/watch?v=jfKfPfyJRdk", "https://youtu.be/4xDzrJKXOOY",
+        "rtsp://192.168.0.1:7447/abc", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://example.com/page",
+    ])
+    #expect(entries[2].source == .rtsp(URL(string: "rtsp://192.168.0.1:7447/abc")!))
+}
+
+@Test func listsMayMixChannelsVideosAndCameras() {
+    guard case .list(let entries) = StreamPlan.parse("""
+    https://www.youtube.com/@LofiGirl
+    https://www.youtube.com/@ChilledCow/streams 另一個頻道
+    https://youtu.be/jfKfPfyJRdk
+    rtsp://192.168.0.1:7447/abc 前門
+    """) else {
+        Issue.record("expected a list")
+        return
+    }
+    #expect(entries.map { $0.channel?.name } == ["LofiGirl", "ChilledCow", nil, nil])
+    #expect(entries[1].channel?.home == URL(string: "https://www.youtube.com/@ChilledCow/"))
+    #expect(entries[1].name == "另一個頻道")
+    #expect(entries[3].source == .rtsp(URL(string: "rtsp://192.168.0.1:7447/abc")!))
+}
+
+@Test func localAndInternetHostsAreToldApart() {
+    for host in ["192.168.0.1", "10.0.1.5", "172.16.3.4", "172.31.255.1", "169.254.1.1", "127.0.0.1",
+                 "100.100.1.2", "nvr.local", "nvr", "localhost", "[fd12::1]", "fe80::1"] {
+        #expect(StreamSource.isLocalHost(host), "\(host) should be local")
+    }
+    for host in ["8.8.8.8", "172.32.0.1", "192.169.0.1", "www.youtube.com", "cam.example.com", "2001:db8::1"] {
+        #expect(!StreamSource.isLocalHost(host), "\(host) should not be local")
+    }
+}

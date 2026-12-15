@@ -1,0 +1,551 @@
+import AppKit
+import GridSnap
+import ServiceManagement
+import SwiftUI
+
+/// A menu item that runs a closure.
+final class ActionItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(_ title: String, checked: Bool = false, key: String = "", handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: key)
+        target = self
+        state = checked ? .on : .off
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    @objc private func run() {
+        handler()
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let settings = SettingsStore.shared
+    private var statusItem: NSStatusItem!
+    /// The total of all streams, measured every few seconds and shown at the top of the menu bar menu.
+    private var trafficItem: NSMenuItem?
+    private var dailyItem: NSMenuItem?
+    private var resourceItem: NSMenuItem?
+    private var resourceTitle = "資源：測量中…"
+    private let resources = ResourceUsage()
+    private var trafficCounters: [UUID: Int64] = [:]
+    private var trafficSampled = Date()
+    private var internetTraffic = Traffic()
+    private var localTraffic = Traffic()
+    /// One controller per configured window.
+    private var players: [UUID: PlayerWindowController] = [:]
+    private var settingsWindow: NSWindow?
+    private var settingsModel: SettingsModel?
+    private lazy var debugWindow = DebugWindowController()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        log("Porthole 啟動，\(settings.windows.count) 個視窗")
+        NSApp.mainMenu = makeMainMenu()
+        Installer.restoreLoginItem()
+        // Once the windows are up, offer to move the app to the Applications folder.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = Installer.offerIfNeeded() }
+        // Someone opened the app again while it was running: show that it is here.
+        DistributedNotificationCenter.default().addObserver(
+            forName: SingleInstance.activateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            log("已經在執行中，改為顯示設定視窗")
+            self?.openSettings()
+        }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = trayIcon()
+        statusItem.button?.toolTip = "Porthole"
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+
+        // Posters are only for paused windows; anything else in the folder is a leftover.
+        Poster.removeAll(except: Set(settings.windows.filter(\.paused).map(\.id)))
+        syncWindows()
+        YTDLP.shared.updateIfDue()
+        // Keep yt-dlp current while the app stays open for days.
+        Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in YTDLP.shared.updateIfDue() }
+        if !settings.windows.isEmpty, settings.windows.allSatisfy({ settings.url(for: $0.id).isEmpty }) {
+            openSettings()
+        }
+        // `Porthole --install-yt-dlp` does what the menu item does, for use from a terminal.
+        if CommandLine.arguments.contains("--install-yt-dlp") {
+            YTDLP.shared.install { _ in }
+        }
+        // In the common modes, so the figure keeps updating while the menu is open.
+        let trafficTimer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.sampleTraffic() }
+        RunLoop.main.add(trafficTimer, forMode: .common)
+        // `Porthole --traffic` writes the figure to the log, for testing without opening the menu.
+        if CommandLine.arguments.contains("--traffic") {
+            Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                log(self.internetTraffic.title("外網"))
+                log(self.localTraffic.title("內網"))
+                log(self.resourceTitle)
+            }
+        }
+        // `Porthole --pause-test` pauses every window after a while and plays again later, for testing.
+        if CommandLine.arguments.contains("--pause-test") {
+            let delays = ProcessInfo.processInfo.environment["PORTHOLE_PAUSE_AT"]?
+                .split(separator: ",").compactMap { Double($0) } ?? [20, 40]
+            for delay in delays {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+                    players.values.forEach { $0.togglePause() }
+                }
+            }
+        }
+        // `Porthole --settings` opens the settings window, on the page named by PORTHOLE_SETTINGS_PAGE, for screenshots.
+        if CommandLine.arguments.contains("--settings") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+                let page = ProcessInfo.processInfo.environment["PORTHOLE_SETTINGS_PAGE"] ?? "general"
+                openSettings(selecting: page == "general" ? nil : settings.windows.first?.id)
+                settingsModel?.showGeneral = page == "general"
+                settingsModel?.tab = page == "display" ? .display : page == "doubleclick" ? .doubleClick : .source
+            }
+        }
+        // `Porthole --picker` opens every window's stream picker after a moment, for screenshots.
+        if CommandLine.arguments.contains("--picker") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in
+                for player in players.values where player.hasChoices {
+                    player.showPicker()
+                }
+            }
+        }
+        // `Porthole --debug` opens the debug window right away.
+        if CommandLine.arguments.contains("--debug") {
+            openDebugWindow()
+        }
+    }
+
+    /// The menu bar icon: `TrayIcon` from the app bundle when there is one, otherwise a system symbol.
+    private func trayIcon() -> NSImage? {
+        let image = Bundle.main.image(forResource: "TrayIcon")
+            ?? NSImage(systemSymbolName: "video.circle", accessibilityDescription: "Porthole")
+        image?.size = NSSize(width: 18, height: 18)
+        // A template image is drawn in the menu bar's own colour, light or dark.
+        image?.isTemplate = true
+        return image
+    }
+
+    // MARK: - Windows
+
+    /// Makes the open windows match the settings: opens new ones, closes removed ones.
+    private func syncWindows() {
+        let wanted = Set(settings.windows.map(\.id))
+        for (id, player) in players where !wanted.contains(id) {
+            player.close()
+            players[id] = nil
+        }
+        for window in settings.windows where players[window.id] == nil {
+            let id = window.id
+            let player = PlayerWindowController(id: id, settings: settings)
+            player.otherFrames = { [weak self] in
+                self?.players.values.filter { $0.id != id }.map(\.frame) ?? []
+            }
+            player.makeMenu = { [weak self] in
+                let menu = NSMenu()
+                self?.populate(menu, for: id)
+                return menu
+            }
+            player.restorePosition()
+            players[id] = player
+            if !window.hidden {
+                player.show()
+            }
+        }
+    }
+
+    private func remove(_ id: UUID) {
+        guard let window = settings.window(id) else { return }
+        let alert = NSAlert()
+        alert.messageText = "移除「\(window.name)」？"
+        alert.informativeText = "這個視窗和它的 RTSP 網址會被刪除。"
+        alert.addButton(withTitle: "移除")
+        alert.addButton(withTitle: "取消")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        log("移除視窗「\(window.name)」")
+        settings.remove(id)
+        syncWindows()
+        settingsModel?.reload()
+    }
+
+    // MARK: - Menus
+
+    // The status item menu is rebuilt each time so the check marks are current.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        populate(menu, for: nil)
+    }
+
+    /// Fills the menu. With a window id (right-click on that window) its commands come
+    /// first; in the menu bar every window gets a submenu.
+    // MARK: - Traffic
+
+    /// The streams of one kind, local or internet, added up.
+    private struct Traffic {
+        var mbps = 0.0
+        var streams = 0
+
+        func title(_ label: String) -> String {
+            guard streams > 0 else { return "\(label)：沒有播放中的串流" }
+            // Megabits per second → gigabytes per day: × 86 400 s ÷ 8 bits ÷ 1000.
+            let gigabytes = mbps * 10.8
+            let amount = gigabytes >= 1000
+                ? String(format: "%.2f TB", gigabytes / 1000)
+                : gigabytes >= 10 ? String(format: "%.0f GB", gigabytes) : String(format: "%.1f GB", gigabytes)
+            return String(format: "%@：%.2f Mbps（%d 個串流）· 24 小時約 %@", label, mbps, streams, amount)
+        }
+    }
+
+    /// Adds up the bitrate of every window: measured for cameras, as declared by the stream for YouTube.
+    /// Streams from the local network and from the internet are counted apart, since only the latter
+    /// use the internet connection.
+    private func sampleTraffic() {
+        let now = Date()
+        let seconds = now.timeIntervalSince(trafficSampled)
+        guard seconds > 0.5 else { return }
+        var internet = Traffic()
+        var local = Traffic()
+        var counters: [UUID: Int64] = [:]
+        for (id, player) in players {
+            var rate: Double?
+            if let mbps = player.playerMbps {
+                rate = mbps
+            } else if let count = player.cameraBytesReceived {
+                counters[id] = count
+                // A counter below its last reading belongs to a stream that was restarted.
+                let previous = trafficCounters[id] ?? count
+                rate = Double(count >= previous ? count - previous : 0) * 8 / seconds / 1_000_000
+            }
+            guard let rate else { continue }
+            if player.isLocalNetwork {
+                local.mbps += rate
+                local.streams += 1
+            } else {
+                internet.mbps += rate
+                internet.streams += 1
+            }
+        }
+        trafficCounters = counters
+        trafficSampled = now
+        internetTraffic = internet
+        localTraffic = local
+        trafficItem?.title = internet.title("外網")
+        dailyItem?.title = local.title("內網")
+        if let reading = resources.sample() {
+            // The app's own share is tiny, because the window server draws the video; the whole Mac's figure gives the context.
+            let own = reading.gpu.map { String(format: "%.1f%%", $0) }
+            let system = reading.systemGPU.map { String(format: "整機 %.0f%%", $0) }
+            let gpu: String
+            switch (own, system) {
+            case (let own?, let system?): gpu = " · GPU \(own)（\(system)）"
+            case (let own?, nil): gpu = " · GPU \(own)"
+            case (nil, let system?): gpu = " · GPU（\(system)）"
+            case (nil, nil): gpu = ""
+            }
+            // 100% is one core kept fully busy, so the share of the whole Mac is shown next to it.
+            let cores = ProcessInfo.processInfo.activeProcessorCount
+            resourceTitle = String(
+                format: "資源：CPU %.1f%%（整機 %d 核心的 %.1f%%）%@ · 記憶體 %.0f MB",
+                reading.cpu, cores, reading.cpu / Double(max(cores, 1)), gpu, Double(reading.memoryBytes) / 1_048_576
+            )
+            resourceItem?.title = resourceTitle
+        }
+    }
+
+    private func populate(_ menu: NSMenu, for id: UUID?) {
+        if id == nil {
+            let item = NSMenuItem(title: internetTraffic.title("外網"), action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            trafficItem = item
+            menu.addItem(item)
+            let daily = NSMenuItem(title: localTraffic.title("內網"), action: nil, keyEquivalent: "")
+            daily.isEnabled = false
+            dailyItem = daily
+            menu.addItem(daily)
+            let resource = NSMenuItem(title: resourceTitle, action: nil, keyEquivalent: "")
+            resource.isEnabled = false
+            resourceItem = resource
+            menu.addItem(resource)
+            menu.addItem(.separator())
+        }
+        if let id, let window = settings.window(id) {
+            let title = NSMenuItem(title: window.name, action: nil, keyEquivalent: "")
+            title.isEnabled = false
+            menu.addItem(title)
+            addWindowItems(to: menu, for: window, titleInset: 30)
+        } else {
+            for window in settings.windows {
+                let item = NSMenuItem(title: window.name, action: nil, keyEquivalent: "")
+                // A symbol in front of the name says what the window is doing.
+                let badge = players[window.id]?.statusBadge ?? ("eye.slash", "已隱藏")
+                item.image = NSImage(systemSymbolName: badge.0, accessibilityDescription: badge.1)?
+                    .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+                item.toolTip = badge.1
+                item.submenu = NSMenu()
+                addWindowItems(to: item.submenu!, for: window, titleInset: 30)
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        // Pause everything, and later bring back only what this paused.
+        let held = settings.pausedByAll.filter { players[$0]?.userPaused == true }
+        if held.isEmpty {
+            let playing = players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
+            let item = ActionItem("全部暫停") { [self] in
+                settings.pausedByAll = Set(playing.keys)
+                playing.values.forEach { $0.togglePause() }
+                log("全部暫停：\(playing.count) 個視窗")
+            }
+            item.isEnabled = !playing.isEmpty
+            item.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
+            menu.addItem(item)
+        } else {
+            let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in
+                settings.pausedByAll = []
+                for id in held where players[id]?.userPaused == true {
+                    players[id]?.togglePause()
+                }
+                log("全部恢復播放：\(held.count) 個視窗")
+            }
+            item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
+            menu.addItem(item)
+        }
+        menu.addItem(ActionItem("新增視窗…") { [self] in
+            openSettings()
+            settingsModel?.add()
+        })
+        menu.addItem(ActionItem("拖曳時貼齊格線", checked: settings.snapEnabled) { [self] in
+            settings.snapEnabled.toggle()
+        })
+        menu.addItem(ActionItem("看不到時自動暫停（有聲音的除外）", checked: settings.pauseWhenHidden) { [self] in
+            settings.pauseWhenHidden.toggle()
+        })
+
+        // Launch at login only works from an app bundle.
+        if Bundle.main.bundleIdentifier != nil {
+            let enabled = SMAppService.mainApp.status == .enabled
+            menu.addItem(ActionItem("登入時啟動", checked: enabled) {
+                do {
+                    if enabled {
+                        try SMAppService.mainApp.unregister()
+                    } else {
+                        try SMAppService.mainApp.register()
+                    }
+                } catch {
+                    log("登入時啟動設定失敗：\(error.localizedDescription)")
+                }
+            })
+        }
+        if Bundle.main.bundleIdentifier != nil, !Bundle.main.bundleURL.path.hasPrefix("/Applications/") {
+            menu.addItem(ActionItem("移到「應用程式」資料夾…") { Installer.offer() })
+        }
+        if YTDLP.shared.locate() == nil {
+            menu.addItem(ActionItem("安裝 yt-dlp（YouTube 用系統播放器）") { [self] in
+                YTDLP.shared.install { [self] error in
+                    if let error {
+                        showAlert("yt-dlp 安裝失敗", error)
+                    }
+                }
+            })
+        } else {
+            menu.addItem(ActionItem("立即更新 yt-dlp") { [self] in
+                YTDLP.shared.update { [self] succeeded in
+                    if !succeeded {
+                        showAlert("yt-dlp 沒有更新", "詳細原因請看「除錯訊息」。")
+                    }
+                }
+            })
+        }
+        menu.addItem(.separator())
+        menu.addItem(ActionItem("設定…", key: ",") { [self] in openSettings() })
+        menu.addItem(ActionItem("除錯訊息") { [self] in openDebugWindow() })
+        menu.addItem(.separator())
+        menu.addItem(ActionItem("結束 Porthole", key: "q") { NSApp.terminate(nil) })
+    }
+
+    /// The commands that act on one window.
+    /// - Parameter titleInset: where this menu's titles start: further right when the menu
+    ///   has a column of check marks.
+    private func addWindowItems(to menu: NSMenu, for window: WindowConfig, titleInset: CGFloat) {
+        let id = window.id
+        guard let player = players[id] else { return }
+        if player.isVisible {
+            menu.addItem(ActionItem("隱藏視窗") { player.hide() })
+        } else {
+            menu.addItem(ActionItem("顯示視窗") { player.show() })
+        }
+        if player.isVisible, player.canPause {
+            menu.addItem(ActionItem(player.userPaused ? "播放" : "暫停") { player.togglePause() })
+        }
+        menu.addItem(ActionItem("重新連線") {
+            log("[\(window.name)] 手動重新連線")
+            player.reconnect()
+        })
+        if player.isVisible, let choices = player.choiceMenu() {
+            menu.addItem(ActionItem("選擇串流…") { player.showPicker() })
+            let item = NSMenuItem(title: "切換串流", action: nil, keyEquivalent: "")
+            item.submenu = choices
+            menu.addItem(item)
+        }
+
+        menu.addItem(ActionItem("顯示在所有桌面", checked: window.allDesktops) { [self] in
+            settings.update(id) { $0.allDesktops.toggle() }
+            player.applyLevel()
+        })
+        let level = NSMenuItem(title: "視窗層級", action: nil, keyEquivalent: "")
+        level.submenu = NSMenu()
+        for mode in WindowLevelMode.allCases {
+            level.submenu?.addItem(ActionItem(mode.title, checked: window.level == mode) { [self] in
+                settings.update(id) { $0.level = mode }
+                player.applyLevel()
+            })
+        }
+        menu.addItem(level)
+
+        let size = NSMenuItem(title: "尺寸", action: nil, keyEquivalent: "")
+        size.submenu = NSMenu()
+        for widget in WidgetSize.allCases {
+            // Grid cells across × down, then the size in points (a Retina screen draws each with 2 × 2 pixels).
+            let points = GridSpec().size(widget)
+            let title = "\(widget.columns) × \(widget.rows)（\(Int(points.width)) × \(Int(points.height)) px）"
+            size.submenu?.addItem(ActionItem(title, checked: window.widgetSize == widget) { [self] in
+                settings.update(id) { $0.widgetSize = widget }
+                player.applySize()
+            })
+        }
+        menu.addItem(size)
+
+        let fill = NSMenuItem(title: "畫面", action: nil, keyEquivalent: "")
+        fill.submenu = NSMenu()
+        for mode in FillMode.allCases {
+            fill.submenu?.addItem(ActionItem(mode.title, checked: window.fillMode == mode) { [self] in
+                settings.update(id) { $0.fillMode = mode }
+                player.applyFillMode()
+            })
+        }
+        menu.addItem(fill)
+
+        // Only YouTube has sound; cameras are played without audio.
+        if player.hasSound {
+            menu.addItem(.separator())
+            menu.addItem(VolumeMenuItem(
+                volume: window.volume, muted: window.muted, leading: titleInset,
+                onToggleMute: { player.toggleMute() },
+                onVolume: { player.setVolume($0) }
+            ))
+            menu.addItem(ActionItem("靜音", checked: window.muted) { player.toggleMute() })
+            menu.addItem(.separator())
+        }
+
+        menu.addItem(ActionItem("顯示串流資訊", checked: window.showInfo) { [self] in
+            settings.update(id) { $0.showInfo.toggle() }
+            player.applyShowInfo()
+        })
+        menu.addItem(ActionItem("設定此視窗…") { [self] in openSettings(selecting: id) })
+        menu.addItem(ActionItem("移除此視窗…") { [self] in remove(id) })
+    }
+
+    private func showAlert(_ title: String, _ text: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    // MARK: - Other windows
+
+    /// Changes a window's saved settings and makes the window follow, whatever was changed.
+    private func updateWindow(_ id: UUID, _ change: (inout WindowConfig) -> Void) {
+        guard let old = settings.window(id) else { return }
+        settings.update(id, change)
+        guard let new = settings.window(id), let player = players[id] else { return }
+        if old.hidden != new.hidden {
+            if new.hidden {
+                player.hide()
+            } else {
+                player.show()
+            }
+        }
+        if old.widgetSize != new.widgetSize { player.applySize() }
+        if old.fillMode != new.fillMode { player.applyFillMode() }
+        if old.level != new.level || old.allDesktops != new.allDesktops { player.applyLevel() }
+        if old.showInfo != new.showInfo { player.applyShowInfo() }
+        if old.volume != new.volume || old.muted != new.muted { player.applyVolume() }
+    }
+
+    private func openSettings(selecting id: UUID? = nil) {
+        if settingsWindow == nil {
+            let model = SettingsModel(store: settings) { [weak self] changed in
+                guard let self else { return }
+                self.syncWindows()
+                for id in changed {
+                    self.players[id]?.reconnect()
+                }
+            }
+            model.updateWindow = { [weak self] id, change in self?.updateWindow(id, change) }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+            window.title = "Porthole 設定"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsModel = model
+            settingsWindow = window
+        } else if settingsWindow?.isVisible == false {
+            // Reopening starts from what is saved, not from abandoned edits.
+            settingsModel?.reload()
+        }
+        if let id {
+            settingsModel?.showGeneral = false
+            settingsModel?.selection = id
+        } else if settingsModel?.selection == nil {
+            settingsModel?.showGeneral = true
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func openDebugWindow() {
+        debugWindow.summaryProvider = { [weak self] in
+            guard let self else { return "" }
+            return self.settings.windows
+                .compactMap { self.players[$0.id]?.summary() }
+                .joined(separator: "\n")
+        }
+        debugWindow.show()
+    }
+
+    /// The app has no menu bar, but text fields only get Cut, Copy and Paste shortcuts from a main menu.
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+
+        let app = NSMenuItem()
+        app.submenu = NSMenu()
+        app.submenu?.addItem(withTitle: "結束 Porthole", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        main.addItem(app)
+
+        let edit = NSMenuItem()
+        edit.submenu = NSMenu(title: "編輯")
+        edit.submenu?.addItem(withTitle: "還原", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.submenu?.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.submenu?.addItem(.separator())
+        edit.submenu?.addItem(withTitle: "剪下", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.submenu?.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.submenu?.addItem(withTitle: "貼上", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.submenu?.addItem(withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        main.addItem(edit)
+
+        let window = NSMenuItem()
+        window.submenu = NSMenu(title: "視窗")
+        window.submenu?.addItem(withTitle: "關閉", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        main.addItem(window)
+        return main
+    }
+}

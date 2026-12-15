@@ -1,0 +1,338 @@
+import CoreMedia
+import Foundation
+import Network
+
+/// Plays one video track of an `rtsp://` URL. RTP is carried inside the RTSP connection
+/// (TCP interleaved), so a single TCP connection is all that is needed.
+///
+/// Every callback runs on the client's private queue.
+public final class RTSPClient: @unchecked Sendable {
+    public enum State: Equatable, Sendable {
+        case idle
+        case connecting
+        case playing
+        case stopped
+        case failed(RTSPError)
+    }
+
+    public var onState: ((State) -> Void)?
+    public var onVideoInfo: ((VideoInfo) -> Void)?
+    public var onSampleBuffer: ((CMSampleBuffer) -> Void)?
+    /// One line per handshake step, for a debug log. URLs are left out because they hold the stream's secret.
+    public var onLog: ((String) -> Void)?
+
+    private let queue = DispatchQueue(label: "porthole.rtsp")
+    private let host: String
+    private let port: UInt16
+    /// The URL without credentials, as sent in requests.
+    private let requestURL: String
+    private let username: String?
+    private let password: String?
+    /// Seconds without any video before the stream counts as dead.
+    private let mediaTimeout: TimeInterval = 10
+
+    private var connection: NWConnection?
+    private var parser = RTSPStreamParser()
+    private var state: State = .idle
+    private var cseq = 0
+    private var pending: [Int: PendingRequest] = [:]
+    private var session: String?
+    private var sessionTimeout: TimeInterval = 60
+    private var authenticator: RTSPAuthenticator?
+    private var aggregateURL = ""
+    private var rtpChannel: UInt8 = 0
+    private var pipeline: RTPVideoPipeline?
+    private var reportedInfo: VideoInfo?
+    private var keepAlive: DispatchSourceTimer?
+    private var watchdog: DispatchSourceTimer?
+    private var lastMedia = Date()
+
+    private struct PendingRequest {
+        var method: String
+        var url: String
+        var headers: [(String, String)]
+        var didAuthenticate: Bool
+        var completion: (RTSPResponse) -> Void
+    }
+
+    public init(url: URL) throws {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "rtsp",
+              let host = components.host, !host.isEmpty
+        else { throw RTSPError.invalidURL }
+        self.host = host
+        self.port = UInt16(components.port ?? 554)
+        self.username = components.user
+        self.password = components.password
+        var stripped = components
+        stripped.user = nil
+        stripped.password = nil
+        guard let requestURL = stripped.string else { throw RTSPError.invalidURL }
+        self.requestURL = requestURL
+    }
+
+    public func start() {
+        queue.async { self.connect() }
+    }
+
+    /// Stops playback. No callbacks fire after `.stopped`.
+    public func stop() {
+        queue.async {
+            guard self.state != .stopped else { return }
+            if self.session != nil, self.connection?.state == .ready {
+                self.send("TEARDOWN", url: self.aggregateURL) { _ in }
+            }
+            self.finish(.stopped)
+        }
+    }
+
+    /// Asks the pipeline to wait for the next keyframe, after the decoder was flushed.
+    public func requireKeyframe() {
+        queue.async { self.pipeline?.requireKeyframe() }
+    }
+
+    // MARK: - Connection
+
+    private func connect() {
+        guard state == .idle else { return }
+        setState(.connecting)
+
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        tcp.connectionTimeout = 8
+        let parameters = NWParameters(tls: nil, tcp: tcp)
+        guard let port = NWEndpoint.Port(rawValue: port) else {
+            return finish(.failed(.invalidURL))
+        }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: parameters)
+        self.connection = connection
+        connection.stateUpdateHandler = { [weak self] newState in
+            guard let self, self.connection === connection else { return }
+            switch newState {
+            case .ready:
+                self.onLog?("TCP 已連上 \(self.host):\(self.port)")
+                self.receive(on: connection)
+                self.sendOptions()
+            case .waiting(let error), .failed(let error):
+                self.finish(.failed(.connection(error.localizedDescription)))
+            default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+    }
+
+    private func receive(on connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { [weak self] data, _, isComplete, error in
+            guard let self, self.connection === connection else { return }
+            if let data, !data.isEmpty {
+                self.parser.append(data)
+                do {
+                    while let message = try self.parser.next() {
+                        self.handle(message)
+                        guard self.connection === connection else { return }
+                    }
+                } catch {
+                    return self.finish(.failed(.malformed("\(error)")))
+                }
+            }
+            if let error {
+                return self.finish(.failed(.connection(error.localizedDescription)))
+            }
+            if isComplete {
+                return self.finish(.failed(.connection("攝影機關閉了連線")))
+            }
+            self.receive(on: connection)
+        }
+    }
+
+    private func handle(_ message: RTSPInbound) {
+        switch message {
+        case .interleaved(let channel, let payload):
+            guard channel == rtpChannel, let pipeline else { return }
+            let buffers = pipeline.push(rtpPacket: payload)
+            guard !buffers.isEmpty else { return }
+            lastMedia = Date()
+            if let info = pipeline.videoInfo, info != reportedInfo {
+                reportedInfo = info
+                onVideoInfo?(info)
+            }
+            for buffer in buffers {
+                onSampleBuffer?(buffer)
+            }
+        case .response(let response):
+            guard let cseq = response.cseq, let request = pending.removeValue(forKey: cseq) else { return }
+            handle(response, for: request)
+        case .serverRequest:
+            break
+        }
+    }
+
+    private func handle(_ response: RTSPResponse, for request: PendingRequest) {
+        onLog?("← \(request.method) \(response.statusCode) \(response.reason)")
+        if response.statusCode == 401 {
+            guard !request.didAuthenticate, let username, let password,
+                  let challenge = response.headers["www-authenticate"],
+                  let authenticator = RTSPAuthenticator(username: username, password: password, challenge: challenge)
+            else { return finish(.failed(.authenticationFailed)) }
+            self.authenticator = authenticator
+            send(request.method, url: request.url, headers: request.headers,
+                 didAuthenticate: true, completion: request.completion)
+            return
+        }
+        // Keep-alives and TEARDOWN may fail without ending the stream.
+        guard (200..<300).contains(response.statusCode) || state == .playing else {
+            return finish(.failed(.server(
+                method: request.method, status: response.statusCode, reason: response.reason
+            )))
+        }
+        request.completion(response)
+    }
+
+    // MARK: - Handshake
+
+    private func sendOptions() {
+        send("OPTIONS", url: requestURL) { [weak self] _ in self?.sendDescribe() }
+    }
+
+    private func sendDescribe() {
+        send("DESCRIBE", url: requestURL, headers: [("Accept", "application/sdp")]) { [weak self] response in
+            guard let self else { return }
+            let description = SDPDescription(String(decoding: response.body, as: UTF8.self))
+            guard let track = description.video else {
+                return self.finish(.failed(.noVideoTrack))
+            }
+            self.pipeline = RTPVideoPipeline(track: track)
+            self.onLog?("SDP：\(track.codec.rawValue)，payload type \(track.payloadType)，參數組 \(track.parameterSets.count) 個")
+            if !description.audioFormats.isEmpty {
+                self.onLog?("SDP：有聲音（\(description.audioFormats.joined(separator: "、"))），目前不播放")
+            }
+
+            let base = response.headers["content-base"] ?? response.headers["content-location"] ?? self.requestURL
+            self.aggregateURL = Self.resolve(description.sessionControl, against: base)
+            let trackURL = Self.resolve(track.control, against: base)
+            self.sendSetup(trackURL)
+        }
+    }
+
+    private func sendSetup(_ trackURL: String) {
+        let transport = ("Transport", "RTP/AVP/TCP;unicast;interleaved=0-1")
+        send("SETUP", url: trackURL, headers: [transport]) { [weak self] response in
+            guard let self else { return }
+            // Session: 12345678;timeout=60
+            if let value = response.headers["session"] {
+                let parts = value.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+                self.session = parts.first
+                if let timeout = parts.first(where: { $0.lowercased().hasPrefix("timeout=") }),
+                   let seconds = TimeInterval(timeout.dropFirst("timeout=".count)) {
+                    self.sessionTimeout = seconds
+                }
+            }
+            // Transport: RTP/AVP/TCP;unicast;interleaved=0-1
+            if let value = response.headers["transport"],
+               let field = value.split(separator: ";").first(where: { $0.lowercased().hasPrefix("interleaved=") }),
+               let channel = UInt8(field.dropFirst("interleaved=".count).split(separator: "-").first ?? "") {
+                self.rtpChannel = channel
+            }
+            self.sendPlay()
+        }
+    }
+
+    private func sendPlay() {
+        send("PLAY", url: aggregateURL, headers: [("Range", "npt=0.000-")]) { [weak self] _ in
+            guard let self else { return }
+            self.lastMedia = Date()
+            self.setState(.playing)
+            self.startTimers()
+        }
+    }
+
+    /// Joins a control attribute from the SDP with the base URL.
+    static func resolve(_ control: String?, against base: String) -> String {
+        guard let control, !control.isEmpty, control != "*" else { return base }
+        if control.lowercased().hasPrefix("rtsp://") { return control }
+        return base.hasSuffix("/") ? base + control : base + "/" + control
+    }
+
+    // MARK: - Requests
+
+    private func send(
+        _ method: String, url: String, headers: [(String, String)] = [],
+        didAuthenticate: Bool = false, completion: @escaping (RTSPResponse) -> Void
+    ) {
+        guard let connection else { return }
+        cseq += 1
+        var lines = ["\(method) \(url) RTSP/1.0", "CSeq: \(cseq)", "User-Agent: Porthole"]
+        if let session {
+            lines.append("Session: \(session)")
+        }
+        if let authenticator {
+            lines.append("Authorization: " + authenticator.header(method: method, uri: url, requestCount: cseq))
+        }
+        for (name, value) in headers {
+            lines.append("\(name): \(value)")
+        }
+        pending[cseq] = PendingRequest(
+            method: method, url: url, headers: headers,
+            didAuthenticate: didAuthenticate || authenticator != nil, completion: completion
+        )
+        onLog?("→ \(method)")
+        let text = lines.joined(separator: "\r\n") + "\r\n\r\n"
+        connection.send(content: Data(text.utf8), completion: .contentProcessed { [weak self] error in
+            guard let self, self.connection === connection, let error else { return }
+            self.finish(.failed(.connection(error.localizedDescription)))
+        })
+    }
+
+    // MARK: - Timers
+
+    private func startTimers() {
+        // The server drops the session unless it hears from the client within the timeout.
+        let interval = max(5, min(sessionTimeout / 2, 25))
+        let keepAlive = DispatchSource.makeTimerSource(queue: queue)
+        keepAlive.schedule(deadline: .now() + interval, repeating: interval)
+        keepAlive.setEventHandler { [weak self] in
+            guard let self, self.state == .playing else { return }
+            self.send("OPTIONS", url: self.aggregateURL) { _ in }
+        }
+        keepAlive.resume()
+        self.keepAlive = keepAlive
+
+        let watchdog = DispatchSource.makeTimerSource(queue: queue)
+        watchdog.schedule(deadline: .now() + 2, repeating: 2)
+        watchdog.setEventHandler { [weak self] in
+            guard let self, self.state == .playing else { return }
+            if Date().timeIntervalSince(self.lastMedia) > self.mediaTimeout {
+                self.finish(.failed(.timeout))
+            }
+        }
+        watchdog.resume()
+        self.watchdog = watchdog
+    }
+
+    // MARK: - State
+
+    private func setState(_ newState: State) {
+        guard state != newState else { return }
+        state = newState
+        onState?(newState)
+    }
+
+    /// Ends the session with a final state and releases the connection.
+    private func finish(_ final: State) {
+        switch state {
+        case .stopped, .failed: return
+        default: break
+        }
+        keepAlive?.cancel()
+        keepAlive = nil
+        watchdog?.cancel()
+        watchdog = nil
+        pending.removeAll()
+        let connection = self.connection
+        self.connection = nil
+        // Give a TEARDOWN that was just queued a moment to leave.
+        queue.asyncAfter(deadline: .now() + 0.2) { connection?.cancel() }
+        setState(final)
+    }
+}

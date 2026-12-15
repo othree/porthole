@@ -1,0 +1,159 @@
+import AppKit
+
+/// Keeps the most recent log lines in memory for the debug window. Nothing is written to disk.
+final class DebugLog {
+    static let shared = DebugLog()
+    private static let limit = 2000
+    private(set) var lines: [String] = []
+    /// Called on the main thread with each new line.
+    var onAppend: ((String) -> Void)?
+    private let formatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        return formatter
+    }()
+
+    /// Safe to call from any thread.
+    func add(_ message: String) {
+        let now = Date()
+        DispatchQueue.main.async { [self] in
+            let line = "\(formatter.string(from: now))  \(message)"
+            lines.append(line)
+            if lines.count > Self.limit {
+                lines.removeFirst(lines.count - Self.limit)
+            }
+            onAppend?(line)
+        }
+    }
+
+    func clear() {
+        lines.removeAll()
+    }
+}
+
+func log(_ message: String) {
+    DebugLog.shared.add(message)
+}
+
+/// A small window that shows the log and a live summary of the stream.
+final class DebugWindowController: NSObject, NSWindowDelegate {
+    private let window: NSPanel
+    private let textView: NSTextView
+    private let summary = NSTextField(labelWithString: "")
+    private var timer: Timer?
+    /// Returns the summary shown above the log, one line per video window. Called once a second while the window is open.
+    var summaryProvider: (() -> String)?
+
+    override init() {
+        window = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 320),
+            styleMask: [.titled, .closable, .resizable, .utilityWindow],
+            backing: .buffered, defer: true
+        )
+        let scroll = NSTextView.scrollableTextView()
+        textView = scroll.documentView as! NSTextView
+        super.init()
+
+        window.title = "Porthole 除錯訊息"
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.isFloatingPanel = false
+        window.minSize = NSSize(width: 360, height: 200)
+        window.delegate = self
+        if !window.setFrameUsingName("DebugWindow") {
+            window.center()
+        }
+        window.setFrameAutosaveName("DebugWindow")
+
+        textView.isEditable = false
+        textView.isRichText = false
+        textView.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        textView.textContainerInset = NSSize(width: 6, height: 6)
+        textView.backgroundColor = .textBackgroundColor
+
+        summary.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+        summary.lineBreakMode = .byTruncatingTail
+        summary.maximumNumberOfLines = 0 // one line per video window
+        summary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let copy = NSButton(title: "拷貝全部", target: self, action: #selector(copyAll))
+        let clear = NSButton(title: "清除", target: self, action: #selector(clearAll))
+        for button in [copy, clear] {
+            button.controlSize = .small
+            button.bezelStyle = .rounded
+        }
+        let buttons = NSStackView(views: [copy, clear])
+        buttons.spacing = 8
+        let content = NSView()
+        for view in [summary, buttons, scroll] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        buttons.setContentHuggingPriority(.required, for: .horizontal)
+        NSLayoutConstraint.activate([
+            summary.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+            summary.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            summary.trailingAnchor.constraint(lessThanOrEqualTo: buttons.leadingAnchor, constant: -8),
+            buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            buttons.topAnchor.constraint(equalTo: content.topAnchor, constant: 6),
+            // The log starts under whichever is taller: the summary grows with the number of windows.
+            scroll.topAnchor.constraint(greaterThanOrEqualTo: summary.bottomAnchor, constant: 8),
+            scroll.topAnchor.constraint(greaterThanOrEqualTo: buttons.bottomAnchor, constant: 6),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+        ])
+        let snug = scroll.topAnchor.constraint(equalTo: content.topAnchor)
+        snug.priority = .defaultLow
+        snug.isActive = true
+        window.contentView = content
+    }
+
+    func show() {
+        if !window.isVisible {
+            textView.string = DebugLog.shared.lines.map { $0 + "\n" }.joined()
+            textView.scrollToEndOfDocument(nil)
+            DebugLog.shared.onAppend = { [weak self] line in self?.append(line) }
+            refreshSummary()
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                self?.refreshSummary()
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        DebugLog.shared.onAppend = nil
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func append(_ line: String) {
+        guard let storage = textView.textStorage else { return }
+        // Only follow the log when the user has not scrolled up to read something.
+        let visible = textView.visibleRect
+        let atBottom = visible.maxY >= textView.bounds.maxY - 20
+        storage.append(NSAttributedString(string: line + "\n", attributes: [
+            .font: textView.font as Any,
+            .foregroundColor: NSColor.textColor,
+        ]))
+        if atBottom {
+            textView.scrollToEndOfDocument(nil)
+        }
+    }
+
+    private func refreshSummary() {
+        summary.stringValue = summaryProvider?() ?? ""
+    }
+
+    @objc private func copyAll() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(DebugLog.shared.lines.joined(separator: "\n"), forType: .string)
+    }
+
+    @objc private func clearAll() {
+        DebugLog.shared.clear()
+        textView.string = ""
+    }
+}
