@@ -311,7 +311,8 @@ final class VideoView: NSView {
     override func scrollWheel(with event: NSEvent) {
         // A trackpad reports many small steps, a wheel a few big ones.
         let step = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 400 : event.scrollingDeltaY / 20
-        controller?.scrolled(by: Double(step))
+        // Scrolling down turns the volume up, as asked for by the person who uses it.
+        controller?.scrolled(by: Double(-step))
     }
 
     override func mouseDown(with event: NSEvent) {
