@@ -4,8 +4,15 @@ import ServiceManagement
 import SwiftUI
 
 /// A menu item that runs a closure.
-final class ActionItem: NSMenuItem {
+final class ActionItem: NSMenuItem, NSMenuItemValidation {
     private let handler: () -> Void
+    /// Whether the item can be chosen. Menus that enable their items by themselves ask
+    /// `validateMenuItem`, so `isEnabled` alone would be switched back on.
+    var allowed = true {
+        didSet { isEnabled = allowed }
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { allowed }
 
     init(_ title: String, checked: Bool = false, key: String = "", handler: @escaping () -> Void) {
         self.handler = handler
@@ -303,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 playing.values.forEach { $0.togglePause() }
                 log("全部暫停：\(playing.count) 個視窗")
             }
-            item.isEnabled = !playing.isEmpty
+            item.allowed = !playing.isEmpty
             item.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
             menu.addItem(item)
         } else {

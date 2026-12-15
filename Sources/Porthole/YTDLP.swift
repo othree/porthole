@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum YTDLPError: Error, LocalizedError {
@@ -32,7 +33,9 @@ final class YTDLP {
     private static let updateInterval: TimeInterval = 24 * 3600
     /// After a failed lookup, an update is only tried again after this long.
     private static let retryUpdateInterval: TimeInterval = 3600
-    private static let downloadURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos")!
+    private static let assetName = "yt-dlp_macos"
+    private static let downloadURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/\(assetName)")!
+    private static let checksumsURL = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")!
 
     /// Where the copy installed by this app lives. A test build outside the app bundle gets its own folder.
     let managedURL: URL = {
@@ -227,29 +230,12 @@ final class YTDLP {
         install { _ in }
     }
 
-    /// Downloads the official standalone build into this app's own folder.
+    /// Downloads the official standalone build into this app's own folder, and keeps it only
+    /// if it matches the checksum published with the release.
     /// `completion` runs on the main thread with an error message, or nil on success.
     func install(completion: @escaping (String?) -> Void) {
         log("yt-dlp：從 GitHub 下載官方版本")
-        let task = URLSession.shared.downloadTask(with: Self.downloadURL) { [self] file, response, error in
-            var message: String?
-            if let error {
-                message = error.localizedDescription
-            } else if (response as? HTTPURLResponse)?.statusCode != 200 {
-                message = "下載失敗（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）"
-            } else if let file {
-                do {
-                    let manager = FileManager.default
-                    try manager.createDirectory(at: managedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try? manager.removeItem(at: managedURL)
-                    try manager.moveItem(at: file, to: managedURL)
-                    try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: managedURL.path)
-                    defaults.set(Date().timeIntervalSince1970, forKey: "ytdlpLastUpdate")
-                    log("yt-dlp：已安裝到 \(managedURL.path)")
-                } catch {
-                    message = error.localizedDescription
-                }
-            }
+        let finish: (String?) -> Void = { message in
             if let message {
                 log("yt-dlp：安裝失敗：\(message)")
             }
@@ -260,7 +246,66 @@ final class YTDLP {
                 completion(message)
             }
         }
-        task.resume()
+        fetch(Self.checksumsURL) { [self] sums, problem in
+            guard let sums, let text = try? String(contentsOf: sums, encoding: .utf8),
+                  let expected = Self.checksum(for: Self.assetName, in: text) else {
+                return finish(problem ?? "讀不到官方的校驗碼，沒有安裝")
+            }
+            fetch(Self.downloadURL) { [self] file, problem in
+                guard let file else { return finish(problem) }
+                do {
+                    let actual = try Self.sha256(of: file)
+                    guard actual == expected else {
+                        try? FileManager.default.removeItem(at: file)
+                        return finish("下載的檔案和官方校驗碼不符，沒有安裝")
+                    }
+                    let manager = FileManager.default
+                    try manager.createDirectory(at: managedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try? manager.removeItem(at: managedURL)
+                    try manager.moveItem(at: file, to: managedURL)
+                    try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: managedURL.path)
+                    defaults.set(Date().timeIntervalSince1970, forKey: "ytdlpLastUpdate")
+                    log("yt-dlp：校驗碼相符（SHA-256 \(actual.prefix(12))…），已安裝到 \(managedURL.path)")
+                    finish(nil)
+                } catch {
+                    finish(error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    /// Downloads to a temporary file that lasts until `completion` returns.
+    private func fetch(_ url: URL, completion: @escaping (URL?, String?) -> Void) {
+        URLSession.shared.downloadTask(with: url) { file, response, error in
+            if let error {
+                completion(nil, error.localizedDescription)
+            } else if (response as? HTTPURLResponse)?.statusCode != 200 {
+                completion(nil, "下載失敗（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）")
+            } else {
+                completion(file, nil)
+            }
+        }.resume()
+    }
+
+    /// The checksum listed for a file in a `SHA2-256SUMS` text: lines of "<hex>  <name>".
+    static func checksum(for name: String, in sums: String) -> String? {
+        for line in sums.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", omittingEmptySubsequences: true)
+            guard parts.count == 2, parts[1].trimmingCharacters(in: ["*"]) == name,
+                  parts[0].count == 64, parts[0].allSatisfy(\.isHexDigit) else { continue }
+            return parts[0].lowercased()
+        }
+        return nil
+    }
+
+    static func sha256(of file: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     // MARK: - Running

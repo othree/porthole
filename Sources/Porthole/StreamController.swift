@@ -9,6 +9,9 @@ final class StreamStats: @unchecked Sendable {
     private var bytes = 0
     private var since = Date()
     private var total: Int64 = 0
+    private var latest: (fps: Double, mbps: Double) = (0, 0)
+    /// How long a measurement runs before it replaces the previous one.
+    private static let window: TimeInterval = 2
 
     func count(bytes count: Int) {
         lock.lock()
@@ -18,24 +21,36 @@ final class StreamStats: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// Every byte counted so far. Unlike `take()`, reading it changes nothing.
+    /// Every byte counted so far.
     var totalBytes: Int64 {
         lock.lock()
         defer { lock.unlock() }
         return total
     }
 
-    /// Frames per second and megabits per second since the previous call.
-    func take() -> (fps: Double, mbps: Double) {
+    /// Frames per second and megabits per second over the last couple of seconds.
+    /// Any number of readers may ask, as often as they like: all get the same figures.
+    func rates(now: Date = Date()) -> (fps: Double, mbps: Double) {
         lock.lock()
         defer { lock.unlock() }
-        let now = Date()
-        let seconds = max(now.timeIntervalSince(since), 0.001)
-        let result = (Double(frames) / seconds, Double(bytes) * 8 / seconds / 1_000_000)
+        let seconds = now.timeIntervalSince(since)
+        if seconds >= Self.window {
+            latest = (Double(frames) / seconds, Double(bytes) * 8 / seconds / 1_000_000)
+            frames = 0
+            bytes = 0
+            since = now
+        }
+        return latest
+    }
+
+    /// Starts measuring afresh, for a new connection.
+    func reset() {
+        lock.lock()
         frames = 0
         bytes = 0
-        since = now
-        return result
+        since = Date()
+        latest = (0, 0)
+        lock.unlock()
     }
 }
 
@@ -169,6 +184,7 @@ final class StreamController {
             }
         }
         self.client = client
+        stats.reset()
         renderer.flush()
         client.start()
     }
@@ -195,7 +211,7 @@ final class StreamController {
 
     /// One line describing the stream, for the debug window.
     func summary() -> String {
-        let (fps, mbps) = stats.take()
+        let (fps, mbps) = stats.rates()
         let state: String
         switch status {
         case .needsSetup: state = "尚未設定"

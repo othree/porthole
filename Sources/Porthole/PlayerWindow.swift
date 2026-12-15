@@ -394,7 +394,10 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         // Wait while a channel's list is missing, or the window would start on a later entry.
         guard !choices.isEmpty, choicesLoaded != nil else {
             showIdle("正在取得直播清單…", retryLater: false)
-            return loadChannels { [weak self] in self?.playCurrentChoice() }
+            return loadChannels { [weak self] in
+                guard let self, self.panel.isVisible else { return }
+                self.playCurrentChoice()
+            }
         }
         // Start with what is at hand. Old lists are refreshed meanwhile; a stream that has
         // ended since is noticed when it is looked up, and skipped.
@@ -406,7 +409,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     }
 
     private func playIfIdle() {
-        guard idle else { return }
+        guard idle, panel.isVisible else { return }
         skipped = 0
         playCurrentChoice()
     }
@@ -462,7 +465,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
                     log("[\(name)] 無法取得 \(channel.name) 的直播清單：\(error.localizedDescription)")
                 }
                 pending -= 1
-                guard pending == 0, self.panel.isVisible else { return }
+                guard pending == 0 else { return }
+                // A hidden window still keeps the list and tells whoever asked; it just plays nothing.
                 self.saveChannelLists()
                 self.rebuildChoices()
                 then()
