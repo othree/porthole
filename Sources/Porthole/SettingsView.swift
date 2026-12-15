@@ -116,6 +116,21 @@ final class SettingsModel: ObservableObject {
     private var titleLookups: [UUID: Task<Void, Never>] = [:]
 
     private let store: SettingsStore
+    /// Not published: it is filled in while the view is being drawn.
+    private var profileLookups: [String: BrowserProfile.Lookup] = [:]
+    /// The items as they are stored, to tell whether there is anything to save.
+    private var savedItems: [Item] = []
+    private var observer: NSObjectProtocol?
+
+    /// Whether the name, address or double-click action of any window differs from what is stored.
+    var hasUnsavedChanges: Bool { items != savedItems }
+
+    deinit {
+        if let observer {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
     /// Called after saving, with the windows whose URL changed.
     private let onApply: (Set<UUID>) -> Void
 
@@ -124,7 +139,7 @@ final class SettingsModel: ObservableObject {
         self.onApply = onApply
         reload()
         // The menus change the same settings; keep this window in step.
-        NotificationCenter.default.addObserver(forName: SettingsStore.didChange, object: nil, queue: .main) { [weak self] _ in
+        observer = NotificationCenter.default.addObserver(forName: SettingsStore.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.refreshConfigs()
         }
     }
@@ -132,6 +147,8 @@ final class SettingsModel: ObservableObject {
     /// Discards unsaved edits and shows what is stored.
     func reload() {
         items = store.windows.map { Item(id: $0.id, name: $0.name, url: store.url(for: $0.id), doubleClick: $0.doubleClick) }
+        savedItems = items
+        profileLookups = [:]
         autoNames = Dictionary(uniqueKeysWithValues: store.windows.compactMap { window in
             window.autoName.map { (window.id, $0) }
         })
@@ -179,11 +196,13 @@ final class SettingsModel: ObservableObject {
     /// Called when a window's address changes: a YouTube address names the window after the
     /// video (or the channel, for a channel's live page) unless the user already named it.
     func urlChanged(for id: UUID) {
-        titleLookups[id]?.cancel()
         guard let item = items.first(where: { $0.id == id }) else { return }
         let url = item.url
         let previous = previousURLs[id] ?? ""
+        // Nothing was typed: the view only moved to another window.
+        guard url != previous else { return }
         previousURLs[id] = url
+        titleLookups[id]?.cancel()
 
         titleLookups[id] = Task { @MainActor [weak self] in
             // Wait for the typing or pasting to settle.
@@ -313,9 +332,20 @@ final class SettingsModel: ObservableObject {
     }
 
     /// Asks for the browser's profile file and remembers the list in it.
+    /// A browser's profiles, read from disk once per app while the settings are open: the
+    /// view asks on every redraw, which is every keystroke.
+    func browserProfiles(forAppAt appPath: String?) -> BrowserProfile.Lookup {
+        guard let appPath else { return BrowserProfile.Lookup() }
+        if let known = profileLookups[appPath] { return known }
+        let found = BrowserProfile.lookup(forAppAt: appPath)
+        profileLookups[appPath] = found
+        return found
+    }
+
     func readBrowserProfiles(for id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         objectWillChange.send()
+        profileLookups = [:]
         if let problem = BrowserProfile.readWithPermission(forAppAt: items[index].doubleClick.appPath) {
             message = problem
         }
@@ -362,6 +392,7 @@ final class SettingsModel: ObservableObject {
             }
         }
         message = "已儲存"
+        savedItems = items
         onApply(changed)
         refreshConfigs()
     }
@@ -386,6 +417,9 @@ struct SettingsView: View {
                 Spacer()
                 Button("儲存並連線") { model.save() }
                     .keyboardShortcut(.defaultAction)
+                    // Only the name, address and double-click action wait for this button.
+                    .disabled(!model.hasUnsavedChanges)
+                    .help(model.hasUnsavedChanges ? "儲存名稱、網址和雙擊動作的修改" : "沒有需要儲存的修改。「一般」和「顯示」頁的選項會立刻生效")
             }
             .padding(12)
         }
@@ -492,6 +526,8 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .onChange(of: model.items[index].url) { model.urlChanged(for: id) }
+            // A view per window, so moving to another window is not taken for an edit.
+            .id(id)
         } else {
             Text("按左下角的 + 新增一個視窗")
                 .foregroundStyle(.secondary)
@@ -683,7 +719,7 @@ struct SettingsView: View {
                 }
                 .disabled(action.appPath == nil)
             }
-            let found = BrowserProfile.lookup(forAppAt: model.items[index].doubleClick.appPath)
+            let found = model.browserProfiles(forAppAt: model.items[index].doubleClick.appPath)
             let profiles = found.profiles
             if let problem = found.problem {
                 // macOS will not let the list be read: the user can hand the file over, or type the folder.

@@ -17,8 +17,9 @@ final class ResourceUsage {
 
     private var lastCPU: UInt64 = 0
     private var lastGPU: UInt64 = 0
-    private var lastTime = Date()
+    private var lastTime = ProcessInfo.processInfo.systemUptime
     private var primed = false
+    private var gpuPrimed = false
     private let timebase: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -26,7 +27,10 @@ final class ResourceUsage {
     }()
 
     /// Usage since the previous call. The first call only sets the starting point.
-    func sample() -> Reading? {
+    ///
+    /// - Parameter includeGPU: also read the graphics figures. That means walking the
+    ///   driver registry, so it is asked for only while the figures are on screen.
+    func sample(includeGPU: Bool) -> Reading? {
         var usage = rusage_info_v2()
         let result = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
@@ -36,60 +40,58 @@ final class ResourceUsage {
         guard result == 0 else { return nil }
         // Processor time is counted in the machine's own time units.
         let cpu = UInt64(Double(usage.ri_user_time + usage.ri_system_time) * timebase)
-        let gpu = gpuNanoseconds()
-        let now = Date()
-        let elapsed = now.timeIntervalSince(lastTime) * 1_000_000_000
+        let graphics = includeGPU ? readGPU() : (mine: nil, busy: nil)
+        // A clock that setting the system time does not move.
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = (now - lastTime) * 1_000_000_000
+        // The app's own graphics time is a running total: a rate needs two readings in a row.
+        let previousGPU = gpuPrimed ? lastGPU : nil
         defer {
             lastCPU = cpu
-            lastGPU = gpu ?? 0
+            lastGPU = graphics.mine ?? 0
+            gpuPrimed = graphics.mine != nil
             lastTime = now
             primed = true
         }
         guard primed, elapsed > 0 else { return nil }
+        var ownGPU: Double?
+        if let total = graphics.mine, let previousGPU {
+            ownGPU = Double(total >= previousGPU ? total - previousGPU : 0) / elapsed * 100
+        }
         return Reading(
             cpu: Double(cpu &- lastCPU) / elapsed * 100,
-            gpu: gpu.map { Double($0 >= lastGPU ? $0 - lastGPU : 0) / elapsed * 100 },
-            systemGPU: Self.systemGPUPercent(),
+            gpu: ownGPU,
+            systemGPU: graphics.busy,
             memoryBytes: usage.ri_phys_footprint
         )
     }
 
-    /// The graphics processor's own figure for how busy it is, as Activity Monitor's GPU history shows.
-    private static func systemGPUPercent() -> Double? {
-        var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else {
-            return nil
-        }
-        defer { IOObjectRelease(iterator) }
-        var highest: Double?
-        while case let service = IOIteratorNext(iterator), service != 0 {
-            defer { IOObjectRelease(service) }
-            guard let statistics = IORegistryEntryCreateCFProperty(
-                service, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0
-            )?.takeRetainedValue() as? [String: Any],
-                let busy = (statistics["Device Utilization %"] as? NSNumber)?.doubleValue
-            else { continue }
-            highest = max(highest ?? 0, busy)
-        }
-        return highest
-    }
-
-    /// Total graphics processor time this process has used, in nanoseconds, as the graphics
-    /// driver keeps it for each program that talks to it. Nil when the driver lists nothing for this process.
+    /// Walks the graphics drivers once and reads two things:
     ///
-    /// Drawing video costs this app almost nothing here: the picture is put on screen by the
-    /// system's window server, and that is where the time is counted.
-    private func gpuNanoseconds() -> UInt64? {
+    /// - `mine`: the total graphics processor time this process has used, in nanoseconds, as
+    ///   the driver keeps it for each program that talks to it. Nil when it lists nothing for
+    ///   this process. Drawing video costs this app almost nothing here: the picture is put
+    ///   on screen by the system's window server, and that is where the time is counted.
+    /// - `busy`: the processor's own figure for how busy it is, as Activity Monitor's GPU
+    ///   history shows.
+    private func readGPU() -> (mine: UInt64?, busy: Double?) {
         var accelerators: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &accelerators) == KERN_SUCCESS else {
-            return nil
+            return (nil, nil)
         }
         defer { IOObjectRelease(accelerators) }
         let mine = "pid \(getpid()),"
         var total: UInt64 = 0
         var found = false
+        var busiest: Double?
         while case let accelerator = IOIteratorNext(accelerators), accelerator != 0 {
             defer { IOObjectRelease(accelerator) }
+            if let statistics = IORegistryEntryCreateCFProperty(
+                accelerator, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0
+            )?.takeRetainedValue() as? [String: Any],
+                let busy = (statistics["Device Utilization %"] as? NSNumber)?.doubleValue {
+                busiest = max(busiest ?? 0, busy)
+            }
             var clients: io_iterator_t = 0
             guard IORegistryEntryGetChildIterator(accelerator, kIOServicePlane, &clients) == KERN_SUCCESS else { continue }
             defer { IOObjectRelease(clients) }
@@ -106,6 +108,6 @@ final class ResourceUsage {
                 }
             }
         }
-        return found ? total : nil
+        return (found ? total : nil, busiest)
     }
 }

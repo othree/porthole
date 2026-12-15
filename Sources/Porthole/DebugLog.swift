@@ -3,7 +3,7 @@ import AppKit
 /// Keeps the most recent log lines in memory for the debug window. Nothing is written to disk.
 final class DebugLog {
     static let shared = DebugLog()
-    private static let limit = 2000
+    static let limit = 2000
     private(set) var lines: [String] = []
     /// Called on the main thread with each new line.
     var onAppend: ((String) -> Void)?
@@ -112,6 +112,7 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
     func show() {
         if !window.isVisible {
             textView.string = DebugLog.shared.lines.map { $0 + "\n" }.joined()
+            shown = DebugLog.shared.lines.count
             textView.scrollToEndOfDocument(nil)
             DebugLog.shared.onAppend = { [weak self] line in self?.append(line) }
             refreshSummary()
@@ -129,8 +130,19 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
         timer = nil
     }
 
+    /// How many lines the text view holds.
+    private var shown = 0
+
     private func append(_ line: String) {
         guard let storage = textView.textStorage else { return }
+        shown += 1
+        if shown > 2 * DebugLog.limit {
+            // The log itself keeps only its newest lines; a window left open for days should too.
+            textView.string = DebugLog.shared.lines.map { $0 + "\n" }.joined()
+            shown = DebugLog.shared.lines.count
+            textView.scrollToEndOfDocument(nil)
+            return
+        }
         // Only follow the log when the user has not scrolled up to read something.
         let visible = textView.visibleRect
         let atBottom = visible.maxY >= textView.bounds.maxY - 20

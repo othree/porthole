@@ -1,4 +1,5 @@
 import AppKit
+import StreamSource
 import GridSnap
 import ServiceManagement
 import SwiftUI
@@ -45,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var resourceTitle = "資源：測量中…"
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
-    private var trafficSampled = Date()
+    private var trafficSampled = ProcessInfo.processInfo.systemUptime
     private var internetTraffic = Traffic()
     private var localTraffic = Traffic()
     /// One controller per configured window.
@@ -77,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Posters are only for paused windows; anything else in the folder is a leftover.
         Poster.removeAll(except: Set(settings.windows.filter(\.paused).map(\.id)))
+        pruneStreamTitles()
         syncWindows()
         YTDLP.shared.updateIfDue()
         // Keep yt-dlp current while the app stays open for days.
@@ -175,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings.window(id) else { return }
         let alert = NSAlert()
         alert.messageText = "移除「\(window.name)」？"
-        alert.informativeText = "這個視窗和它的 RTSP 網址會被刪除。"
+        alert.informativeText = "這個視窗和它的網址會被刪除。"
         alert.addButton(withTitle: "移除")
         alert.addButton(withTitle: "取消")
         NSApp.activate(ignoringOtherApps: true)
@@ -187,6 +189,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: - Menus
+
+    /// Forgets the titles looked up for list entries that no window lists any more, so the
+    /// store does not grow with every address ever tried.
+    private func pruneStreamTitles() {
+        let titles = Preferences.streamTitles
+        guard !titles.isEmpty else { return }
+        var listed = Set<String>()
+        for window in settings.windows {
+            switch StreamPlan.parse(settings.url(for: window.id)) {
+            case .list(let entries):
+                listed.formUnion(entries.map(\.text))
+            case .file(let file):
+                // A file that cannot be read now may be back later: leave everything as it is.
+                guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+                listed.formUnion(StreamPlan.entries(inFile: text).map(\.text))
+            case .single, .channel:
+                break
+            }
+        }
+        let kept = titles.filter { listed.contains($0.key) }
+        if kept.count != titles.count {
+            Preferences.streamTitles = kept
+            log("清掉 \(titles.count - kept.count) 個用不到的串流標題")
+        }
+    }
 
     // MARK: - Window states in the menu
 
@@ -220,6 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         badgeTimer = timer
+        // Bring the figures up to date, graphics included, now that they are on screen.
+        sampleTraffic()
     }
 
     func menuDidClose(_ menu: NSMenu) {
@@ -259,8 +288,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Streams from the local network and from the internet are counted apart, since only the latter
     /// use the internet connection.
     private func sampleTraffic() {
-        let now = Date()
-        let seconds = now.timeIntervalSince(trafficSampled)
+        // A clock that setting the system time does not move.
+        let now = ProcessInfo.processInfo.systemUptime
+        let seconds = now - trafficSampled
         guard seconds > 0.5 else { return }
         var internet = Traffic()
         var local = Traffic()
@@ -290,7 +320,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         localTraffic = local
         trafficItem?.title = internet.title("外網")
         dailyItem?.title = local.title("內網")
-        if let reading = resources.sample() {
+        // The graphics figures are only read while the menu that shows them is open.
+        let watching = badgeTimer != nil || TestHooks.flag("--traffic")
+        if let reading = resources.sample(includeGPU: watching) {
             // The app's own share is tiny, because the window server draws the video; the whole Mac's figure gives the context.
             let own = reading.gpu.map { String(format: "%.1f%%", $0) }
             let system = reading.systemGPU.map { String(format: "整機 %.0f%%", $0) }
@@ -395,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             })
         }
-        if Bundle.main.bundleIdentifier != nil, !Bundle.main.bundleURL.path.hasPrefix("/Applications/") {
+        if Bundle.main.bundleIdentifier != nil, !Installer.isInstalled {
             menu.addItem(ActionItem("移到「應用程式」資料夾…") { Installer.offer() })
         }
         if YTDLP.shared.locate() == nil {

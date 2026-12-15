@@ -27,11 +27,11 @@ extension PlayerWindowController {
         } else {
             log("[\(config.name)] 暫停")
             // Keep the picture, so the window has something to show if the app is restarted.
-            savePoster()
+            let picture = savePoster()
             if player != nil {
                 // Looking the stream up again after a long pause takes the player away; this
                 // keeps the picture on screen meanwhile.
-                videoView.setPoster(Poster.load(for: id))
+                videoView.setPoster(picture)
             }
             setUserPaused(true)
             if !autoPaused {
@@ -61,14 +61,16 @@ extension PlayerWindowController {
     }
 
     /// Saves the picture now on screen, for a paused window to show after a restart.
-    func savePoster() {
+    @discardableResult
+    func savePoster() -> CGImage? {
         if let item = player?.currentItem, let output = videoOutput,
            let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) {
-            Poster.save(buffer, for: id)
+            return Poster.save(buffer, for: id)
         } else if player == nil, case .rtsp = current.source,
                   let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer() {
-            Poster.save(buffer, for: id)
+            return Poster.save(buffer, for: id)
         }
+        return nil
     }
 
     /// Stops whatever is playing, keeping the last picture on screen.

@@ -38,7 +38,7 @@ enum SingleInstance {
 enum Installer {
     static let destination = URL(fileURLWithPath: "/Applications/Porthole.app")
 
-    private static var isInstalled: Bool {
+    static var isInstalled: Bool {
         let path = Bundle.main.bundleURL.resolvingSymlinksInPath().path
         return path.hasPrefix("/Applications/") || path.hasPrefix(NSHomeDirectory() + "/Applications/")
     }
@@ -87,10 +87,19 @@ enum Installer {
         let source = Bundle.main.bundleURL
         let files = FileManager.default
         do {
-            if replacing {
-                try files.trashItem(at: destination, resultingItemURL: nil)
+            // Copy first, under another name. If that fails, the copy already there is untouched.
+            let staged = destination.deletingLastPathComponent()
+                .appendingPathComponent(".Porthole-\(UUID().uuidString).app")
+            try files.copyItem(at: source, to: staged)
+            do {
+                if replacing {
+                    try files.trashItem(at: destination, resultingItemURL: nil)
+                }
+                try files.moveItem(at: staged, to: destination)
+            } catch {
+                try? files.removeItem(at: staged)
+                throw error
             }
-            try files.copyItem(at: source, to: destination)
         } catch {
             let failed = NSAlert()
             failed.messageText = "無法移到「應用程式」資料夾"
