@@ -150,7 +150,7 @@ struct DoubleClickAction: Codable, Equatable {
 }
 
 /// A user profile of Chrome or a browser built on it.
-struct BrowserProfile: Identifiable, Equatable {
+struct BrowserProfile: Identifiable, Equatable, Codable {
     /// The profile's folder name, which is what the browser's command-line switch takes.
     var directory: String
     /// The name shown in the browser's profile menu.
@@ -181,18 +181,81 @@ struct BrowserProfile: Identifiable, Equatable {
         return dataFolders[bundleID] != nil
     }
 
-    /// The profiles, and for a known browser whose list could not be read, why not.
-    static func lookup(forAppAt appPath: String?) -> (profiles: [BrowserProfile], problem: String?) {
+    /// What is known about a browser's profiles.
+    struct Lookup {
+        var profiles: [BrowserProfile] = []
+        /// For a known browser whose list could not be read and was never read before: why not.
+        var problem: String?
+        /// The list is the one remembered from an earlier reading, because the file cannot be read now.
+        var remembered = false
+    }
+
+    /// The file a browser keeps its profile list in. Nil for apps that are not a known browser.
+    static func localState(forAppAt appPath: String?) -> (bundleID: String, file: URL)? {
         guard let appPath, let bundleID = Bundle(path: appPath)?.bundleIdentifier,
               let folder = dataFolders[bundleID]
-        else { return ([], nil) }
-        let state = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        else { return nil }
+        let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folder).appendingPathComponent("Local State")
+        return (bundleID, file)
+    }
+
+    private static var remembered: [String: [BrowserProfile]] {
+        get { Preferences.browserProfiles.flatMap { try? JSONDecoder().decode([String: [BrowserProfile]].self, from: $0) } ?? [:] }
+        set { Preferences.browserProfiles = try? JSONEncoder().encode(newValue) }
+    }
+
+    /// Reads the list if macOS lets it; otherwise falls back on the list remembered from the
+    /// last time the user handed the file over.
+    static func lookup(forAppAt appPath: String?) -> Lookup {
+        guard let (bundleID, file) = localState(forAppAt: appPath) else { return Lookup() }
         do {
-            let profiles = parse(localState: try Data(contentsOf: state))
-            return (profiles, profiles.isEmpty ? "在 \(state.path) 裡找不到 profile 清單" : nil)
+            let profiles = parse(localState: try Data(contentsOf: file))
+            guard !profiles.isEmpty else { return Lookup(problem: "在 \(file.path) 裡找不到 profile 清單") }
+            if remembered[bundleID] != profiles {
+                remembered[bundleID] = profiles
+            }
+            return Lookup(profiles: profiles)
         } catch {
-            return ([], "讀不到 \(state.path)：\(error.localizedDescription)")
+            if let saved = remembered[bundleID], !saved.isEmpty {
+                return Lookup(profiles: saved, remembered: true)
+            }
+            return Lookup(problem: "macOS 不讓 app 直接讀其他 app 的資料（\(error.localizedDescription)）")
+        }
+    }
+
+    /// Asks the user to hand over the browser's "Local State" file in an open panel. Picking
+    /// a file there is what lets this app read it: that one file, this one time. The list is
+    /// then remembered, so it need not be read again. Returns an error message, or nil.
+    static func readWithPermission(forAppAt appPath: String?) -> String? {
+        guard let (bundleID, file) = localState(forAppAt: appPath) else { return "這個 app 不是支援的瀏覽器" }
+        let panel = NSOpenPanel()
+        let filter = OnlyFile(name: file.lastPathComponent)
+        panel.delegate = filter
+        panel.directoryURL = file.deletingLastPathComponent()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.message = "選擇「\(file.lastPathComponent)」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。"
+        panel.prompt = "讀取"
+        guard panel.runModal() == .OK, let picked = panel.url else { return nil }
+        do {
+            let profiles = parse(localState: try Data(contentsOf: picked))
+            guard !profiles.isEmpty else { return "這個檔案裡沒有 profile 清單" }
+            remembered[bundleID] = profiles
+            return nil
+        } catch {
+            return "還是讀不到：\(error.localizedDescription)"
+        }
+    }
+
+    /// Lets only the one file be picked in the open panel; folders stay open for getting to it.
+    private final class OnlyFile: NSObject, NSOpenSavePanelDelegate {
+        let name: String
+        init(name: String) { self.name = name }
+
+        func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
+            url.hasDirectoryPath || url.lastPathComponent == name
         }
     }
 

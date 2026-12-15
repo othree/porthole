@@ -312,6 +312,15 @@ final class SettingsModel: ObservableObject {
         items[index].doubleClick.profile = nil
     }
 
+    /// Asks for the browser's profile file and remembers the list in it.
+    func readBrowserProfiles(for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        objectWillChange.send()
+        if let problem = BrowserProfile.readWithPermission(forAppAt: items[index].doubleClick.appPath) {
+            message = problem
+        }
+    }
+
     func save() {
         for item in items {
             let url = item.url.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -651,14 +660,18 @@ struct SettingsView: View {
             let found = BrowserProfile.lookup(forAppAt: model.items[index].doubleClick.appPath)
             let profiles = found.profiles
             if let problem = found.problem {
-                // The list could not be read: say why, and let the folder be typed instead.
-                TextField("Profile", text: Binding(
-                    get: { model.items[index].doubleClick.profile ?? "" },
-                    set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
-                ), prompt: Text("Default、Profile 1…（留空用上次的）"))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 320)
-                caption("無法列出這個瀏覽器的 profile：\(problem)\n可以直接填 profile 的資料夾名稱（在瀏覽器網址列開 chrome://version，看「設定檔路徑」最後一段）。")
+                // macOS will not let the list be read: the user can hand the file over, or type the folder.
+                HStack(spacing: 8) {
+                    Button("讀取 profile 清單…") { model.readBrowserProfiles(for: model.items[index].id) }
+                    TextField("Profile", text: Binding(
+                        get: { model.items[index].doubleClick.profile ?? "" },
+                        set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
+                    ), prompt: Text("或直接填：Default、Profile 1…"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .frame(maxWidth: 220)
+                }
+                caption("還沒有這個瀏覽器的 profile 清單：\(problem)。\n按「讀取 profile 清單…」，在跳出的視窗裡選「Local State」檔案並按「讀取」，就只授權這一個檔案、這一次；清單會記下來，之後不用再讀。\n也可以自己填 profile 的資料夾名稱（在瀏覽器開 chrome://version，看「設定檔路徑」最後一段）。")
             }
             if !profiles.isEmpty {
                 Picker("Profile", selection: $model.items[index].doubleClick.profile) {
@@ -668,6 +681,11 @@ struct SettingsView: View {
                     }
                 }
                 .frame(maxWidth: 320)
+                if found.remembered {
+                    Button("重新讀取 profile 清單…") { model.readBrowserProfiles(for: model.items[index].id) }
+                        .controlSize(.small)
+                        .help("清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新")
+                }
             }
             TextField("網址或參數", text: $model.items[index].doubleClick.argument,
                       prompt: Text("https://192.168.0.1/protect/dashboard"))

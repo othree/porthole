@@ -51,6 +51,14 @@ enum Preferences {
         set { store.set(newValue, forKey: "streamTitles") }
     }
 
+    /// Each browser's profiles as last read, encoded, by the browser's bundle identifier.
+    /// macOS keeps apps out of each other's data, so the list is read once with the user's
+    /// say-so and remembered here.
+    static var browserProfiles: Data? {
+        get { store.data(forKey: "browserProfiles") }
+        set { store.set(newValue, forKey: "browserProfiles") }
+    }
+
     // MARK: yt-dlp
 
     /// When yt-dlp was last installed or checked for an update. The distant past if never.
