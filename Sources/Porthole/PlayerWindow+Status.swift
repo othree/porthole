@@ -28,10 +28,13 @@ extension PlayerWindowController {
     }
 
     /// The window's state as a symbol and a few words, for the list in the menu bar menu.
+    /// The symbols show a state, so they avoid the pause and play shapes that the menu's
+    /// commands ("pause all", "resume all") use: a crossed-out waveform for paused, a
+    /// sleeping moon for paused until the window can be seen again.
     var statusBadge: (symbol: String, text: String) {
         guard panel.isVisible else { return ("eye.slash", "已隱藏") }
-        if userPaused { return ("pause.fill", "已暫停") }
-        if autoPaused { return ("pause.circle", "看不到視窗，自動暫停中") }
+        if userPaused { return ("waveform.slash", "已暫停") }
+        if autoPaused { return ("moon.zzz", "看不到視窗，自動暫停中") }
         if idle { return ("exclamationmark.triangle", "沒有可播放的串流") }
         if let player {
             return player.timeControlStatus == .playing ? ("play.fill", "播放中") : ("hourglass", "緩衝中")
@@ -42,7 +45,7 @@ extension PlayerWindowController {
             case .playing: return ("play.fill", "播放中")
             case .connecting: return ("hourglass", "連線中")
             case .retrying: return ("exclamationmark.triangle", "連線失敗，等待重試")
-            case .paused: return ("pause.fill", "已暫停")
+            case .paused: return ("waveform.slash", "已暫停")
             case .needsSetup: return ("questionmark.circle", "尚未設定")
             }
         }
