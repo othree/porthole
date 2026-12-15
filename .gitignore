@@ -1,5 +1,26 @@
+# Build output
 .build/
 build/
+DerivedData/
+
+# Swift Package Manager and Xcode state (created when the package is opened in Xcode)
 .swiftpm/
-.DS_Store
+xcuserdata/
 *.xcuserstate
+*.xcworkspace/
+
+# Editor settings, which differ from one person to the next
+.vscode/
+.idea/
+*.swp
+
+# macOS
+.DS_Store
+
+# Local notes and secrets. Stream addresses can hold a camera's access token:
+# the app keeps them outside the repository, and they do not belong in it.
+.env
+.env.*
+*.local
+.claude/settings.local.json
+streams.json
