@@ -147,6 +147,24 @@ extension PlayerWindowController {
     static let screenSaverStarted = Notification.Name("com.apple.screensaver.didstart")
     static let screenSaverStopped = Notification.Name("com.apple.screensaver.didstop")
 
+    /// The reasons the screen cannot be seen at this moment, as far as can be asked. The
+    /// notices only tell of changes; an app started while the screen is off would never hear.
+    static func currentDarkReasons() -> Set<DarkReason> {
+        var reasons: Set<DarkReason> = []
+        var count: UInt32 = 0
+        var displays = [CGDirectDisplayID](repeating: 0, count: 16)
+        if CGGetOnlineDisplayList(16, &displays, &count) == .success, count > 0,
+           displays.prefix(Int(count)).allSatisfy({ CGDisplayIsAsleep($0) != 0 }) {
+            reasons.insert(.displayOff)
+        }
+        if sessionIsLocked { reasons.insert(.locked) }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if let onConsole = session?["kCGSSessionOnConsoleKey"] as? Bool, !onConsole {
+            reasons.insert(.switchedOut)
+        }
+        return reasons
+    }
+
     /// Whether the login session says its screen is locked.
     private static var sessionIsLocked: Bool {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]

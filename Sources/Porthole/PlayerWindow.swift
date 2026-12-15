@@ -238,6 +238,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         panel.orderFrontRegardless()
         // A window paused when the app last quit comes back paused.
         startPaused = config.paused
+        if darkReasons.isEmpty {
+            darkReasons = Self.currentDarkReasons()
+            if !darkReasons.isEmpty {
+                log("[\(config.name)] 開始時螢幕看不到（\(darkReasons.map(\.text).sorted().joined(separator: "、"))），等螢幕回來再播")
+            }
+        }
         if !launchPosterLoaded {
             // The picture kept when the app last quit stands in, dimmed under the status
             // text, until the stream has a picture of its own. Read before anything is
