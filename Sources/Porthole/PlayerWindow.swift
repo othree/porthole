@@ -115,6 +115,10 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         didSet { if autoPaused != oldValue { applyShowInfo() } }
     }
     var hideCheck: DispatchWorkItem?
+    /// The picture kept from the last run, shown while the stream is connected to again.
+    var launchPoster: CGImage?
+    var launchPosterLoaded = false
+    var launchPosterShown = false
     /// Why the screen cannot be seen right now: it is off, locked, showing the screen saver,
     /// or the Mac is asleep. Empty while it can be seen.
     var darkReasons: Set<DarkReason> = []
@@ -220,6 +224,17 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         panel.orderFrontRegardless()
         // A window paused when the app last quit comes back paused.
         startPaused = config.paused
+        if !launchPosterLoaded {
+            // The picture kept when the app last quit stands in, dimmed under the status
+            // text, until the stream has a picture of its own. Read before anything is
+            // started: starting removes the file of a window that is not paused.
+            launchPosterLoaded = true
+            if !startPaused, let poster = Poster.load(for: id) {
+                launchPoster = poster
+                launchPosterShown = true
+                videoView.setPoster(poster)
+            }
+        }
         startSource()
         applyShowInfo()
     }

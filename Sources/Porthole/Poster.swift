@@ -38,8 +38,14 @@ enum Poster {
         // After any write still on its way.
         queue.sync {
             guard let source = CGImageSourceCreateWithURL(file(for: id) as CFURL, nil) else { return nil }
-            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+            // Decoded here and now: the file may be removed before the picture is first drawn.
+            return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         }
+    }
+
+    /// Waits until everything asked for so far is on disk, before the app quits.
+    static func finishWriting() {
+        queue.sync {}
     }
 
     static func remove(for id: UUID) {

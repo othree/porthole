@@ -46,6 +46,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var resourceTitle = "資源：測量中…"
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
+    private var quitSignals: [DispatchSourceSignal] = []
+
+    /// Keeps the picture each window is showing, to have something to show the next time
+    /// the app starts, while the streams are being connected to again.
+    func applicationWillTerminate(_ notification: Notification) {
+        for player in players.values where !player.userPaused && !player.config.hidden {
+            player.savePoster()
+        }
+        Poster.finishWriting()
+        log("結束，留下各視窗最後的畫面")
+    }
+
     private var trafficSampled = ProcessInfo.processInfo.systemUptime
     private var internetTraffic = Traffic()
     private var localTraffic = Traffic()
@@ -77,7 +89,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
 
         // Posters are only for paused windows; anything else in the folder is a leftover.
-        Poster.removeAll(except: Set(settings.windows.filter(\.paused).map(\.id)))
+        // Every window may have one: paused windows show theirs until played, the others
+        // show the picture they had when the app quit while they connect.
+        Poster.removeAll(except: Set(settings.windows.map(\.id)))
+        // Being told to quit from outside (an update, a logout, `kill`) is an ordinary quit,
+        // so that what must be done on the way out is done.
+        for number in [SIGTERM, SIGINT] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            quitSignals.append(source)
+        }
         pruneStreamTitles()
         syncWindows()
         YTDLP.shared.updateIfDue()

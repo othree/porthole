@@ -57,6 +57,12 @@ extension PlayerWindowController {
 
     /// Takes the paused picture off the window, once there is a live one to show or nothing to wait for.
     func clearPoster() {
+        if launchPosterShown {
+            // The stream has its own picture now, or the window moved on to something else.
+            launchPoster = nil
+            launchPosterShown = false
+            if !userPaused { Poster.remove(for: id) }
+        }
         videoView.setPoster(nil)
     }
 

@@ -22,6 +22,7 @@ extension PlayerWindowController {
         if startPaused {
             // Paused when the app last quit: show the saved picture and wait for the play button.
             startPaused = false
+            launchPosterLoaded = true
             userPaused = true
             pausedAt = .distantPast
             stream.stop()
@@ -35,6 +36,12 @@ extension PlayerWindowController {
             return
         }
         setUserPaused(false)
+        if let launchPoster, source != .empty, source != .invalid {
+            // The picture from the last run is put back on every attempt until the stream
+            // has one of its own: looking a stream up may take more than one.
+            videoView.setPoster(launchPoster)
+            launchPosterShown = true
+        }
 
         switch source {
         case .youtube(let embed, let page):

@@ -227,7 +227,10 @@ extension PlayerWindowController {
         if retryLater {
             log("[\(config.name)] \(text)，\(Int(Self.listRefreshInterval / 60)) 分鐘後再試")
         }
-        clearPoster()
+        // While a list is only being fetched, the picture from the last run stays.
+        if retryLater || !launchPosterShown {
+            clearPoster()
+        }
         videoView.showMessage(text)
     }
 
