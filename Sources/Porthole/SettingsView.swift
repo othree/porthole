@@ -521,10 +521,11 @@ struct SettingsView: View {
 
     /// A sidebar row with its symbol in a column of fixed width, so the names line up and
     /// have some air between symbol and text.
-    private func sidebarRow(_ title: String, symbol: String) -> some View {
+    /// A selected row is filled with the accent colour, so its icon turns white to stay visible.
+    private func sidebarRow(_ title: String, symbol: String, tag: Page) -> some View {
         HStack(spacing: 9) {
             Image(systemName: symbol)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(page.wrappedValue == tag ? Color.white : Color.accentColor)
                 .frame(width: 22, alignment: .center)
             Text(title)
                 .lineLimit(1)
@@ -535,11 +536,11 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             List(selection: page) {
-                sidebarRow("一般", symbol: "gearshape")
+                sidebarRow("一般", symbol: "gearshape", tag: .general)
                     .tag(Page.general)
                 Section("視窗") {
                     ForEach(model.items) { item in
-                        sidebarRow(item.name.isEmpty ? "未命名" : item.name, symbol: model.symbol(for: item))
+                        sidebarRow(item.name.isEmpty ? "未命名" : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
                             .tag(Page.window(item.id))
                     }
                 }
