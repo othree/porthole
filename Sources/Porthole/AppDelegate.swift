@@ -47,15 +47,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
     private var quitSignals: [DispatchSourceSignal] = []
+    private var quitting = false
 
     /// Keeps the picture each window is showing, to have something to show the next time
     /// the app starts, while the streams are being connected to again.
-    func applicationWillTerminate(_ notification: Notification) {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !quitting else { return .terminateLater }
+        quitting = true
+        // Each window's picture is taken first; the system player may need a frame or two.
+        let group = DispatchGroup()
         for player in players.values where !player.userPaused && !player.config.hidden {
-            player.savePoster()
+            group.enter()
+            player.savePoster { _ in group.leave() }
         }
-        Poster.finishWriting()
-        log("結束，留下各視窗最後的畫面")
+        var answered = false
+        let answer = {
+            guard !answered else { return }
+            answered = true
+            Poster.finishWriting()
+            log("結束，留下各視窗最後的畫面")
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        group.notify(queue: .main, execute: answer)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: answer)
+        return .terminateLater
     }
 
     private var trafficSampled = ProcessInfo.processInfo.systemUptime
@@ -98,7 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for number in [SIGTERM, SIGINT] {
             signal(number, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { NSApp.terminate(nil) }
+            source.setEventHandler {
+                // Not from inside this handler: quitting waits on the main queue for the
+                // windows' pictures, and this handler is running on it.
+                RunLoop.main.perform { NSApp.terminate(nil) }
+            }
             source.resume()
             quitSignals.append(source)
         }

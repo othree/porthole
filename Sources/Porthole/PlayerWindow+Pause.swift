@@ -26,17 +26,22 @@ extension PlayerWindowController {
             resume()
         } else {
             log("[\(config.name)] 暫停")
-            // Keep the picture, so the window has something to show if the app is restarted.
-            let picture = savePoster()
-            if player != nil {
-                // Looking the stream up again after a long pause takes the player away; this
-                // keeps the picture on screen meanwhile.
-                videoView.setPoster(picture)
-            }
             setUserPaused(true)
-            if !autoPaused {
-                pausedAt = Date()
-                stopPlayback()
+            let wasPlaying = !autoPaused
+            if wasPlaying { pausedAt = Date() }
+            // Keep the picture, so the window has something to show if the app is restarted.
+            // Taking it may take a frame or two; the stream stops once it is taken.
+            let player = player
+            savePoster { [weak self] picture in
+                guard let self, self.userPaused else { return }
+                if let picture, player != nil, self.player === player {
+                    // Looking the stream up again after a long pause takes the player away;
+                    // this keeps the picture on screen meanwhile.
+                    self.videoView.setPoster(picture)
+                }
+                if wasPlaying, !self.autoPaused {
+                    self.stopPlayback()
+                }
             }
         }
         updatePauseButton()
@@ -66,17 +71,43 @@ extension PlayerWindowController {
         videoView.setPoster(nil)
     }
 
-    /// Saves the picture now on screen, for a paused window to show after a restart.
-    @discardableResult
-    func savePoster() -> CGImage? {
-        if let item = player?.currentItem, let output = videoOutput,
-           let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) {
-            return Poster.save(buffer, for: id)
-        } else if player == nil, case .rtsp = current.source,
-                  let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer() {
-            return Poster.save(buffer, for: id)
+    /// Saves the picture now on screen, for the window to show after a restart, and hands
+    /// it to `completion` on the main thread (nil when there is none to take).
+    ///
+    /// The system player gives out its pictures only to an output attached to it, and an
+    /// attached output costs a conversion of every frame for as long as it stays: about a
+    /// quarter of what a playing YouTube window costs. So it is attached just for this, and
+    /// taken off again after the next frame, which usually takes a frame or two.
+    func savePoster(completion: @escaping (CGImage?) -> Void = { _ in }) {
+        let id = id
+        if player == nil, case .rtsp = current.source {
+            let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer()
+            return completion(buffer.flatMap { Poster.save($0, for: id) })
         }
-        return nil
+        guard let player, let item = player.currentItem, item.status == .readyToPlay else { return completion(nil) }
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        item.add(output)
+        if player.rate == 0 {
+            // Paused: nothing new is decoded unless asked. Going to the same spot asks for it.
+            item.seek(to: item.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+        }
+        let started = ProcessInfo.processInfo.systemUptime
+        func poll() {
+            let time = item.currentTime()
+            if output.hasNewPixelBuffer(forItemTime: time),
+               let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) {
+                item.remove(output)
+                return completion(Poster.save(buffer, for: id))
+            }
+            guard ProcessInfo.processInfo.systemUptime - started < 0.8 else {
+                item.remove(output)
+                return completion(nil)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02, execute: poll)
+        }
+        poll()
     }
 
     /// Stops whatever is playing, keeping the last picture on screen.

@@ -129,12 +129,6 @@ extension PlayerWindowController {
         log("[\(name)] 取得串流（\(url.host ?? "")），用系統播放器播放")
         let item = AVPlayerItem(url: url)
         item.preferredMaximumResolution = preferredResolution()
-        // Lets the picture on screen be saved as a poster when the window is paused.
-        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        ])
-        item.add(output)
-        videoOutput = output
         let player = AVPlayer(playerItem: item)
         player.volume = Float(config.volume)
         player.isMuted = config.muted
@@ -301,7 +295,6 @@ extension PlayerWindowController {
         endObserver = nil
         player?.pause()
         player = nil
-        videoOutput = nil
         playerLayer = nil
         videoView.setPlayerLayer(nil)
         videoView.setSoundAvailable(false)

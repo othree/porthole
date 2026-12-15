@@ -138,7 +138,6 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// Set while starting a window that was paused when the app last quit.
     var startPaused = false
     /// Gives access to the picture being shown, for the poster of a paused window.
-    var videoOutput: AVPlayerItemVideoOutput?
     /// Not playing, for either reason.
     var isPaused: Bool { userPaused || autoPaused }
     /// Whether the system player is showing a live broadcast rather than a video.
