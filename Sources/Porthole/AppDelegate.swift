@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var trafficItem: NSMenuItem?
     private var dailyItem: NSMenuItem?
     private var resourceItem: NSMenuItem?
+    /// The window rows of the open menu bar menu, whose symbols are kept moving and current.
+    private var windowItems: [UUID: NSMenuItem] = [:]
+    private var badgeTimer: Timer?
+    private var badgeFrame = 0
     private var resourceTitle = "資源：測量中…"
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
@@ -184,6 +188,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Menus
 
+    // MARK: - Window states in the menu
+
+    /// Sets the symbol in front of a window's name. A playing window gets a waveform whose
+    /// bars light up in turn, so "playing" reads as movement rather than as one more static mark.
+    private func updateBadge(of item: NSMenuItem, for id: UUID) {
+        let badge = players[id]?.statusBadge ?? ("eye.slash", "已隱藏")
+        let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
+        if badge.0 == "play.fill" {
+            let steps = 4
+            let level = Double(badgeFrame % (steps + 1)) / Double(steps)
+            item.image = NSImage(systemSymbolName: "waveform", variableValue: level, accessibilityDescription: badge.1)?
+                .withSymbolConfiguration(configuration)
+        } else {
+            item.image = NSImage(systemSymbolName: badge.0, accessibilityDescription: badge.1)?
+                .withSymbolConfiguration(configuration)
+        }
+        item.toolTip = badge.1
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === statusItem.menu, badgeTimer == nil else { return }
+        // In the common modes, or it would stand still while the menu is open.
+        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.badgeFrame += 1
+            // Also keeps the states current while the menu stays open.
+            for (id, item) in self.windowItems {
+                self.updateBadge(of: item, for: id)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        badgeTimer = timer
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        guard menu === statusItem.menu else { return }
+        badgeTimer?.invalidate()
+        badgeTimer = nil
+        windowItems = [:]
+    }
+
     // The status item menu is rebuilt each time so the check marks are current.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -291,10 +336,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for window in settings.windows {
                 let item = NSMenuItem(title: window.name, action: nil, keyEquivalent: "")
                 // A symbol in front of the name says what the window is doing.
-                let badge = players[window.id]?.statusBadge ?? ("eye.slash", "已隱藏")
-                item.image = NSImage(systemSymbolName: badge.0, accessibilityDescription: badge.1)?
-                    .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
-                item.toolTip = badge.1
+                windowItems[window.id] = item
+                updateBadge(of: item, for: window.id)
                 item.submenu = NSMenu()
                 addWindowItems(to: item.submenu!, for: window, titleInset: 30)
                 menu.addItem(item)
