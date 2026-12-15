@@ -1,135 +1,157 @@
 # Porthole
 
-把攝影機的 RTSP 即時畫面放在 macOS 桌面上的小視窗裡，為 UniFi Protect 而做。視窗長得像桌面 widget，可以置頂，拖曳時會貼齊 widget 的格線。可以同時開多個視窗，各接不同的來源：RTSP 攝影機、YouTube 影片或直播、或任何網頁。
+Small, widget-like video windows for the macOS desktop. Each window plays one thing: an RTSP camera (built for UniFi Protect), a YouTube live stream or video, a rotation of several streams, or any web page. Windows look like desktop widgets, snap to the widget grid, and can stay on top.
 
-設計與決策見 [PLAN.md](PLAN.md)。
+[繁體中文說明](README.zh-TW.md)
 
-## 編譯與執行
+<img src="docs/window.png" width="344" alt="A Porthole window playing a test stream, with the stream details shown in the corner">
 
-需要 Xcode（含 Swift 6 以上）與 macOS 15 以上。
+> **Status:** a personal project in daily use by its author. The interface is in Traditional Chinese only. The RTSP player has been tested against synthetic H.264 and H.265 streams, **not yet against a real UniFi Protect camera**. See [Limitations](#limitations).
+
+## Features
+
+- **RTSP cameras**, played by a small built-in client (H.264 and H.265, RTP over TCP). Paste a UniFi Protect `rtsps://` address and it is rewritten to the plain `rtsp://` one.
+- **YouTube** live streams and videos, played by the system player when [yt-dlp](https://github.com/yt-dlp/yt-dlp) can find the stream, with YouTube's embedded player as the fallback.
+- **Channels and lists**: give a window a YouTube channel and it plays whatever the channel has on air; give it a list (typed in, or a `.txt`/`.md` file) and it rotates through it. A picker window with cover images switches between streams.
+- **Widget look**: rounded, borderless windows in the four widget sizes, snapping to the same grid macOS lays desktop widgets on.
+- **Quiet by default**: windows start muted, pause themselves when they cannot be seen, and pick a YouTube resolution no larger than the window needs.
+- **Menu bar app**: no Dock icon. The menu shows each window's state, total traffic split into local network and internet, and the app's CPU, GPU and memory use.
+
+## Requirements
+
+- macOS 15 or later
+- Xcode with Swift 6 or later, to build it
+- ffmpeg, only for the test stream script
+
+## Build and run
+
+There is no prebuilt download; build it from source.
 
 ```sh
-Scripts/build-app.sh          # 產生 build/Porthole.app
-Scripts/build-app.sh --run    # 編譯後關掉舊的、開新的
-swift test                    # 跑單元測試
+git clone <this repository>
+cd porthole
+Scripts/build-app.sh          # builds build/Porthole.app
+Scripts/build-app.sh --run    # builds, then replaces the running copy and opens it
+swift test                    # unit tests
 ```
 
-app 沒有 Dock 圖示，只在選單列有一個圖示。選單列圖示多的時候，它會排在最左邊。第一次連線時 macOS 會問是否允許存取區域網路，要按允許。
+The app is signed ad hoc. On first launch it offers to move itself to `/Applications`. Only one copy runs at a time: opening it again brings up the settings of the copy already running.
 
-## 設定
+macOS asks for permission to reach devices on the local network the first time a camera window connects. Allow it.
 
-從選單列圖示選「設定…」，或在視窗上按右鍵選「設定此視窗…」。
+## Setting up a window
 
-- 左邊是視窗清單，用 + 和 − 新增、移除。
-- 右邊填名稱、網址和雙擊動作，按「儲存並連線」後才生效。
+Open **設定…** (Settings) from the menu bar icon, or right-click a window and choose **設定此視窗…**.
 
-網址可以是三種：
+<img src="docs/settings.png" width="680" alt="The settings window: a list of windows on the left, and the name and address of the selected one">
 
-- **RTSP 攝影機**：在 Protect 的攝影機設定裡開啟 RTSPS，複製網址貼上。貼 `rtsps://…:7441/…?enableSrtp` 也可以，app 會自動改用未加密的 `rtsp://…:7447/…`。串流不加密，影像在區域網路上是明文，只適合在自家網路內使用。
-- **YouTube**：貼影片或直播的網址（`youtube.com/watch?v=…`、`youtu.be/…`、`youtube.com/live/…`、`youtube.com/channel/UC…/live`、`youtube.com/@帳號/live`）。一般影片（非直播）播完會從頭重播，一直循環。預設靜音，可以調音量。播放方式見下方「YouTube 的播放方式」。
-- **YouTube 頻道**：貼頻道網址（`youtube.com/@帳號` 或 `youtube.com/channel/UC…`），視窗會列出頻道正在進行的所有直播並播放其中一個。需要 yt-dlp。
-- **串流清單**：在網址欄一行填一個網址（攝影機、YouTube、網頁都可以），網址後面空一格可以寫名稱。也可以填一個 `.txt` 或 `.md` 檔案的路徑（設定裡有「選擇清單檔案…」），例如 `~/lofi-streams.md`。Markdown 檔可以用 `- [名稱](網址)` 的寫法，標題和沒有網址的行會被略過。
+The sidebar lists **一般** (General) and each window. A window has three pages:
 
-頻道和清單視窗的行為：
+| Page | What is on it | Takes effect |
+| --- | --- | --- |
+| 來源 (Source) | name and address | on **儲存並連線** (Save and connect) |
+| 顯示 (Display) | shown or hidden, size, fill mode, window level, all desktops, stream details, volume | at once |
+| 雙擊 (Double-click) | what a double-click on the window opens | on Save and connect |
 
-- **雙擊視窗**會開啟選台視窗，用封面圖列出所有串流，點一個就切換；右鍵選單的「選擇串流…」也會開啟它，「切換串流」則是純文字的子選單。上次選的會記住。在選台視窗裡對某個串流按右鍵，可以在瀏覽器開啟它的網址或拷貝網址。如果這個視窗另外設定了雙擊動作，雙擊會執行那個動作，選台改從右鍵選單進入。
-- **播完或直播結束時自動換下一個**，最後一個播完回到第一個，一直輪播。清單裡已經結束的 YouTube 直播會直接跳過。
-- **頻道可以放進清單**：清單的每一行都可以是頻道網址，會展開成該頻道所有直播；多個頻道、一般影片、攝影機可以混在同一份清單。
-- 頻道的直播清單每 10 分鐘更新一次，直播結束時也會更新（最多每分鐘一次）；清單檔案每 10 分鐘重新讀取。
-- 頻道的直播清單和清單項目的標題會存在本機，重開 app 時直接用存的清單開始播放，超過 10 分鐘的清單會在背景更新。
-- 全部都不能播時顯示訊息，10 分鐘後再試。
-- **其他網頁**：任何 `https://` 或 `http://` 網址，原樣顯示。
+### What the address can be
 
-YouTube 和網頁視窗不接收點擊（整個視窗都是拖曳把手），所以不能在裡面操作播放器或登入。
+| Address | Result |
+| --- | --- |
+| `rtsp://…` or Protect's `rtsps://…:7441/…?enableSrtp` | A camera. The Protect form is rewritten to `rtsp://…:7447/…`. |
+| A YouTube video or live URL (`watch?v=`, `youtu.be/`, `/live/`, `@handle/live`) | That video. A video that is not live repeats forever. |
+| A YouTube channel (`youtube.com/@handle`, `/channel/UC…`) | Every live stream the channel has on air; one plays, the picker offers the rest. Needs yt-dlp. |
+| Several lines, one address each | A list. Any of the above can be mixed, channels included. Text after an address is its name. |
+| A path to a `.txt` or `.md` file | The same list, read from the file. Markdown bullets and `[name](url)` links are understood; headings are skipped. |
+| Any other `https://` address | The page, shown as it is. |
 
-### YouTube 的播放方式
+In a channel or list window, the next stream starts when the current one ends, wrapping round to the first. Broadcasts that are over are skipped. Channel listings are refreshed every 10 minutes and kept between launches.
 
-app 依序嘗試：
+## Using it
 
-1. **系統播放器**：用 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 查出串流網址，交給 macOS 的播放器。資源佔用低、沒有廣告，關閉內嵌的影片也能播。
-2. **內嵌播放器**：沒有 yt-dlp，或 yt-dlp 查不到、播放連續失敗兩次時，改用 YouTube 官方的內嵌播放器。
-3. **YouTube 頁面**：`@帳號/live` 這種無法內嵌的網址，在前兩者都不行時直接顯示頁面。
+- **Move**: drag the window. It snaps to the widget grid; hold ⌘ to place it freely.
+- **Pause**: the round button at the top left, shown while the pointer is over the window. Playing again jumps to the newest point of a live stream. A paused window stays paused across restarts and shows the picture it was paused on.
+- **Volume** (YouTube): the speaker at the top right mutes; resting on it opens a slider. Scrolling over the window changes the volume too.
+- **Double-click**: opens the stream picker in a channel or list window, or the video's page in a YouTube window, unless the window has its own double-click action.
+- **Right-click**: everything else for that window.
+- **Menu bar**: the same per-window menus, plus pause all and resume all, settings and the debug log.
 
-yt-dlp 的來源：
+Windows that cannot be seen (on another desktop, or fully covered) pause after 3 seconds and resume when they come back, unless their sound is on. Windows appear on all desktops by default, which keeps them visible; turn that off per window to have them pause when you switch desktops.
 
-- 有 YouTube 視窗而找不到 yt-dlp 時，app 會自動從 yt-dlp 的 GitHub 下載官方版本，放在 `~/Library/Application Support/Porthole/bin/`。下載期間先用內嵌播放器，裝好後自動切換。
-- 沒有自己的副本時，會用系統上的 `/opt/homebrew/bin/yt-dlp`、`/usr/local/bin/yt-dlp` 或 `~/.local/bin/yt-dlp`。
-- 不想用 yt-dlp 的話，刪掉上面那個資料夾沒有用（會再下載）；目前沒有關閉的選項。
+### Double-click actions
 
-自動更新：
+A window can open something of your choice on double-click: an app, an address or file in a chosen app, or an app with launch arguments. For Chrome, Edge, Brave, Vivaldi and Chromium a profile can be chosen. macOS does not let one app read another's data, so the profile list is read from the browser's `Local State` file once, after you pick that file in an open panel; the profile's folder name can also be typed in.
 
-- 每天檢查一次；查詢串流失敗時也會先更新再試一次（一小時內最多一次）。
-- app 自己安裝的副本用 `yt-dlp --update`；Homebrew 安裝的用 `brew upgrade yt-dlp`；其他方式安裝的無法自動更新。
-- 選單的「立即更新 yt-dlp」可以手動觸發。
+## YouTube and yt-dlp
 
-用 yt-dlp 取得串流不是 YouTube 官方允許的方式，YouTube 改版時會暫時失效，這時 app 會退回內嵌播放器。串流網址幾小時後會過期，過期時 app 會自動重新查詢。
+Porthole tries, in order:
 
-### 雙擊動作
+1. **The system player.** yt-dlp looks up the stream's address and AVPlayer plays it. Light on resources and free of the embedded player's overlays.
+2. **YouTube's embedded player**, when there is no yt-dlp, or the lookup or playback keeps failing.
+3. **The YouTube page itself**, for addresses that cannot be embedded.
 
-每個視窗可以設定雙擊時要做的事：
+When a YouTube window finds no yt-dlp, the app downloads the official standalone build from yt-dlp's GitHub releases into `~/Library/Application Support/Porthole/bin/`, and installs it only if it matches the SHA-256 published with the release. A copy already on the system (Homebrew, `~/.local/bin`) is used if the app has none of its own. It is checked for updates once a day.
 
-- 選一個 app，再填網址或檔案路徑：用那個 app 開啟。例如選 Firefox、填 Protect 的網址，雙擊就用 Firefox 開 Protect。
-- 勾選「執行前先確認」的話，雙擊時會先跳出確認視窗，按「執行」才動作，避免誤觸。
-- 選的 app 是 Chrome、Edge、Brave、Vivaldi 或 Chromium 時，會多一個 Profile 選單，可以指定用哪個使用者設定檔開啟。
-- 只填網址或檔案、不選 app：用系統預設的 app 開啟。
-- 只選 app：開啟那個 app。
-- 選 app 並填其他文字：當成啟動參數傳給 app（空格分隔，引號可包住含空格的參數）。這種情況會另開一份 app，因為已經在執行的 app 收不到新參數。
+Looking streams up with yt-dlp is not a method YouTube supports. It can stop working when YouTube changes something; the app then falls back to the embedded player until yt-dlp is updated.
 
-網址存在 `~/Library/Application Support/Porthole/streams.json`，權限設成只有你的帳號能讀寫。早期版本存在鑰匙圈，但 app 是 ad-hoc 簽章，每次重新編譯都被當成不同的 app，macOS 會一再要求授權，所以改成檔案；舊資料會在第一次啟動時搬過來並從鑰匙圈刪除。
+## Privacy and security
 
-## 操作
+- **Camera streams are not encrypted.** The app uses plain RTSP, so video crosses the network in the clear. Use it on a network you trust.
+- **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. Everything else is in the app's ordinary preferences.
+- **Network connections** the app makes on its own: to your cameras; to YouTube and its video servers; to `github.com` for yt-dlp and its updates; and to YouTube's oEmbed endpoint and image server for titles and cover images. There is no telemetry.
 
-- **拖曳**：按住視窗拖曳，靠近格線會吸附；按住 ⌘ 拖曳則不吸附。
-- **雙擊**：執行這個視窗設定的雙擊動作。YouTube 視窗沒有填網址或參數時，雙擊會開啟正在播放的影片頁面（有選 app 就用那個 app，沒選就用預設瀏覽器）。
-- **全部暫停／全部恢復播放**：選單列選單裡的一個項目。「全部暫停」會暫停所有正在播放的視窗；之後它變成「全部恢復播放」，只會恢復被它暫停的那些，原本就自己暫停的視窗維持暫停。重開 app 後仍然記得。
-- **設定視窗**：左邊第一項「一般」放全域選項（貼齊格線、看不到時自動暫停、登入時啟動、yt-dlp）；每個視窗分成「來源」「顯示」「雙擊」三頁。「顯示」頁的選項（尺寸、畫面、層級、所有桌面、串流資訊、音量）和右鍵選單是同一組，改了立刻生效；「來源」和「雙擊」要按「儲存並連線」。
-- **視窗狀態圖示**：選單列選單的視窗清單裡，每個名稱前面有圖示：▶ 播放中、⏸ 已暫停、圓圈裡的暫停是看不到而自動暫停、沙漏是連線或緩衝中、三角驚嘆號是連不上或沒有可播的串流、劃掉的眼睛是視窗已隱藏、問號是尚未設定。滑鼠停在上面會顯示文字說明。
-- **總流量**：選單列選單最上面兩行分別是外網和內網的加總流量，以及照這個流量持續 24 小時的資料量估算。每 3 秒更新，選單開著時也會持續更新。YouTube 算外網；攝影機依網址的主機判斷，私有 IP（192.168.x.x、10.x.x.x 等）、`.local` 名稱算內網，其他算外網。攝影機是實測值；YouTube 是目前畫質的位元率（它實際上是一陣一陣下載並預先緩衝，瞬間速度沒有參考價值）。暫停中的串流、網頁和 YouTube 內嵌播放器不計入。
-- **暫停／播放**：滑鼠移到視窗上，左上角會出現暫停按鈕；右鍵選單也有。暫停期間按鈕會一直顯示。按播放時，直播和攝影機會直接跳到最新的畫面，一般影片則從停下的地方繼續。暫停的視窗在電腦睡眠喚醒後仍維持暫停。如果暫停期間直播已經結束，按播放時會和「播完」一樣處理：清單或頻道視窗自動換下一個。暫停超過一分鐘再播放時會重新查詢串流（約多等 4 秒），用來確認直播還在並取得新的串流網址。
-- **只會有一份在執行**：app 已經在跑的時候再開一次，不會多出第二個選單列圖示，而是讓原本那份打開設定視窗。
-- **資源用量**：流量下面一行顯示 app 自己的 CPU（100% 代表一個核心滿載，和「活動監視器」的算法相同；括號裡是換算成整台 Mac 所有核心的比例）和記憶體用量，以及 GPU 使用率，每 3 秒更新。GPU 有兩個數字：前面是 app 自己的，括號裡是整台 Mac 的。app 自己的幾乎是 0，因為影片畫面是由系統的 WindowServer 畫到螢幕上，GPU 時間算在它頭上；要估 Porthole 造成的 GPU 負擔，只能比較開著和關掉時整機數字的差。只算 app 本身的行程，系統代為處理的部分（網頁內容、部分影片解碼）不在內，所以會比「活動監視器」裡相關行程的總和低。
-- **尺寸**：選單用「欄 × 列」表示佔幾格 widget 格線，後面是視窗的大小（點；Retina 螢幕上實際像素是兩倍）。
-- **看不到時自動暫停**：視窗完全看不到（在別的桌面，或被其他視窗整個蓋住）超過 3 秒就暫停，看得到時自動繼續並回到最新畫面。聲音開著的視窗不會被暫停。選單列選單的「看不到時自動暫停」可以關掉這個行為。
-- **顯示在所有桌面**：每個視窗的選單裡可以切換。預設開啟，視窗會出現在每個桌面，所以切換桌面時它一直看得到、不會暫停；關掉後視窗只留在當時的桌面，切到別的桌面時就會自動暫停。
-- **暫停會記住**：手動暫停的視窗，重開 app 後仍然是暫停的，並顯示暫停當下的畫面。那張畫面存在 `~/Library/Application Support/Porthole/posters/`，恢復播放或移除視窗時刪除，啟動時也會清掉用不到的。
-- **顯示串流資訊**：右鍵選單勾選後，視窗左下角會顯示解析度、流量等資訊（攝影機還有編碼和每秒張數），每 2 秒更新。每個視窗各自設定。
-- **解析度**：YouTube 會依視窗的實際像素選解析度，取剛好蓋得住視窗的那一級（最高 1080p），改視窗尺寸時跟著調整。攝影機的解析度由 RTSP 網址決定，Protect 的高、中、低畫質是不同的網址。
-- **音量**：滑鼠移到 YouTube 視窗上，右上角會出現喇叭圖示。點一下切換靜音，滑鼠停在圖示上會向左展開音量滑桿。滑鼠在視窗上滾動滾輪（或觸控板上下滑）也可以直接調音量，從靜音往上滾會取消靜音。選單裡也有音量滑桿和「靜音」。每個視窗各自記憶，預設靜音。攝影機和一般網頁目前沒有聲音。
-- **視窗右鍵選單**：這個視窗的顯示／隱藏、重新連線、視窗層級、尺寸、畫面填滿方式、設定、移除。
-- **選單列圖示**：每個視窗一個子選單（內容同上），加上新增視窗、貼齊開關、登入時啟動、設定、除錯訊息、結束。
-- **視窗層級**：置頂（蓋在所有視窗上）、一般、桌面層（和 widget 同一層）。
+## Limitations
 
-層級、尺寸、填滿方式和位置都是每個視窗各自記憶。
+- The interface is in Traditional Chinese only.
+- Not yet tested against a real UniFi Protect camera, only against streams made with ffmpeg.
+- Camera audio is not played.
+- YouTube and web windows do not take clicks (the whole window is a drag handle), so you cannot sign in or operate a page inside one.
+- No prebuilt, notarized release.
 
-## 沒有攝影機時的測試串流
+## Development
 
 ```sh
-Scripts/test-stream.py                     # 彩色測試圖，rtsp://127.0.0.1:8554/test
+swift build                   # debug build: .build/debug/Porthole
+swift test
+```
+
+A debug build run outside the app bundle keeps its data in `~/Library/Application Support/Porthole-dev` and its preferences in the `Porthole` domain, apart from the installed app.
+
+| Path | What it holds |
+| --- | --- |
+| `Sources/GridSnap` | The widget grid: sizes, positions, snapping. No UI. |
+| `Sources/RTSPKit` | The RTSP client: RTSP, SDP, RTP depacketizing for H.264 and H.265. No UI. |
+| `Sources/StreamSource` | Reading addresses and lists, and deciding what plays next. No UI. |
+| `Sources/Porthole` | The app: windows (AppKit), settings (SwiftUI), yt-dlp, the menu bar. |
+| `Sources/rtsp-probe` | A command-line check that a stream can be received and decoded. |
+
+The three libraries have unit tests. Design notes and progress are in [PLAN.md](PLAN.md) (in Chinese).
+
+### A test stream without a camera
+
+```sh
+Scripts/test-stream.py                     # colour bars at rtsp://127.0.0.1:8554/test
 Scripts/test-stream.py --codec h265
-Scripts/test-stream.py --input clip.mp4    # 循環播放任一影片檔的前 20 秒
-Scripts/test-stream.py --port 8555         # 第二條串流，給第二個視窗用
+Scripts/test-stream.py --input clip.mp4    # loops the first 20 seconds of a file
+Scripts/test-stream.py --port 8555         # a second stream for a second window
 ```
 
-需要 ffmpeg。腳本只接受本機連線，把印出來的網址貼進 Porthole 的設定即可。
+It needs ffmpeg and accepts connections from this Mac only.
 
-## 圖示
+### Debugging
+
+- **除錯訊息** (Debug log) in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Launching with `--debug` opens it at once.
+- `PORTHOLE_URL` overrides the saved addresses for one run; separate several with commas.
+- `swift run rtsp-probe 'rtsp://host:7447/alias' 5` prints the codec, resolution and how many frames were decoded in 5 seconds.
+
+### Icons
 
 ```sh
-swift Scripts/make-icon.swift logo.jpeg          # app 圖示 → Resources/AppIcon.icns
-swift Scripts/make-tray-icon.swift tray.png      # 選單列圖示 → Resources/TrayIcon*.png
+swift Scripts/make-icon.swift logo.jpeg          # app icon → Resources/AppIcon.icns
+swift Scripts/make-tray-icon.swift tray.jpeg     # menu bar icon → Resources/TrayIcon*.png
 ```
 
-生圖用的 prompt 在 [logo-prompt.md](logo-prompt.md) 和 [tray-icon-prompt.md](tray-icon-prompt.md)。沒有 `TrayIcon` 檔案時，選單列用系統內建的攝影機符號。
+The prompts the images were generated from are in [logo-prompt.md](logo-prompt.md) and [tray-icon-prompt.md](tray-icon-prompt.md).
 
-## 除錯
+## License
 
-- 選單的「除錯訊息」會開一個視窗，顯示每個視窗的連線過程，以及目前的編碼、解析度、幀率、流量。
-- `build/Porthole.app/Contents/MacOS/Porthole --debug` 啟動時直接開除錯視窗。
-- 環境變數 `PORTHOLE_URL` 可以暫時蓋過已儲存的網址；多個網址用逗號分隔，依序給各視窗。
-- `rtsp-probe` 不開視窗，只測串流能否接收與解碼：
-
-  ```sh
-  swift run rtsp-probe 'rtsp://192.168.0.1:7447/<代碼>' 5
-  ```
-
-  會印出編碼、解析度，以及幾秒內解出幾個影格。
+No license has been chosen yet.
