@@ -713,6 +713,7 @@ struct SettingsView: View {
                 ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
                     helpParagraph(paragraph)
                         .font(.caption)
+                        .multilineTextAlignment(.leading)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -720,7 +721,15 @@ struct SettingsView: View {
             Spacer(minLength: 0)
         }
         .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// A note under a section. A grouped form's footer stops short of the section's right edge,
+    /// so it reaches out by that much to line up with the box above.
+    private func footnote(_ text: String) -> some View {
+        caption(text)
+            .padding(.trailing, -10)
     }
 
     private func helpParagraph(_ paragraph: String) -> Text {
@@ -735,15 +744,18 @@ struct SettingsView: View {
 
     private var general: some View {
         Form {
-            Section("視窗") {
+            Section {
                 Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
                 Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
-                caption("""
+            } header: {
+                Text("視窗")
+            } footer: {
+                footnote("""
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
                 """)
             }
-            Section("快捷鍵") {
+            Section {
                 Toggle("使用快捷鍵", isOn: model.generalBinding(\.hotKeysEnabled) { model.hotKeysChanged() })
                 ForEach(HotKeyAction.allCases, id: \.self) { action in
                     LabeledContent(action.title) {
@@ -757,11 +769,17 @@ struct SettingsView: View {
                         .foregroundStyle(.orange)
                 }
                 HStack {
-                    caption("點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。暫時隱藏的視窗不會記住，重新啟動 app 後會回來。")
                     Spacer()
                     Button("恢復預設") { model.resetShortcuts() }
                         .disabled(!model.hotKeysEnabled)
                 }
+            } header: {
+                Text("快捷鍵")
+            } footer: {
+                footnote("""
+                點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。
+                暫時隱藏的視窗不會記住，重新啟動 app 後會回來。
+                """)
             }
             Section("啟動") {
                 if model.canLaunchAtLogin {
@@ -770,7 +788,7 @@ struct SettingsView: View {
                     caption("從 app 啟動時才能設定登入時啟動。")
                 }
             }
-            Section("YouTube") {
+            Section {
                 LabeledContent("yt-dlp") {
                     Text(model.ytdlpStatus)
                         .foregroundStyle(.secondary)
@@ -782,7 +800,10 @@ struct SettingsView: View {
                     Button(model.ytdlpInstalled ? "立即更新" : "安裝") { model.installOrUpdateYTDLP() }
                         .disabled(model.ytdlpBusy)
                 }
-                caption("""
+            } header: {
+                Text("YouTube")
+            } footer: {
+                footnote("""
                 有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。
                 app 每天自動檢查更新。
                 """)
