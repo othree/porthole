@@ -123,6 +123,7 @@ struct DoubleClickAction: Codable, Equatable {
             case .open(let url): arguments.append(url.isFileURL ? url.path : url.absoluteString)
             case .arguments(let list): arguments += list
             }
+            if Self.handOver(arguments, to: app, onError: onError) { return }
             configuration.arguments = arguments
             configuration.createsNewApplicationInstance = true
             NSWorkspace.shared.openApplication(at: app, configuration: configuration) { _, error in report(error) }
@@ -146,6 +147,53 @@ struct DoubleClickAction: Codable, Equatable {
         case (.arguments, nil):
             onError("這段文字不是網址也不是檔案，需要先選擇一個 app")
         }
+    }
+}
+
+extension DoubleClickAction {
+    /// When the browser is already running, starts its executable directly with the arguments.
+    /// The new copy only passes them to the running one and quits, and going around Launch Services
+    /// saves the time it spends setting up a second copy of the app, with its Dock icon. Then the
+    /// running browser is brought to the front, where the page was opened.
+    ///
+    /// When the browser is not running this does nothing and returns false: the copy started here
+    /// would become the browser itself, as a child of Porthole, and macOS would ask permissions
+    /// such as the camera's in Porthole's name.
+    static func handOver(_ arguments: [String], to app: URL, onError: @escaping (String) -> Void) -> Bool {
+        guard let bundle = Bundle(url: app), let identifier = bundle.bundleIdentifier,
+              let executable = bundle.executableURL,
+              let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first
+        else { return false }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let started = Date()
+        process.terminationHandler = { process in
+            let seconds = Date().timeIntervalSince(started)
+            DispatchQueue.main.async {
+                running.activate()
+                if process.terminationStatus == 0 {
+                    log(String(format: "雙擊：%.2f 秒交給 %@", seconds, running.localizedName ?? "瀏覽器"))
+                } else {
+                    log("雙擊：瀏覽器結束碼 \(process.terminationStatus)")
+                }
+            }
+        }
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        // A browser that never hands over would leave this copy running; it is not waited on.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+            if process.isRunning {
+                process.terminate()
+                onError("瀏覽器 15 秒沒有接手")
+            }
+        }
+        return true
     }
 }
 
