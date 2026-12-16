@@ -310,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             player.updatePreferredResolution()
             players[id] = player
             // Put away before it is ever shown, for what puts the other windows away.
-            if let schedule = window.schedule, !schedule.isActive(at: Date()) {
+            if let schedule = window.schedule, schedule.hides(at: Date()) {
                 player.concealments.insert(.schedule)
                 if !window.hidden { log("[\(window.name)] \(Concealment.schedule.text)（\(schedule.summary)）") }
             }
@@ -772,8 +772,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func applySchedules() {
         let now = Date()
         for player in players.values {
-            let outside = player.config.schedule.map { !$0.isActive(at: now) } ?? false
-            player.setConcealed(.schedule, outside)
+            let schedule = player.config.schedule
+            player.setConcealed(.schedule, schedule?.hides(at: now) ?? false)
+            player.setOutsidePlayTimes(schedule?.pauses(at: now) ?? false)
         }
     }
 

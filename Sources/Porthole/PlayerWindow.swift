@@ -158,7 +158,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var startPaused = false
     /// Gives access to the picture being shown, for the poster of a paused window.
     /// Not playing, for either reason.
-    var isPaused: Bool { userPaused || autoPaused }
+    var isPaused: Bool { userPaused || autoPaused || schedulePaused }
+    /// Paused because the window's play times are over. Not kept across a restart: the
+    /// schedule says it again.
+    var schedulePaused = false {
+        didSet { if schedulePaused != oldValue { applyShowInfo() } }
+    }
     /// Whether the system player is showing a live broadcast rather than a video.
     var nativeIsLive = false
     /// After this long a pause, playing again looks the stream up afresh instead of trusting the old address.
@@ -262,6 +267,11 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         panel.orderFrontRegardless()
         // A window paused when the app last quit comes back paused.
         startPaused = config.paused
+        // Outside its play times, it waits for them.
+        if config.schedule?.pauses(at: Date()) == true, !schedulePaused {
+            schedulePaused = true
+            log("[\(config.name)] 不在播放時段（\(config.schedule!.summary)），等時段到了再播")
+        }
         if darkReasons.isEmpty {
             darkReasons = Self.currentDarkReasons()
             if !darkReasons.isEmpty {

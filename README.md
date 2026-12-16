@@ -97,7 +97,12 @@ The keyboard's play/pause, next and previous keys work on the window that plays 
 
 ### Schedules
 
-Each window can be set to show only on some days and between two times (the 顯示 page of the settings), and is hidden, and stopped, the rest of the time. An end before the start runs past midnight: 22:00–07:00 is that night until the next morning.
+Each window can be set to show or play only on some days and between two times (the 顯示 page of the settings). Outside the times it either:
+
+- **Hides and stops** (隱藏並停止): the window is put away until the times come round.
+- **Pauses** (暫停播放): the window stays on screen. What was playing pauses when the times end and plays again when they start; a window you paused yourself stays paused. Pressing play outside the times plays it until the times next end.
+
+An end before the start runs past midnight: 22:00–07:00 is that night until the next morning.
 
 ### Commands by address
 

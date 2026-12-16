@@ -5,6 +5,22 @@ import Carbon.HIToolbox
 /// A range that ends at or before it starts runs past midnight into the next day
 /// (22:00–07:00), and belongs to the day it starts on. The same start and end means all day.
 struct ShowSchedule: Codable, Equatable {
+    /// What happens outside the times.
+    enum Mode: String, Codable, CaseIterable {
+        /// The window is put away and stops.
+        case show
+        /// The window stays; what was playing pauses, and plays again when the times come round.
+        case play
+
+        var title: String {
+            switch self {
+            case .show: "隱藏並停止"
+            case .play: "暫停播放"
+            }
+        }
+    }
+
+    var mode: Mode = .show
     /// Days as `Calendar` counts them: 1 is Sunday, 7 is Saturday.
     var days: Set<Int> = Set(1...7)
     /// Minutes since midnight.
@@ -41,6 +57,24 @@ struct ShowSchedule: Codable, Equatable {
         if start == end { return dayText + "整天" }
         return "\(dayText) \(Self.time(start))–\(Self.time(end))" + (end < start ? "（隔天）" : "")
     }
+}
+
+extension ShowSchedule {
+    private enum Keys: String, CodingKey { case mode, days, start, end }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: Keys.self)
+        // Kept before there was a choice: those hide.
+        mode = (try? values.decodeIfPresent(Mode.self, forKey: .mode)) ?? .show
+        days = try values.decodeIfPresent(Set<Int>.self, forKey: .days) ?? Set(1...7)
+        start = try values.decodeIfPresent(Int.self, forKey: .start) ?? 18 * 60
+        end = try values.decodeIfPresent(Int.self, forKey: .end) ?? 23 * 60
+    }
+
+    /// Whether the window is to pause now rather than play.
+    func pauses(at date: Date) -> Bool { mode == .play && !isActive(at: date) }
+    /// Whether the window is to be put away now.
+    func hides(at date: Date) -> Bool { mode == .show && !isActive(at: date) }
 }
 
 /// A command from a `porthole://` address, for other apps and scripts: Shortcuts,

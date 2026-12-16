@@ -93,7 +93,7 @@ extension PlayerWindowController {
 
     func playIfIdle() {
         // Not while nobody can see the screen; the timer asks again later.
-        guard idle, panel.isVisible, darkReasons.isEmpty else { return }
+        guard idle, panel.isVisible, darkReasons.isEmpty, !schedulePaused else { return }
         skipped = 0
         playCurrentChoice()
     }

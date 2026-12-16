@@ -11,7 +11,7 @@ extension PlayerWindowController {
 
     /// Whether there is something playing that can be paused: a camera, or YouTube by either method.
     var canPause: Bool {
-        if userPaused { return true }
+        if userPaused || schedulePaused { return true }
         if player != nil || youtubeMode == .embedded { return true }
         if case .rtsp = current.source { return true }
         return false
@@ -20,6 +20,15 @@ extension PlayerWindowController {
     /// Pauses, or plays again from the newest point of the stream.
     func togglePause() {
         guard panel.isVisible, canPause else { return }
+        if schedulePaused, !userPaused {
+            // Played by hand outside the times: it plays on until the next time they end.
+            log("[\(config.name)] 播放時段外，手動繼續播放")
+            schedulePaused = false
+            autoPaused = false
+            resume()
+            updatePauseButton()
+            return
+        }
         if userPaused {
             setUserPaused(false)
             autoPaused = false
@@ -122,6 +131,45 @@ extension PlayerWindowController {
         } else {
             stream.pause()
         }
+    }
+
+    // MARK: Play times
+
+    /// The window's play times ended or came round. What was playing pauses, and plays
+    /// again when they come round; what the user paused stays paused.
+    func setOutsidePlayTimes(_ outside: Bool) {
+        guard outside != schedulePaused else { return }
+        if outside {
+            schedulePaused = true
+            guard panel.isVisible, !userPaused else { return }
+            endZoom(animated: false)
+            if autoPaused {
+                // Already stopped for the screen; it now waits for the times as well.
+                autoPaused = false
+                return
+            }
+            log("[\(config.name)] 播放時段結束，暫停")
+            pausedAt = Date()
+            if player == nil, webView == nil, case .youtube = current.source {
+                // Still being looked up: the answer is not to start anything when it comes.
+                sourceGeneration += 1
+            }
+            savePoster { [weak self] _ in
+                guard let self, self.schedulePaused, !self.userPaused else { return }
+                self.stopPlayback()
+            }
+        } else {
+            schedulePaused = false
+            guard panel.isVisible, !userPaused else { return }
+            if !darkReasons.isEmpty, shouldWaitForScreen(current.source) {
+                // The screen is dark: it plays when the screen comes back.
+                autoPaused = true
+                return
+            }
+            log("[\(config.name)] 回到播放時段，繼續播放")
+            resume()
+        }
+        updatePauseButton()
     }
 
     // MARK: Pausing while the screen cannot be seen
@@ -237,7 +285,7 @@ extension PlayerWindowController {
         // A window on another desktop stays paused, as it would have been anyway.
         if settings.pauseWhenHidden, !panel.occlusionState.contains(.visible), !isAudible { return }
         autoPaused = false
-        guard !userPaused, panel.isVisible else { return }
+        guard !userPaused, !schedulePaused, panel.isVisible else { return }
         log("[\(config.name)] 螢幕回來了，繼續播放")
         resume()
         updatePauseButton()
@@ -253,7 +301,7 @@ extension PlayerWindowController {
         if panel.occlusionState.contains(.visible) {
             guard autoPaused, darkReasons.isEmpty else { return }
             autoPaused = false
-            guard !userPaused, panel.isVisible else { return }
+            guard !userPaused, !schedulePaused, panel.isVisible else { return }
             log("[\(config.name)] 又看得到了，繼續播放")
             resume()
             updatePauseButton()
@@ -280,7 +328,7 @@ extension PlayerWindowController {
     /// Called when the sound is switched: a hidden window that fell silent is paused, one that became audible plays.
     func soundChangedWhileHidden() {
         guard !panel.occlusionState.contains(.visible) else { return }
-        if autoPaused, isAudible, !userPaused {
+        if autoPaused, isAudible, !userPaused, !schedulePaused {
             autoPaused = false
             resume()
         } else {

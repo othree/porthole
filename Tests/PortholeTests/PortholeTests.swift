@@ -149,6 +149,28 @@ private let calendar: Calendar = {
     #expect(schedule.summary == "週末整天")
     #expect(ShowSchedule(days: Set(2...6), start: 22 * 60, end: 7 * 60).summary == "週一到週五 22:00–07:00（隔天）")
     #expect(ShowSchedule(days: [], start: 0, end: 0).summary == "不顯示")
+}
+
+@Test func scheduleModes() throws {
+    // Kept before there was a choice of mode: those hide, as they did.
+    let old = try JSONDecoder().decode(ShowSchedule.self, from: Data(#"{"days":[2],"start":540,"end":1080}"#.utf8))
+    #expect(old.mode == .show && old.days == [2] && old.start == 540)
+    let saved = try JSONDecoder().decode(ShowSchedule.self, from: JSONEncoder().encode(ShowSchedule(mode: .play)))
+    #expect(saved.mode == .play)
+
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Taipei")!
+    func at(_ hour: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: hour))! }
+    // Kept in the test to one zone; `pauses` uses the current calendar, so compare through `isActive`.
+    let play = ShowSchedule(mode: .play, days: Set(1...7), start: 9 * 60, end: 18 * 60)
+    let show = ShowSchedule(mode: .show, days: Set(1...7), start: 9 * 60, end: 18 * 60)
+    for hour in [8, 12, 20] {
+        let date = at(hour)
+        #expect(play.pauses(at: date) == !play.isActive(at: date))
+        #expect(!play.hides(at: date))
+        #expect(show.hides(at: date) == !show.isActive(at: date))
+        #expect(!show.pauses(at: date))
+    }
     #expect(ShowSchedule(days: [0, 9], start: 0, end: 0).summary == "不顯示")
 }
 

@@ -22,6 +22,12 @@ extension PlayerWindowController {
         idle = false
         autoPaused = false
         defer { updatePauseButton() }
+        if !startPaused, schedulePaused {
+            // A list moved on, or a lookup came back, outside the play times.
+            stream.pause()
+            pausedAt = Date()
+            return
+        }
         if !startPaused, shouldWaitForScreen(source) {
             // A list moved on, or a lookup came back, while nobody can see the screen.
             log("[\(name)] 螢幕看不到，等螢幕回來再播")

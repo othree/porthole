@@ -991,8 +991,8 @@ struct SettingsView: View {
                     }
                     .help("按住滑鼠不放，視窗會暫時放大成這個尺寸，放開就復原")
                 }
-                Section("顯示時段") {
-                    Toggle("只在指定時段顯示", isOn: Binding(
+                Section("時段") {
+                    Toggle("只在指定時段顯示或播放", isOn: Binding(
                         get: { config.schedule != nil },
                         set: { on in model.updateWindow(id) { $0.schedule = on ? ShowSchedule() : nil }; model.refreshConfigs() }
                     ))
@@ -1019,9 +1019,11 @@ struct SettingsView: View {
                                    displayedComponents: .hourAndMinute)
                         DatePicker("結束", selection: Self.timeBinding(schedule.end) { minutes in set { $0.end = minutes } },
                                    displayedComponents: .hourAndMinute)
-                        caption(schedule.days.isEmpty
-                            ? "沒有選任何一天，視窗不會出現。"
-                            : "\(schedule.summary)顯示，其他時間隱藏並停止播放。結束早於開始時，會跨過午夜到隔天。")
+                        Picker("時段外", selection: Binding(get: { schedule.mode }, set: { mode in set { $0.mode = mode } })) {
+                            ForEach(ShowSchedule.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        caption(Self.scheduleExplanation(schedule))
                     }
                 }
                 Section("Protect 事件") {
@@ -1105,6 +1107,19 @@ struct SettingsView: View {
             Text("這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    static func scheduleExplanation(_ schedule: ShowSchedule) -> String {
+        let overnight = "結束早於開始時，會跨過午夜到隔天。"
+        switch schedule.mode {
+        case .show:
+            if schedule.days.isEmpty { return "沒有選任何一天，視窗不會出現。" }
+            return "\(schedule.summary)顯示，其他時間隱藏並停止播放。" + overnight
+        case .play:
+            if schedule.days.isEmpty { return "沒有選任何一天，視窗一直是暫停的。" }
+            return "\(schedule.summary)播放。時段結束時，正在播的會暫停，時段開始再自動繼續；"
+                + "原本就是你暫停的，維持暫停。時段外按播放也可以看。" + overnight
         }
     }
 

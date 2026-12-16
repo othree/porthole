@@ -39,6 +39,7 @@ extension PlayerWindowController {
             return ("eye.slash", "已隱藏")
         }
         if userPaused { return ("waveform.slash", "已暫停") }
+        if schedulePaused { return ("clock", "播放時段外，暫停中") }
         if autoPaused { return ("moon.zzz", darkReasons.isEmpty ? "看不到視窗，自動暫停中" : "螢幕看不到，自動暫停中") }
         if waitingForNetwork { return ("wifi.slash", "等待網路連線") }
         if webLoadFailed { return ("exclamationmark.triangle", "網頁載入失敗，稍後重試") }
@@ -64,6 +65,9 @@ extension PlayerWindowController {
     func summary() -> String {
         if userPaused {
             return "\(config.name)：已暫停"
+        }
+        if schedulePaused {
+            return "\(config.name)：播放時段外，暫停中"
         }
         if autoPaused {
             return "\(config.name)：\(darkReasons.isEmpty ? "看不到視窗" : "螢幕看不到")，自動暫停中"
