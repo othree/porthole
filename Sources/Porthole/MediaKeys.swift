@@ -4,13 +4,18 @@ import MediaPlayer
 /// The keyboard's play/pause, next and previous keys, which macOS sends to the app shown as
 /// Now Playing. Porthole takes that place only while one of its windows plays with sound on,
 /// so the keys stay with Music, a browser and the like while the windows are silent.
+///
+/// Telling the system what plays makes it hand the keys over, so that is done only at moments
+/// that are a start of playing: a window starting to play with sound, a pause or play, or a key
+/// pressed for Porthole. A new title on its own is not told, so a stream moving on to the next
+/// one does not take the keys back from an app that has them now.
 final class MediaKeys {
     /// The windows to choose from. Set by the app.
     var windows: () -> [PlayerWindowController] = { [] }
 
     private weak var window: PlayerWindowController?
-    private var shown: [String: AnyHashable] = [:]
     private var shownState: MPNowPlayingPlaybackState = .stopped
+    private var enabled: (on: Bool, steps: Bool)?
 
     init() {
         let center = MPRemoteCommandCenter.shared()
@@ -26,13 +31,16 @@ final class MediaKeys {
         guard let window else { return .noActionableNowPlayingItem }
         log("[\(window.config.name)] 多媒體鍵")
         action(window)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.update() }
+        // The key was meant for Porthole, so what it plays now may be told.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.update(announce: true) }
         return .success
     }
 
-    /// Picks the window the keys go to, and tells the system what it plays. Called often.
-    func update() {
+    /// Picks the window the keys go to, and tells the system when it starts or stops playing.
+    /// Called often; `announce` also tells a new title.
+    func update(announce: Bool = false) {
         let all = windows()
+        let before = window
         // A window keeps the keys while its sound is on, also when they paused it.
         if let current = window, !(all.contains { $0 === current } && current.holdsMediaKeys) {
             window = nil
@@ -41,17 +49,16 @@ final class MediaKeys {
             window = all.first { $0.isAudible && !$0.userPaused && $0.isVisible }
         }
         guard let window else { return release() }
-        let info: [String: AnyHashable] = [
+        let state: MPNowPlayingPlaybackState = window.userPaused ? .paused : .playing
+        setEnabled(true, steps: window.choices.count > 1)
+        guard announce || window !== before || state != shownState else { return }
+        let info: [String: Any] = [
             MPMediaItemPropertyTitle: window.nowPlayingTitle,
             MPMediaItemPropertyArtist: window.config.name.isEmpty ? "Porthole" : window.config.name,
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: window.userPaused ? 0.0 : 1.0,
         ]
-        let state: MPNowPlayingPlaybackState = window.userPaused ? .paused : .playing
-        setEnabled(true, steps: window.choices.count > 1)
-        guard info != shown || state != shownState else { return }
-        if shownState == .stopped { log("[\(window.config.name)] 接收多媒體鍵") }
-        shown = info
+        if shownState == .stopped || window !== before { log("[\(window.config.name)] 接收多媒體鍵") }
         shownState = state
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = info
@@ -61,7 +68,6 @@ final class MediaKeys {
     private func release() {
         guard shownState != .stopped else { return }
         log("多媒體鍵還給其他 app")
-        shown = [:]
         shownState = .stopped
         setEnabled(false, steps: false)
         let center = MPNowPlayingInfoCenter.default()
@@ -70,6 +76,8 @@ final class MediaKeys {
     }
 
     private func setEnabled(_ on: Bool, steps: Bool) {
+        guard enabled?.on != on || enabled?.steps != steps else { return }
+        enabled = (on, steps)
         let center = MPRemoteCommandCenter.shared()
         center.togglePlayPauseCommand.isEnabled = on
         center.playCommand.isEnabled = on
@@ -80,9 +88,10 @@ final class MediaKeys {
 }
 
 extension PlayerWindowController {
-    /// Whether the keys stay with this window: its sound is on and it is playing, or paused by the user.
+    /// Whether the keys stay with this window: shown with its sound on. A stream ending and the
+    /// next one loading does not let go of them, so starting again is not a new start to announce.
     var holdsMediaKeys: Bool {
-        isVisible && !config.muted && (isAudible || userPaused)
+        isVisible && !config.muted
     }
 
     var nowPlayingTitle: String {

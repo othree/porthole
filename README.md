@@ -93,7 +93,7 @@ A shortcut needs ⌘, ⌥ or ⌃, except F1–F20, which may stand alone. Keys a
 
 ### Media keys
 
-The keyboard's play/pause, next and previous keys work on the window that plays with its sound on: play/pause pauses it or plays it again, and next and previous switch streams in a list or channel. The window shows in Control Center's Now Playing meanwhile. While every window is muted, Porthole leaves the keys to other apps.
+The keyboard's play/pause, next and previous keys work on the window that plays with its sound on: play/pause pauses it or plays it again, and next and previous switch streams in a list or channel. The window shows in Control Center's Now Playing meanwhile. While every window is muted, Porthole leaves the keys to other apps. It tells the system it is playing only when a window starts playing with sound, is paused or played, or gets a key press, so a stream moving on by itself does not take the keys back from another app.
 
 ### Schedules
 
