@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var players: [UUID: PlayerWindowController] = [:]
     private var settingsWindow: NSWindow?
     private var settingsModel: SettingsModel?
+    private let mediaKeys = MediaKeys()
     private lazy var debugWindow = DebugWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -156,6 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ProtectClient.shared.networkCameBack()
         }
         ProtectClient.shared.restart()
+        // Play/pause, next and previous keys go to the window playing with sound on.
+        mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.mediaKeys.update() }
         applyHotKeys()
         // Windows come and go with their schedules. Checked often, so a change shows within the minute.
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }

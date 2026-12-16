@@ -91,6 +91,10 @@ They work in any app. These are the defaults; on the General page of the setting
 
 A shortcut needs ⌘, ⌥ or ⌃, except F1–F20, which may stand alone. Keys another app already holds are marked with a warning. Windows put away stop playing, but this is not saved: they come back when the app is restarted.
 
+### Media keys
+
+The keyboard's play/pause, next and previous keys work on the window that plays with its sound on: play/pause pauses it or plays it again, and next and previous switch streams in a list or channel. The window shows in Control Center's Now Playing meanwhile. While every window is muted, Porthole leaves the keys to other apps.
+
 ### Schedules
 
 Each window can be set to show only on some days and between two times (the 顯示 page of the settings), and is hidden, and stopped, the rest of the time. An end before the start runs past midnight: 22:00–07:00 is that night until the next morning.
