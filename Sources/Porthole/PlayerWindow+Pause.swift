@@ -363,9 +363,10 @@ extension PlayerWindowController {
             player?.play()
             return
         case .load:
-            // Loading afresh starts a broadcast at its newest point, and notices one that has ended.
-            log(paused == .broadcast ? "[\(name)] 繼續播放，暫停了 \(Int(pausedFor)) 秒，重新查詢串流" : "[\(name)] 繼續播放")
-            if paused == .broadcast { forgetRememberedStream() }
+            // Loading afresh starts a broadcast at its newest point. The address looked up before
+            // is tried first, as it usually still works for hours; one that has stopped working,
+            // for a broadcast that ended meanwhile, fails or hangs, and that looks it up again.
+            log(paused == .broadcast ? "[\(name)] 繼續播放，暫停了 \(Int(pausedFor)) 秒，重新載入串流" : "[\(name)] 繼續播放")
             return play(current.source)
         case .jumpToLive:
             break
