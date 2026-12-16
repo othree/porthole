@@ -8,16 +8,28 @@ final class NetworkWatch {
     static let shared = NetworkWatch()
     /// Posted on the main thread when the connection comes back after being lost.
     static let cameBack = Notification.Name("PortholeNetworkCameBack")
+    /// Posted on the main thread when the Mac stays online but by another way: another Wi-Fi, a hotspot, a VPN.
+    /// Connections made the old way may be dead without saying so.
+    static let changed = Notification.Name("PortholeNetworkChanged")
 
     private let monitor = NWPathMonitor()
     /// Assumed until the first report, which comes at once.
     private(set) var isOnline = true
     /// PORTHOLE_OFFLINE=from,to pretends there is no network between those seconds, for testing.
     private var pretendOffline = false
+    /// The way out last seen while online: the interface, its addresses and the gateways.
+    private var route: String?
+    private var announceChange: DispatchWorkItem?
+    /// When the way out last changed, so a stream that stalls just after is looked into sooner.
+    private(set) var changedAt: TimeInterval = -.infinity
 
     func start() {
         monitor.pathUpdateHandler = { [weak self] path in
-            DispatchQueue.main.async { self?.update(path.status == .satisfied) }
+            let route = path.status == .satisfied ? Self.route(of: path) : nil
+            DispatchQueue.main.async {
+                self?.update(path.status == .satisfied)
+                self?.noteRoute(route)
+            }
         }
         monitor.start(queue: DispatchQueue(label: "porthole.network"))
         if let times = TestHooks.value("PORTHOLE_OFFLINE")?.split(separator: ",").compactMap({ Double($0) }), times.count == 2 {
@@ -30,6 +42,52 @@ final class NetworkWatch {
                 update(monitor.currentPath.status == .satisfied)
             }
         }
+        // PORTHOLE_NETCHANGE=seconds pretends the network changed then, for testing.
+        if let seconds = TestHooks.value("PORTHOLE_NETCHANGE").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in announce("（測試）") }
+        }
+    }
+
+    /// Notices a different way out. Reports come in bursts while a network is joined, so it waits for them to settle.
+    private func noteRoute(_ new: String?) {
+        guard let new else { return }  // Going offline is told by `update`; the route is compared when back.
+        defer { route = new }
+        guard let old = route, old != new else { return }
+        announceChange?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.announce("") }
+        announceChange = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    private func announce(_ note: String) {
+        changedAt = ProcessInfo.processInfo.systemUptime
+        log("網路換了\(note)，重新連線")
+        NotificationCenter.default.post(name: Self.changed, object: nil)
+    }
+
+    /// The interface used, its addresses and the gateways: what changes when the Mac joins another network.
+    private static func route(of path: NWPath) -> String {
+        guard let interface = path.availableInterfaces.first?.name else { return "" }
+        var addresses: [String] = []
+        var list: UnsafeMutablePointer<ifaddrs>?
+        if getifaddrs(&list) == 0 {
+            var item = list
+            while let entry = item?.pointee {
+                defer { item = entry.ifa_next }
+                guard String(cString: entry.ifa_name) == interface, let address = entry.ifa_addr,
+                      [UInt8(AF_INET), UInt8(AF_INET6)].contains(address.pointee.sa_family) else { continue }
+                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
+                               nil, 0, NI_NUMERICHOST) == 0 {
+                    let text = String(cString: host)
+                    // Temporary IPv6 addresses come and go on their own.
+                    if !text.hasPrefix("fe80"), address.pointee.sa_family == UInt8(AF_INET) { addresses.append(text) }
+                }
+            }
+            freeifaddrs(list)
+        }
+        let gateways = path.gateways.map { "\($0)" }
+        return ([interface] + addresses.sorted() + gateways.sorted()).joined(separator: " ")
     }
 
     private func update(_ online: Bool) {
@@ -60,6 +118,20 @@ extension PlayerWindowController {
         if isYouTube, youtubeMode == .embedded || youtubeMode == .page, YTDLP.shared.locate() != nil { return true }
         if let player, player.timeControlStatus != .playing { return true }
         return false
+    }
+
+    /// Another Wi-Fi, a hotspot or a VPN: a camera's connection was made the old way and may be dead
+    /// without saying so, so it is made again. The system player fetches each piece afresh, so a playing
+    /// YouTube stream is left alone; if it does stall, that is looked into sooner than usual.
+    @objc func networkChanged() {
+        guard panel.isVisible, !isPaused, darkReasons.isEmpty else { return }
+        if case .rtsp = current.source, player == nil {
+            log("[\(config.name)] 網路換了，重新連線攝影機")
+            reconnect()
+        } else if needsRecovery, player?.timeControlStatus != .waitingToPlayAtSpecifiedRate {
+            log("[\(config.name)] 網路換了，重新連線")
+            reconnect()
+        }
     }
 
     @objc func networkCameBack() {
@@ -96,10 +168,12 @@ extension PlayerWindowController {
             let now = ProcessInfo.processInfo.systemUptime
             let since = self.stalledSince ?? now
             self.stalledSince = since
-            guard now - since >= Self.stallLimit else { return }
+            // Just after the network changed, a stall is most likely the old way being dead.
+            let limit = now - NetworkWatch.shared.changedAt < 60 ? 10 : Self.stallLimit
+            guard now - since >= limit else { return }
             self.stalledSince = nil
             guard NetworkWatch.shared.isOnline else { return self.waitForNetwork() }
-            log("[\(self.config.name)] 播放卡住 \(Int(Self.stallLimit)) 秒，重新查詢串流")
+            log("[\(self.config.name)] 播放卡住 \(Int(limit)) 秒，重新查詢串流")
             self.forgetRememberedStream()
             self.play(self.current.source)
         }

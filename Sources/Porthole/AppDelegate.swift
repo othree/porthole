@@ -157,6 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkCameBack()
         }
+        NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
+            ProtectClient.shared.networkChanged()
+        }
         ProtectClient.shared.restart()
         // Play/pause, next and previous keys go to the window playing with sound on.
         mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }

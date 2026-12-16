@@ -241,6 +241,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
             self, selector: #selector(networkCameBack), name: NetworkWatch.cameBack, object: nil
         )
         NotificationCenter.default.addObserver(
+            self, selector: #selector(networkChanged), name: NetworkWatch.changed, object: nil
+        )
+        NotificationCenter.default.addObserver(
             self, selector: #selector(visibilityChanged), name: NSWindow.didChangeOcclusionStateNotification, object: panel
         )
         // Every way the screen stops being looked at, each with the notice that it is over.

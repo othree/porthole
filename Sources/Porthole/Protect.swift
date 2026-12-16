@@ -372,6 +372,14 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         restart()
     }
 
+    /// The event connection was made the old way and may be dead without saying so.
+    func networkChanged() {
+        guard account.isSet, !refused else { return }
+        log("Protect：網路換了，重新連線")
+        retryDelay = 5
+        restart()
+    }
+
     private func receive(on task: URLSessionWebSocketTask, generation: Int) {
         task.receive { [weak self] result in
             DispatchQueue.main.async {

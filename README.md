@@ -129,7 +129,7 @@ With an API key from your UniFi console, Porthole can talk to Protect directly:
 - **Pick a camera.** On a window's Source page, *Add from Protect…* lists the cameras and fills in the camera's high, medium and low stream addresses, turning on any that are off.
 - **React to events.** On the Display page, a window can enlarge (to its hold-to-enlarge size, or 6×3) or flash a coloured frame (red by default) when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
 
-To set it up, create an API key on the console under *Settings › Control Plane › Integrations* (an administrator account is needed; the key is shown only once), then enter the console's address and the key on the General page. Events arrive over the console's WebSocket subscription and reconnect on their own when the network comes back.
+To set it up, create an API key on the console under *Settings › Control Plane › Integrations* (an administrator account is needed; the key is shown only once), then enter the console's address and the key on the General page. Events arrive over the console's WebSocket subscription and reconnect on their own when the network comes back or changes (another Wi-Fi, a phone hotspot, a VPN); camera windows do the same.
 
 ### Double-click actions
 
