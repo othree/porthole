@@ -15,6 +15,7 @@ extension PlayerWindowController {
         let generation = sourceGeneration
         let name = config.name
         stopNative()
+        stopImage()
         current.source = source
         waitingForNetwork = false
         webLoadFailed = false
@@ -125,6 +126,8 @@ extension PlayerWindowController {
             youtubeMode = nil
             videoView.setSoundAvailable(false)
             showWeb().load(URLRequest(url: url))
+        case .image(let url):
+            showImage(url)
         case .invalid:
             log("[\(name)] 網址格式不正確")
             fallthrough

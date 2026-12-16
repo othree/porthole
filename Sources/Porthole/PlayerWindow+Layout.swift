@@ -50,6 +50,7 @@ extension PlayerWindowController {
         let gravity: AVLayerVideoGravity = config.fillMode == .fill ? .resizeAspectFill : .resizeAspect
         stream.displayLayer.videoGravity = gravity
         playerLayer?.videoGravity = gravity
+        stillImage?.fill = config.fillMode == .fill
         // The YouTube page bakes the fill mode into its layout.
         if webView != nil, panel.isVisible {
             startSource()

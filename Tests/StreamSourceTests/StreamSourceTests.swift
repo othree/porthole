@@ -354,3 +354,17 @@ func recognizesYouTubeVideoLinks(text: String) {
     #expect(StreamPlan.parse("just words") == .single(.invalid))
     #expect(!StreamPlan.parse("just words").isValid)
 }
+
+@Test func picturesFromTheWebAndThisMac() {
+    #expect(StreamSource.parse("https://example.com/radar/latest.PNG?t=1") == .image(URL(string: "https://example.com/radar/latest.PNG?t=1")!))
+    #expect(StreamSource.parse("https://example.com/radar/") == .web(URL(string: "https://example.com/radar/")!))
+    #expect(StreamPlan.parse("/Users/me/Pictures/map.jpg") == .single(.image(URL(fileURLWithPath: "/Users/me/Pictures/map.jpg"))))
+    #expect(StreamPlan.parse("~/Pictures/cat.gif") == .single(.image(URL(fileURLWithPath: NSHomeDirectory() + "/Pictures/cat.gif"))))
+    #expect(StreamPlan.parse("file:///tmp/a%20b.heic") == .single(.image(URL(fileURLWithPath: "/tmp/a b.heic"))))
+    // A list file is still a list file.
+    #expect(StreamPlan.parse("/Users/me/list.txt") == .file(URL(fileURLWithPath: "/Users/me/list.txt")))
+    // In a list, pictures sit beside other sources.
+    let lines = StreamPlan.lines(in: "https://example.com/a.webp 地圖\nfile:///tmp/b.png\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    #expect(lines.map(\.kind) == [.image, .image, .youtube])
+    #expect(lines.first?.name == "地圖")
+}

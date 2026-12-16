@@ -255,7 +255,7 @@ extension PlayerWindowController {
     func shouldWaitForScreen(_ source: StreamSource) -> Bool {
         guard !darkReasons.isEmpty else { return false }
         switch source {
-        case .empty, .invalid: return false
+        case .empty, .invalid, .image: return false
         case .youtube: return darkReasons.contains(.asleep) || config.muted
         case .rtsp, .web: return true
         }

@@ -13,7 +13,33 @@ public enum StreamSource: Equatable, Sendable {
     case youtube(embed: URL?, page: URL)
     /// Any other web page, shown as is.
     case web(URL)
+    /// A still or animated picture: a file on this Mac, or an address ending in a picture's file type.
+    case image(URL)
     case invalid
+
+    /// File types taken to be pictures.
+    public static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "avif", "tif", "tiff", "bmp"]
+
+    /// Whether the address names a picture by its file type.
+    public static func isImage(_ url: URL) -> Bool {
+        imageExtensions.contains(url.pathExtension.lowercased())
+    }
+
+    /// A picture on this Mac, written as a path (absolute or starting with "~") or a file:// address.
+    public static func imageFile(_ text: String) -> URL? {
+        let url: URL
+        if text.lowercased().hasPrefix("file://") {
+            guard let file = URL(string: text), file.isFileURL else { return nil }
+            url = file
+        } else if text.hasPrefix("/") {
+            url = URL(fileURLWithPath: text)
+        } else if text.hasPrefix("~/") {
+            url = URL(fileURLWithPath: NSHomeDirectory() + text.dropFirst())
+        } else {
+            return nil
+        }
+        return isImage(url) ? url : nil
+    }
 
     /// Every address of a camera, the one written first leading.
     public var cameraURLs: [URL] {
@@ -24,6 +50,7 @@ public enum StreamSource: Equatable, Sendable {
     public static func parse(_ text: String) -> StreamSource {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
+        if let file = imageFile(trimmed) { return .image(file) }
         // Several camera addresses on one line are the same camera in several resolutions.
         let words = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         if words.count > 1 {
@@ -58,7 +85,7 @@ public enum StreamSource: Equatable, Sendable {
             if let (embed, page) = youtubeURLs(host: host, components: components) {
                 return .youtube(embed: embed, page: page)
             }
-            return .web(url)
+            return isImage(url) ? .image(url) : .web(url)
         default:
             return .invalid
         }

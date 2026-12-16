@@ -1,6 +1,6 @@
 # Porthole
 
-Small, widget-like video windows for the macOS desktop. Each window plays one thing: an RTSP camera (built for UniFi Protect), a YouTube live stream or video, a rotation of several streams, or any web page. Windows look like desktop widgets, snap to the widget grid, and can stay on top.
+Small, widget-like video windows for the macOS desktop. Each window plays one thing: an RTSP camera (built for UniFi Protect), a YouTube live stream or video, a rotation of several streams, a picture, or any web page. Windows look like desktop widgets, snap to the widget grid, and can stay on top.
 
 [繁體中文說明](README.zh-TW.md)
 
@@ -66,6 +66,8 @@ The sidebar lists **一般** (General) and each window. A window has three pages
 | A YouTube channel (`youtube.com/@handle`, `/channel/UC…`) | Every live stream the channel has on air; one plays, the picker offers the rest. Needs yt-dlp. |
 | Several lines, one address each | A list. Any of the above can be mixed, channels included. Text after an address is its name. |
 | A path to a `.txt` or `.md` file | The same list, read from the file. Markdown bullets and `[name](url)` links are understood; headings are skipped. |
+| An address ending in a picture's file type (`.jpg`, `.png`, `.gif`, `.heic`, `.webp`…) | The picture. Animated GIFs play. It is fetched again every 5 minutes by default, set per window on the Display page. |
+| A path to a picture on this Mac (`/…`, `~/…` or `file://…`) | The picture, read again whenever the file changes. |
 | Any other `https://` address | The page, shown as it is. |
 
 In a channel or list window, the next stream starts when the current one ends, wrapping round to the first. Broadcasts that are over are skipped. Channel listings are refreshed every 10 minutes and kept between launches.

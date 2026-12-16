@@ -19,7 +19,7 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
     public var url: URL? {
         switch source {
         case .youtube(_, let page): page
-        case .web(let url), .rtsp(let url, _): url
+        case .web(let url), .rtsp(let url, _), .image(let url): url
         case .empty, .invalid: nil
         }
     }
@@ -31,6 +31,7 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
 
     /// The cover image, for YouTube videos.
     public var thumbnail: URL? {
+        if case .image(let url) = source { return url }
         guard case .youtube(_, let page) = source,
               let video = URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value
         else { return nil }

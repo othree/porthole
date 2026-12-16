@@ -46,9 +46,24 @@ final class SettingsModel: ObservableObject {
         case .single(.rtsp): "video"
         case .single(.youtube): "play.rectangle"
         case .single(.web): "globe"
+        case .single(.image): "photo"
         case .channel: "dot.radiowaves.left.and.right"
         case .list, .file: "list.bullet.rectangle"
         case .single: "rectangle.dashed"
+        }
+    }
+
+    /// Whether the window's address has a picture from the web, which the refresh setting is for.
+    func showsWebImage(_ id: UUID) -> Bool {
+        func web(_ source: StreamSource) -> Bool {
+            if case .image(let url) = source { return !url.isFileURL }
+            return false
+        }
+        switch StreamPlan.parse(store.url(for: id)) {
+        case .single(let source): return web(source)
+        case .list(let entries): return entries.contains { web($0.source) }
+        case .file: return true
+        case .channel: return false
         }
     }
 
@@ -717,6 +732,7 @@ struct SettingsView: View {
             case .youtube: "YouTube"
             case .channel: "YouTube 頻道"
             case .web: "網頁"
+            case .image: "圖片"
             case .file: "清單檔案"
             case .invalid: ""
             }
@@ -732,7 +748,7 @@ struct SettingsView: View {
             }
             parts.append("攝影機 \(cameras.count)" + (several.isEmpty ? "" : "（\(several.joined(separator: "、"))）"))
         }
-        for (kind, title) in [(StreamPlan.Line.Kind.youtube, "YouTube"), (.channel, "YouTube 頻道"), (.web, "網頁")] {
+        for (kind, title) in [(StreamPlan.Line.Kind.youtube, "YouTube"), (.channel, "YouTube 頻道"), (.web, "網頁"), (.image, "圖片")] {
             let count = lines.filter { $0.kind == kind }.count
             if count > 0 { parts.append("\(title) \(count)") }
         }
@@ -922,6 +938,7 @@ struct SettingsView: View {
             攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
             網頁：任何 https:// 網址。
+            圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。
             清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
             """)
             caption("名稱和網址要按「儲存並連線」才會生效。")
@@ -1001,6 +1018,12 @@ struct SettingsView: View {
                         ForEach(CameraDetail.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .help("攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的")
+                    if model.showsWebImage(id) {
+                        Picker("網路圖片更新", selection: model.binding(id, \.imageRefresh)) {
+                            ForEach(ImageRefresh.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .help("網路上的圖片多久重新抓一次。本機圖片檔案有變動時會自動重新讀取")
+                    }
                 }
                 Section("時段") {
                     Toggle("只在指定時段顯示或播放", isOn: Binding(

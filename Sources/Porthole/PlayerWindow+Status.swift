@@ -89,6 +89,9 @@ extension PlayerWindowController {
             return String(format: "%@：YouTube（系統播放器）· %d×%d · %.2f Mbps",
                           config.name, Int(size.width), Int(size.height), mbps)
         case .web(let url): return "\(config.name)：網頁 \(url.host ?? "")"
+        case .image(let url):
+            let size = stillImage?.image.map { " · \(Int($0.size.width))×\(Int($0.size.height))" } ?? ""
+            return "\(config.name)：圖片 \(url.isFileURL ? url.lastPathComponent : url.host ?? "")\(size)"
         default: return stream.summary()
         }
     }

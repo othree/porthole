@@ -49,7 +49,7 @@ public enum StreamPlan: Equatable, Sendable {
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
         guard let first = lines.first else { return .single(.empty) }
         if lines.count == 1 {
-            if let file = fileURL(first) { return .file(file) }
+            if let file = fileURL(first), StreamSource.imageFile(first) == nil { return .file(file) }
             if let channel = channel(first) { return .channel(channel) }
             let source = StreamSource.parse(first)
             // A name after the address, as in a list, is allowed and ignored: the window has its own.
@@ -69,7 +69,7 @@ public enum StreamPlan: Equatable, Sendable {
         public enum Kind: Equatable, Sendable {
             /// A camera, with the number of addresses given for it.
             case camera(qualities: Int)
-            case youtube, channel, web, file, invalid
+            case youtube, channel, web, image, file, invalid
         }
 
         /// The line's number in the text, counted from 1, empty lines and comments included.
@@ -88,6 +88,7 @@ public enum StreamPlan: Equatable, Sendable {
             case .rtsp: .camera(qualities: source.cameraURLs.count)
             case .youtube: .youtube
             case .web: .web
+            case .image: .image
             case .empty, .invalid: .invalid
             }
         }

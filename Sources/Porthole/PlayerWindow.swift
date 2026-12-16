@@ -132,6 +132,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var webRetry: DispatchWorkItem?
     /// Behind another app's full-screen window for now, though kept on top otherwise.
     var steppedAside = false
+    /// The picture shown, for a picture source, and keeping it up to date.
+    var stillImage: StillImageView?
+    var imageTimer: Timer?
+    /// When the picture's file was last changed, as read; when the picture was last asked for.
+    var imageStamp: Date?
+    var imageLoadedAt: TimeInterval?
     /// Whether the sound was on at the last change, to tell when it comes on.
     var soundWasOn = false
     /// Posted, with the window, when its sound is turned on.
@@ -313,6 +319,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         endZoom(animated: false)
         endFlash()
         webRetry?.cancel()
+        imageTimer?.invalidate()
+        imageTimer = nil
         panel.orderOut(nil)
         sourceGeneration += 1
         listTimer?.invalidate()
@@ -392,6 +400,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         endZoom(animated: false)
         endFlash()
         webRetry?.cancel()
+        stopImage()
         sourceGeneration += 1
         listGeneration += 1
         listTimer?.invalidate()

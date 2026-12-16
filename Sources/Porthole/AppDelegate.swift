@@ -283,6 +283,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
+        // PORTHOLE_WINDOW_SNAPSHOT=folder:seconds,seconds draws each window into a picture then, which works with the screen off.
+        if let value = TestHooks.value("PORTHOLE_WINDOW_SNAPSHOT"), let colon = value.lastIndex(of: ":") {
+            let folder = String(value[..<colon])
+            for seconds in value[value.index(after: colon)...].split(separator: ",").compactMap({ Double($0) }) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
+                    for (index, player) in settings.windows.compactMap({ players[$0.id] }).enumerated() {
+                        guard let view = player.panel.contentView,
+                              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        let path = "\(folder)/window\(index + 1)-\(Int(seconds)).png"
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                    }
+                    log("視窗的圖存到 \(folder)（\(Int(seconds)) 秒）")
+                }
+            }
+        }
         // `Porthole --picker` opens every window's stream picker after a moment, for screenshots.
         if TestHooks.flag("--picker") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in

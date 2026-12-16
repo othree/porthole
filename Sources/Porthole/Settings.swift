@@ -103,6 +103,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     /// Holding the mouse button down on the window shows it this large until the button is let go.
     var holdZoom: HoldZoom = .large
     var cameraDetail: CameraDetail = .auto
+    /// How often a picture from the web is fetched again.
+    var imageRefresh: ImageRefresh = .fiveMinutes
     /// The screen the window was last on.
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
@@ -141,6 +143,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         showInfo = try values.decodeIfPresent(Bool.self, forKey: .showInfo) ?? false
         holdZoom = (try? values.decodeIfPresent(HoldZoom.self, forKey: .holdZoom)) ?? .large
         cameraDetail = (try? values.decodeIfPresent(CameraDetail.self, forKey: .cameraDetail)) ?? .auto
+        imageRefresh = (try? values.decodeIfPresent(ImageRefresh.self, forKey: .imageRefresh)) ?? .fiveMinutes
         paused = try values.decodeIfPresent(Bool.self, forKey: .paused) ?? false
         allDesktops = try values.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? true
         level = try values.decodeIfPresent(WindowLevelMode.self, forKey: .level) ?? .floating

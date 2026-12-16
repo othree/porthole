@@ -133,6 +133,7 @@ private struct StreamCard: View {
         switch choice.source {
         case .rtsp: "video"
         case .web: "globe"
+        case .image: "photo"
         default: "play.rectangle"
         }
     }
