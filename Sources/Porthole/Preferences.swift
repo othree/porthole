@@ -29,6 +29,12 @@ enum Preferences {
         set { store.set(newValue, forKey: "pauseWhenHidden") }
     }
 
+    /// Turning one window's sound on mutes the others.
+    static var oneSoundAtATime: Bool {
+        get { store.object(forKey: "oneSoundAtATime") as? Bool ?? true }
+        set { store.set(newValue, forKey: "oneSoundAtATime") }
+    }
+
     /// Windows kept on top step behind another app's full-screen window.
     static var yieldToFullScreen: Bool {
         get { store.object(forKey: "yieldToFullScreen") as? Bool ?? true }

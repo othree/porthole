@@ -55,6 +55,11 @@ extension PlayerWindowController {
     func soundSettingsChanged() {
         applyVolume()
         soundChangedWhileHidden()
+        let on = !config.muted
+        defer { soundWasOn = on }
+        if on, !soundWasOn {
+            NotificationCenter.default.post(name: Self.soundTurnedOn, object: self)
+        }
     }
 
     /// Applies the saved volume to whatever is playing, and shows it on the window's control.

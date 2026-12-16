@@ -313,6 +313,11 @@ final class SettingsStore {
         set { Preferences.pauseWhenHidden = newValue }
     }
 
+    var oneSoundAtATime: Bool {
+        get { Preferences.oneSoundAtATime }
+        set { Preferences.oneSoundAtATime = newValue }
+    }
+
     var yieldToFullScreen: Bool {
         get { Preferences.yieldToFullScreen }
         set { Preferences.yieldToFullScreen = newValue }

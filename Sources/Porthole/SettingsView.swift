@@ -784,6 +784,7 @@ struct SettingsView: View {
             Section {
                 Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
                 Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
+                Toggle("同時只讓一個視窗有聲音", isOn: model.generalBinding(\.oneSoundAtATime))
                 Toggle("別的 app 全螢幕時，置頂視窗退到後面", isOn: model.generalBinding(\.yieldToFullScreen) {
                     model.fullScreenOptionChanged()
                 })
@@ -794,6 +795,7 @@ struct SettingsView: View {
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
                 全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
+                打開一個視窗的聲音時，其他視窗會自動靜音。
                 """)
             }
             Section {

@@ -88,7 +88,7 @@ extension ShowSchedule {
 /// The window is named by its name, as in the menu, or by its id; no name, or `all`, means every window.
 struct RemoteCommand: Equatable {
     enum Action: String {
-        case show, hide, toggle, pause, resume, zoom, unzoom, reconnect, cameras
+        case show, hide, toggle, pause, resume, zoom, unzoom, reconnect, mute, unmute, cameras
     }
 
     enum Target: Equatable {

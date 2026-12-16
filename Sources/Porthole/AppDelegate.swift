@@ -157,6 +157,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkCameBack()
         }
+        // Turning one window's sound on mutes the others, so two broadcasts do not play over each other.
+        NotificationCenter.default.addObserver(forName: PlayerWindowController.soundTurnedOn, object: nil, queue: .main) { [weak self] note in
+            guard let self, self.settings.oneSoundAtATime, let source = note.object as? PlayerWindowController else { return }
+            for player in self.players.values where player !== source && !player.config.muted {
+                self.settings.update(player.id) { $0.muted = true }
+                player.soundSettingsChanged()
+                log("[\(player.config.name)] 「\(source.config.name)」開了聲音，改成靜音")
+            }
+        }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkChanged()
         }
@@ -881,6 +890,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets.forEach { $0.endZoom() }
         case .reconnect:
             targets.forEach { $0.reconnect() }
+        case .mute:
+            targets.filter { !$0.config.muted }.forEach { $0.toggleMute() }
+        case .unmute:
+            targets.filter { $0.config.muted }.forEach { $0.toggleMute() }
         case .cameras:
             switch command.cameraAction {
             case .hide: setCamerasConcealed(true)
