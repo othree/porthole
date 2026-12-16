@@ -118,7 +118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = trayIcon()
-        statusItem.button?.toolTip = "Porthole"
+        // No tooltip: the icon changes while streams load, and AppKit can then leave the
+        // tooltip stuck on screen, away from the menu bar.
+        statusItem.button?.setAccessibilityLabel("Porthole")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
