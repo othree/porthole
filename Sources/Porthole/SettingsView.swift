@@ -1187,27 +1187,44 @@ struct SettingsView: View {
 
     private func mouse(index: Int, id: UUID) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Form {
-                Section {
-                    mousePicker(.click, id: id, \.onClick)
-                    mousePicker(.doubleClick, id: id, \.onDoubleClick)
-                    mousePicker(.hold, id: id, \.onHold)
-                    if model.binding(id, \.onHold).wrappedValue == .zoom {
-                        Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
-                            ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
-                        }
-                    }
-                } footer: {
-                    caption(L("""
-                    單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
-                    長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
-                    這三項改了立刻生效。
-                    """))
-                }
+            if model.configs[id] == nil {
+                Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 8)
+            } else {
+                mouseActions(id: id)
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 320 : 280)
+            openSettings(index: index)
+        }
+    }
+
+    private func mouseActions(id: UUID) -> some View {
+        Form {
+            Section {
+                mousePicker(.click, id: id, \.onClick)
+                mousePicker(.doubleClick, id: id, \.onDoubleClick)
+                mousePicker(.hold, id: id, \.onHold)
+                if model.binding(id, \.onHold).wrappedValue == .zoom {
+                    Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
+                        ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
+                    }
+                }
+            } footer: {
+                caption(L("""
+                單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
+                長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
+                這三項改了立刻生效。
+                """))
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 320 : 280)
+    }
+
+    /// What "open" opens. Kept with the other unsaved edits, so it is there for new windows too.
+    private func openSettings(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(L("「開啟 app、網址或檔案」開啟的項目"))
                 .font(.headline)
             HStack(spacing: 8) {

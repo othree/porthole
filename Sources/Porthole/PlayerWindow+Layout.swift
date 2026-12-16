@@ -265,10 +265,10 @@ extension PlayerWindowController {
     func dragEnded() -> Bool {
         overlay.hide()
         dragStart = nil
-        // Letting go of a held window is neither a click nor a move.
-        if endHold() { return true }
-        guard dragMoved else { return false }
-        savePosition()
-        return true
+        // Letting go of a held window is not a click. A hold that did not enlarge the window
+        // may be followed by a drag, whose place is kept.
+        let held = endHold()
+        if dragMoved { savePosition() }
+        return held || dragMoved
     }
 }

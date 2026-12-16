@@ -175,7 +175,7 @@ extension DoubleClickAction {
             DispatchQueue.main.async {
                 if process.terminationStatus == 0 {
                     running.activate()
-                    log(String(format: LFormat("雙擊：%.2f 秒交給 %@"), seconds, running.localizedName ?? L("瀏覽器")))
+                    log(String(format: LFormat("開啟：%.2f 秒交給 %@"), seconds, running.localizedName ?? L("瀏覽器")))
                 } else if process.terminationReason == .exit {
                     onError(L("瀏覽器沒有接手（結束碼 %@）", process.terminationStatus))
                 }
