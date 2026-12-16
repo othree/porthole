@@ -15,7 +15,7 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 - **Channels and lists**: give a window a YouTube channel and it plays whatever the channel has on air; give it a list (typed in, or a `.txt`/`.md` file) and it rotates through it. A picker window with cover images switches between streams.
 - **Widget look**: rounded, borderless windows in the four widget sizes, snapping to the same grid macOS lays desktop widgets on.
 - **Quiet by default**: windows start muted and pause themselves when they cannot be seen; while the screen is off, locked or showing the screen saver, every window without sound pauses. Turning one window's sound on mutes the others (a setting turns this off). Windows kept on top step behind a video or app played full screen on the same screen, and come back when it ends. YouTube is played at a resolution no larger than the window needs, and a camera with several streams is played from the smallest one that is enough.
-- **Hold to enlarge**: hold the mouse button on a window and it grows for a closer look (4×2, 6×3, 8×4 or off, per window), going back when the button is let go.
+- **Click, double-click and hold do what you choose**, per window: play/pause, sound on/off, next stream, reconnect, fill or fit, the stream picker, or opening an app or address. A hold can also enlarge the window (4×2, 6×3, 8×4) or play its sound while the button is down. By default a hold enlarges, a double-click opens and a click does nothing.
 - **Quick to start**: each window's last picture is kept on quitting and shown while the next launch connects; a YouTube stream address, once looked up, is reused until it expires.
 - **UniFi Protect**: with an API key, pick cameras from the console, and have a window enlarge or flash when its camera sees a doorbell ring, a person or a vehicle.
 - **Menu bar app**: no Dock icon. The menu shows each window's state, total traffic split into local network and internet, and the app's CPU, GPU and memory use.
@@ -54,7 +54,7 @@ The sidebar lists **一般** (General) and each window. A window has three pages
 | --- | --- | --- |
 | 來源 (Source) | name and address | on **儲存並連線** (Save and connect) |
 | 顯示 (Display) | shown or hidden, size, fill mode, window level, all desktops, stream details, volume | at once |
-| 雙擊 (Double-click) | what a double-click on the window opens | on Save and connect |
+| 滑鼠 (Mouse) | what a click, a double-click and a hold do; what "open" opens | the three actions at once; what to open on Save and connect |
 
 ### What the address can be
 
@@ -77,7 +77,7 @@ In a channel or list window, the next stream starts when the current one ends, w
 - **Move**: drag the window. It snaps to the widget grid; hold ⌘ to place it freely.
 - **Pause**: the round button at the top left, shown while the pointer is over the window. Playing again jumps to the newest point of a live stream. A paused window stays paused across restarts and shows the picture it was paused on.
 - **Volume** (YouTube): the speaker at the top right mutes; resting on it opens a slider. Scrolling over the window changes the volume too.
-- **Double-click**: opens the stream picker in a channel or list window, or the video's page in a YouTube window, unless the window has its own double-click action.
+- **Click, double-click, hold**: as set on the Mouse page. By default a double-click opens: the stream picker in a channel or list window, the video's page in a YouTube window, or whatever the window is set to open. When both a click and a double-click have actions, a click waits for the system's double-click interval before it runs.
 - **Right-click**: everything else for that window.
 - **Menu bar**: the same per-window menus, plus pause all and resume all, putting windows away for now, settings and the debug log.
 
@@ -114,7 +114,7 @@ Other apps and scripts can control windows with `porthole://` addresses, such as
 | --- | --- |
 | `porthole://show/name`, `hide/name`, `toggle/name` | Show, hide or toggle, as in the menu |
 | `porthole://pause/name`, `resume/name` | Pause, resume |
-| `porthole://zoom/name?size=8x4&seconds=15` | Show it larger for a while. Sizes are `4x2`, `6x3` and `8x4`; by default the window's hold-to-enlarge size, for 10 seconds |
+| `porthole://zoom/name?size=8x4&seconds=15` | Show it larger for a while. Sizes are `4x2`, `6x3` and `8x4`; by default the window's enlarge size, for 10 seconds |
 | `porthole://unzoom/name`, `reconnect/name` | Back to size early, reconnect |
 | `porthole://mute/name`, `unmute/name` | Mute, turn the sound on (`all` for every window) |
 | `porthole://cameras/hide`, `cameras/show`, `cameras/toggle` | Put camera windows away for now, or bring them back |
@@ -130,13 +130,13 @@ Windows that cannot be seen (on another desktop, or fully covered) pause after 3
 With an API key from your UniFi console, Porthole can talk to Protect directly:
 
 - **Pick a camera.** On a window's Source page, *Add from Protect…* lists the cameras and fills in the camera's high, medium and low stream addresses, turning on any that are off.
-- **React to events.** On the Display page, a window can enlarge (to its hold-to-enlarge size, or 6×3) or flash a coloured frame (red by default) when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
+- **React to events.** On the Display page, a window can enlarge (to its enlarge size) or flash a coloured frame (red by default) when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
 
 To set it up, create an API key on the console under *Settings › Control Plane › Integrations* (an administrator account is needed; the key is shown only once), then enter the console's address and the key on the General page. Events arrive over the console's WebSocket subscription and reconnect on their own when the network comes back or changes (another Wi-Fi, a phone hotspot, a VPN); camera windows do the same.
 
-### Double-click actions
+### Open actions
 
-A window can open something of your choice on double-click: an app, an address or file in a chosen app, or an app with launch arguments. For Chrome, Edge, Brave, Vivaldi and Chromium a profile can be chosen. macOS does not let one app read another's data, so the profile list is read from the browser's `Local State` file once, after you pick that file in an open panel; the profile's folder name can also be typed in.
+When a click, double-click or hold is set to "open", it opens something of your choice: an app, an address or file in a chosen app, or an app with launch arguments. For Chrome, Edge, Brave, Vivaldi and Chromium a profile can be chosen. macOS does not let one app read another's data, so the profile list is read from the browser's `Local State` file once, after you pick that file in an open panel; the profile's folder name can also be typed in.
 
 ## YouTube and yt-dlp
 

@@ -1,0 +1,137 @@
+import AppKit
+
+/// The three ways of using the mouse on a window that can each be given an action.
+enum MouseGesture: CaseIterable {
+    case click, doubleClick, hold
+
+    var title: String {
+        switch self {
+        case .click: "單擊"
+        case .doubleClick: "雙擊"
+        case .hold: "長按"
+        }
+    }
+}
+
+/// What a click, a double-click or a hold on a window does.
+enum MouseAction: String, Codable, CaseIterable {
+    case none
+    /// Opens an app, a URL or a file as set up on the mouse page; with nothing set up,
+    /// a list opens its picker and a YouTube window its page.
+    case open
+    case picker
+    /// While held: shows the window larger.
+    case zoom
+    /// While held: plays the sound without changing the window's mute setting.
+    case listen
+    case pause
+    case sound
+    case next
+    case reconnect
+    case fill
+
+    var title: String {
+        switch self {
+        case .none: "不做事"
+        case .open: "開啟 app、網址或檔案"
+        case .picker: "開選台視窗"
+        case .zoom: "暫時放大"
+        case .listen: "按住時聽聲音"
+        case .pause: "播放／暫停"
+        case .sound: "聲音開／關"
+        case .next: "下一個串流"
+        case .reconnect: "重新連線"
+        case .fill: "切換填滿／完整顯示"
+        }
+    }
+
+    /// Zooming and listening last as long as the button is down, so only a hold can do them.
+    static func choices(for gesture: MouseGesture) -> [MouseAction] {
+        allCases.filter { gesture == .hold || ($0 != .zoom && $0 != .listen) }
+    }
+}
+
+// MARK: - Carrying out a mouse action
+
+extension PlayerWindowController {
+    /// A press let go without moving the window. A single click waits until it cannot be the
+    /// start of a double-click, but only when a double-click does something.
+    func clicked(count: Int) {
+        let config = config
+        switch count {
+        case 1:
+            guard config.onClick != .none else { return }
+            pendingClick?.cancel()
+            guard config.onDoubleClick != .none else { return perform(config.onClick, for: .click) }
+            let work = DispatchWorkItem { [weak self] in
+                self?.pendingClick = nil
+                self?.perform(config.onClick, for: .click)
+            }
+            pendingClick = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
+        case 2:
+            pendingClick?.cancel()
+            pendingClick = nil
+            perform(config.onDoubleClick, for: .doubleClick)
+        default:
+            break
+        }
+    }
+
+    /// The button has been down, without moving, long enough to count as a hold.
+    func beginHold() {
+        zoomTimer = nil
+        guard dragStart != nil, !dragMoved, frameBeforeZoom == nil else { return }
+        holdActive = true
+        let action = config.onHold
+        if action == .zoom || action == .listen { log("[\(config.name)] 長按：\(action.title)") }
+        switch action {
+        case .zoom: enlarge(to: (config.holdZoom == .off ? HoldZoom.large : config.holdZoom).cells ?? (6, 3))
+        case .listen: setListening(true)
+        default: perform(action, for: .hold)
+        }
+    }
+
+    /// The button came up after a hold. Returns whether there was one, so the release is not also a click.
+    func endHold() -> Bool {
+        zoomTimer?.cancel()
+        zoomTimer = nil
+        let zoomed = endZoom()
+        if listening { setListening(false) }
+        defer { holdActive = false }
+        return holdActive || zoomed
+    }
+
+    func perform(_ action: MouseAction, for gesture: MouseGesture) {
+        guard action != .none else { return }
+        log("[\(config.name)] \(gesture.title)：\(action.title)")
+        switch action {
+        case .none, .zoom, .listen:
+            break
+        case .open:
+            openAction()
+        case .picker:
+            if hasChoices { showPicker() } else { log("[\(config.name)] 只有一個串流，沒有選台可開") }
+        case .pause:
+            togglePause()
+        case .sound:
+            guard hasSound else { return log("[\(config.name)] 這個視窗沒有聲音") }
+            toggleMute()
+            videoView.volumeControl.showBriefly()
+        case .next:
+            if choices.count > 1 { step(by: 1) } else { log("[\(config.name)] 只有一個串流，沒有下一個") }
+        case .reconnect:
+            reconnect()
+        case .fill:
+            settings.update(id) { $0.fillMode = $0.fillMode == .fill ? .fit : .fill }
+            applyFillMode()
+        }
+    }
+
+    /// Plays the sound while the button is held, without touching the saved mute setting.
+    func setListening(_ on: Bool) {
+        guard hasSound || !on else { return }
+        listening = on
+        applyVolume()
+    }
+}

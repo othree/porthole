@@ -48,6 +48,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var dragMoved = false
     /// Waiting to see whether a press is a hold.
     var zoomTimer: DispatchWorkItem?
+    /// A hold's action ran during the current press.
+    var holdActive = false
+    /// A single click waiting to see whether a second one follows.
+    var pendingClick: DispatchWorkItem?
+    /// The sound plays while the button is held, whatever the mute setting.
+    var listening = false
     /// While the window is shown larger: the frame to go back to.
     var frameBeforeZoom: CGRect? {
         didSet {
@@ -453,7 +459,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         return action
     }
 
-    func doubleClicked() {
+    func openAction() {
         let config = config
         // A window with several streams opens the picker, unless the user set up something else.
         if hasChoices, config.doubleClick.isEmpty {
@@ -463,19 +469,19 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         guard !action.isEmpty else { return }
         if action.confirm == true {
             let alert = NSAlert()
-            alert.messageText = "要執行「\(config.name)」的雙擊動作嗎？"
+            alert.messageText = "要開啟「\(config.name)」設定的項目嗎？"
             alert.informativeText = action.explanation
             alert.addButton(withTitle: "執行")
             alert.addButton(withTitle: "取消")
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertFirstButtonReturn else {
-                log("[\(config.name)] 雙擊：使用者取消")
+                log("[\(config.name)] 開啟：使用者取消")
                 return
             }
         }
-        log("[\(config.name)] 雙擊：\(action.summary)")
+        log("[\(config.name)] 開啟：\(action.summary)")
         action.run { message in
-            log("[\(config.name)] 雙擊動作失敗：\(message)")
+            log("[\(config.name)] 開啟失敗：\(message)")
         }
     }
 

@@ -65,11 +65,12 @@ extension PlayerWindowController {
     /// Applies the saved volume to whatever is playing, and shows it on the window's control.
     func applyVolume() {
         let config = config
-        let volume = config.effectiveVolume
+        let muted = config.muted && !listening
+        let volume = muted ? 0 : config.volume
         videoView.volumeControl.update(volume: config.volume, muted: config.muted)
         videoView.setSoundAvailable(hasSound)
         player?.volume = Float(config.volume)
-        player?.isMuted = config.muted
+        player?.isMuted = muted
         guard youtubeMode == .embedded, webView != nil else { return }
         let commands = volume == 0
             ? #"[["mute",[]]]"#

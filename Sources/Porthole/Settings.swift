@@ -55,6 +55,9 @@ enum CameraDetail: String, Codable, CaseIterable {
 enum HoldZoom: String, Codable, CaseIterable {
     case off, medium, large, huge
 
+    /// The sizes to choose from; "off" is only read from older settings.
+    static let sizes: [HoldZoom] = [.medium, .large, .huge]
+
     /// The cells the enlarged window covers. Nil when holding does nothing.
     var cells: (columns: Int, rows: Int)? {
         switch self {
@@ -109,8 +112,12 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
     var positions: [String: StickyPosition] = [:]
-    /// What a double-click on the window opens.
+    /// What "open" opens, for whichever of the mouse actions is set to it.
     var doubleClick = DoubleClickAction()
+    /// What a click, a double-click and a hold do.
+    var onClick: MouseAction = .none
+    var onDoubleClick: MouseAction = .open
+    var onHold: MouseAction = .zoom
     /// Sound volume from 0 to 1, used while not muted. Only YouTube has sound so far.
     var volume: Double = 0.5
     /// Windows start silent.
@@ -151,6 +158,11 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         lastScreenID = try values.decodeIfPresent(String.self, forKey: .lastScreenID)
         positions = try values.decodeIfPresent([String: StickyPosition].self, forKey: .positions) ?? [:]
         doubleClick = try values.decodeIfPresent(DoubleClickAction.self, forKey: .doubleClick) ?? DoubleClickAction()
+        onClick = (try? values.decodeIfPresent(MouseAction.self, forKey: .onClick)) ?? .none
+        onDoubleClick = (try? values.decodeIfPresent(MouseAction.self, forKey: .onDoubleClick)) ?? .open
+        // Before holding could do other things, a hold zoom size of "off" meant holding did nothing.
+        onHold = (try? values.decodeIfPresent(MouseAction.self, forKey: .onHold)) ?? (holdZoom == .off ? .none : .zoom)
+        if holdZoom == .off { holdZoom = .large }
         volume = try values.decodeIfPresent(Double.self, forKey: .volume) ?? 0.5
         // Settings from before there was a mute switch used a volume of zero for silence.
         muted = try values.decodeIfPresent(Bool.self, forKey: .muted) ?? (volume == 0)

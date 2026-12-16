@@ -88,7 +88,7 @@ extension SettingsModel {
         }
         let action = reaction.action == .zoom ? "放大" : "閃\(reaction.color.title)框"
         let what = reaction.kinds.isEmpty ? "（沒選任何事件）" : ProtectEventKind.allCases.filter(reaction.kinds.contains).map(\.title).joined(separator: "、")
-        let size = reaction.action == .zoom ? "放大的尺寸照「按住放大」的設定，關閉時用 6×3。" : ""
+        let size = reaction.action == .zoom ? "放大的尺寸照「滑鼠」頁的放大尺寸。" : ""
         return "\(camera.title) 偵測到\(what)時，視窗\(action) \(reaction.seconds) 秒。\(size)"
     }
 }

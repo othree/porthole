@@ -166,9 +166,10 @@ extension PlayerWindowController {
         // One left over from a press whose release never arrived.
         zoomTimer?.cancel()
         zoomTimer = nil
-        guard config.holdZoom != .off else { return }
+        holdActive = false
+        guard config.onHold != .none else { return }
         // A press that stays put this long is a hold, not the start of a click or a drag.
-        let timer = DispatchWorkItem { [weak self] in self?.beginZoom() }
+        let timer = DispatchWorkItem { [weak self] in self?.beginHold() }
         zoomTimer = timer
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdDelay, execute: timer)
     }
@@ -177,14 +178,6 @@ extension PlayerWindowController {
 
     static let holdDelay: TimeInterval = 0.3
     static let zoomEnded = Notification.Name("PortholeZoomEnded")
-
-    /// Shows the window larger, over whatever is around it, until the button is let go.
-    func beginZoom() {
-        zoomTimer = nil
-        guard frameBeforeZoom == nil, dragStart != nil, !dragMoved,
-              let cells = config.holdZoom.cells else { return }
-        enlarge(to: cells)
-    }
 
     func enlarge(to cells: (columns: Int, rows: Int)) {
         guard let screen = currentScreen() else { return }
@@ -273,7 +266,7 @@ extension PlayerWindowController {
         overlay.hide()
         dragStart = nil
         // Letting go of a held window is neither a click nor a move.
-        if endZoom() { return true }
+        if endHold() { return true }
         guard dragMoved else { return false }
         savePosition()
         return true

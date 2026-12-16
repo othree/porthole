@@ -19,7 +19,7 @@ final class SettingsModel: ObservableObject {
     @Published var message = ""
     /// Showing the general page rather than a window.
     @Published var showGeneral = false
-    enum Tab { case source, display, doubleClick }
+    enum Tab { case source, display, mouse }
     @Published var tab = Tab.source
     /// The saved settings of each window, for the options that take effect at once.
     @Published private(set) var configs: [UUID: WindowConfig] = [:]
@@ -526,7 +526,7 @@ struct SettingsView: View {
                     .keyboardShortcut(.defaultAction)
                     // Only the name, address and double-click action wait for this button.
                     .disabled(!model.hasUnsavedChanges)
-                    .help(model.hasUnsavedChanges ? "儲存名稱、網址和雙擊動作的修改" : "沒有需要儲存的修改。「一般」和「顯示」頁的選項會立刻生效")
+                    .help(model.hasUnsavedChanges ? "儲存名稱、網址和開啟項目的修改" : "沒有需要儲存的修改。「一般」「顯示」頁的選項和滑鼠動作會立刻生效")
             }
             .padding(12)
         }
@@ -616,7 +616,7 @@ struct SettingsView: View {
                 Picker("", selection: $model.tab) {
                     Text("來源").tag(SettingsModel.Tab.source)
                     Text("顯示").tag(SettingsModel.Tab.display)
-                    Text("雙擊").tag(SettingsModel.Tab.doubleClick)
+                    Text("滑鼠").tag(SettingsModel.Tab.mouse)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -628,7 +628,7 @@ struct SettingsView: View {
                     switch model.tab {
                     case .source: source(index: index, id: id)
                     case .display: display(id: id)
-                    case .doubleClick: doubleClick(index: index)
+                    case .mouse: mouse(index: index, id: id)
                     }
                 }
                 .padding(16)
@@ -1014,10 +1014,6 @@ struct SettingsView: View {
                     }
                     Toggle("顯示在所有桌面", isOn: model.binding(id, \.allDesktops))
                     Toggle("顯示串流資訊", isOn: model.binding(id, \.showInfo))
-                    Picker("按住放大", selection: model.binding(id, \.holdZoom)) {
-                        ForEach(HoldZoom.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .help("按住滑鼠不放，視窗會暫時放大成這個尺寸，放開就復原")
                     Picker("攝影機畫質", selection: model.binding(id, \.cameraDetail)) {
                         ForEach(CameraDetail.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -1161,9 +1157,30 @@ struct SettingsView: View {
         }
     }
 
-    private func doubleClick(index: Int) -> some View {
+    private func mouse(index: Int, id: UUID) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("雙擊視窗時")
+            Form {
+                Section {
+                    mousePicker(.click, id: id, \.onClick)
+                    mousePicker(.doubleClick, id: id, \.onDoubleClick)
+                    mousePicker(.hold, id: id, \.onHold)
+                    if model.binding(id, \.onHold).wrappedValue == .zoom {
+                        Picker("放大尺寸", selection: model.binding(id, \.holdZoom)) {
+                            ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
+                        }
+                    }
+                } footer: {
+                    caption("""
+                    單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
+                    長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
+                    這三項改了立刻生效。
+                    """)
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 290 : 250)
+            Text("「開啟 app、網址或檔案」開啟的項目")
                 .font(.headline)
             HStack(spacing: 8) {
                 let action = model.items[index].doubleClick
@@ -1230,8 +1247,15 @@ struct SettingsView: View {
             網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。
             其他文字：當成啟動參數傳給選擇的 app。
             都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。
-            這一頁要按「儲存並連線」才會生效。
+            開啟的項目要按「儲存並連線」才會生效。
             """)
         }
     }
+
+    private func mousePicker(_ gesture: MouseGesture, id: UUID, _ keyPath: WritableKeyPath<WindowConfig, MouseAction>) -> some View {
+        Picker(gesture.title, selection: model.binding(id, keyPath)) {
+            ForEach(MouseAction.choices(for: gesture), id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+
 }

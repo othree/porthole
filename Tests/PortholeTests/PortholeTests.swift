@@ -274,3 +274,27 @@ private let calendar: Calendar = {
     #expect(parse(#"{"type":"remove","item":{"id":"e1","type":"ring","start":1,"device":"cam"}}"#) == nil)
     #expect(parse("not json") == nil)
 }
+
+// MARK: - Mouse actions
+
+@Test func mouseActionsCarryOverFromOlderSettings() throws {
+    let id = UUID()
+    func decode(_ extra: String) throws -> WindowConfig {
+        let json = #"{"id":"\#(id.uuidString)","name":"大門"\#(extra)}"#
+        return try JSONDecoder().decode(WindowConfig.self, from: Data(json.utf8))
+    }
+    // Older settings: a double-click opens, a hold zooms unless its size was "off".
+    let zooming = try decode(#","holdZoom":"huge""#)
+    #expect(zooming.onClick == .none && zooming.onDoubleClick == .open && zooming.onHold == .zoom)
+    #expect(zooming.holdZoom == .huge)
+    let still = try decode(#","holdZoom":"off""#)
+    #expect(still.onHold == MouseAction.none)
+    #expect(still.holdZoom == .large)
+    // Newer settings keep what was chosen.
+    let chosen = try decode(#","onClick":"pause","onDoubleClick":"none","onHold":"listen""#)
+    #expect(chosen.onClick == .pause && chosen.onDoubleClick == MouseAction.none && chosen.onHold == .listen)
+    // Only a hold can zoom or listen.
+    #expect(!MouseAction.choices(for: .click).contains(.zoom))
+    #expect(!MouseAction.choices(for: .doubleClick).contains(.listen))
+    #expect(MouseAction.choices(for: .hold).contains(.listen))
+}

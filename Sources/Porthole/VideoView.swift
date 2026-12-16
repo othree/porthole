@@ -325,8 +325,8 @@ final class VideoView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         let moved = controller?.dragEnded() ?? false
-        if !moved, event.clickCount == 2 {
-            controller?.doubleClicked()
+        if !moved {
+            controller?.clicked(count: event.clickCount)
         }
     }
 

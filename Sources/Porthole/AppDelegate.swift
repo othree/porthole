@@ -192,6 +192,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   let url = URL(string: String(part[part.index(after: colon)...])) else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.run(url) }
         }
+        // PORTHOLE_MOUSE="seconds:click seconds:double seconds:hold" presses the first window's mouse, for testing.
+        for part in (TestHooks.value("PORTHOLE_MOUSE") ?? "").split(separator: " ") {
+            let bits = part.split(separator: ":")
+            guard bits.count == 2, let seconds = Double(bits[0]) else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                guard let player = self?.settings.windows.first.flatMap({ self?.players[$0.id] }) else { return }
+                switch bits[1] {
+                case "click":
+                    player.dragBegan(); if !player.dragEnded() { player.clicked(count: 1) }
+                case "double":
+                    player.dragBegan(); if !player.dragEnded() { player.clicked(count: 1) }
+                    player.dragBegan(); if !player.dragEnded() { player.clicked(count: 2) }
+                case "hold":
+                    player.dragBegan()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        log("（測試）放開長按，放開前視窗 \(Int(player.panel.frame.width))×\(Int(player.panel.frame.height))，聽聲音中：\(player.listening)")
+                        if !player.dragEnded() { player.clicked(count: 1) }
+                    }
+                default: break
+                }
+            }
+        }
         // Windows that fell back on the embedded player try the system player again now and then.
         Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             self?.players.values.forEach { $0.retryNativeIfLongOnFallback() }
@@ -259,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let page = TestHooks.value("PORTHOLE_SETTINGS_PAGE") ?? "general"
                 openSettings(selecting: page == "general" ? nil : settings.windows.first?.id)
                 settingsModel?.showGeneral = page == "general"
-                settingsModel?.tab = page == "display" ? .display : page == "doubleclick" ? .doubleClick : .source
+                settingsModel?.tab = page == "display" ? .display : page == "mouse" ? .mouse : .source
                 if let action = TestHooks.value("PORTHOLE_RECORD").flatMap(HotKeyAction.init) {
                     settingsModel?.startRecording(action)
                 }
@@ -754,9 +776,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             settings.update(id) { $0.showInfo.toggle() }
             player.applyShowInfo()
         })
-        let zoom = NSMenuItem(title: "按住放大", action: nil, keyEquivalent: "")
+        let zoom = NSMenuItem(title: "放大尺寸", action: nil, keyEquivalent: "")
         zoom.submenu = NSMenu()
-        for choice in HoldZoom.allCases {
+        for choice in HoldZoom.sizes {
             zoom.submenu?.addItem(ActionItem(choice.title, checked: window.holdZoom == choice) { [self] in
                 settings.update(id) { $0.holdZoom = choice }
             })
