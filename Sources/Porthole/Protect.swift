@@ -133,9 +133,36 @@ struct ProtectReaction: Codable, Equatable {
         var title: String { self == .zoom ? "放大" : "閃框" }
     }
 
+    enum FlashColor: String, Codable, CaseIterable {
+        case red, orange, yellow, green, blue, purple, white
+        var title: String {
+            switch self {
+            case .red: "紅"
+            case .orange: "橘"
+            case .yellow: "黃"
+            case .green: "綠"
+            case .blue: "藍"
+            case .purple: "紫"
+            case .white: "白"
+            }
+        }
+    }
+
     var kinds: Set<ProtectEventKind> = [.ring, .person]
     var action = Action.zoom
     var seconds = 15
+    var color = FlashColor.red
+
+    init() {}
+
+    // Decoded by hand, so settings saved before a field existed still load.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        kinds = try values.decodeIfPresent(Set<ProtectEventKind>.self, forKey: .kinds) ?? kinds
+        action = (try? values.decodeIfPresent(Action.self, forKey: .action)) ?? action
+        seconds = try values.decodeIfPresent(Int.self, forKey: .seconds) ?? seconds
+        color = (try? values.decodeIfPresent(FlashColor.self, forKey: .color)) ?? color
+    }
 }
 
 enum ProtectError: LocalizedError {

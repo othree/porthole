@@ -1,5 +1,19 @@
 import AppKit
 
+extension ProtectReaction.FlashColor {
+    var nsColor: NSColor {
+        switch self {
+        case .red: .systemRed
+        case .orange: .systemOrange
+        case .yellow: .systemYellow
+        case .green: .systemGreen
+        case .blue: .systemBlue
+        case .purple: .systemPurple
+        case .white: .white
+        }
+    }
+}
+
 /// Answering what the window's Protect camera sees.
 extension PlayerWindowController {
     /// The Protect camera this window shows, if any.
@@ -20,21 +34,22 @@ extension PlayerWindowController {
             let size = config.holdZoom == .off ? HoldZoom.large : config.holdZoom
             zoom(to: size, for: seconds)
         case .flash:
-            flash(for: seconds)
+            flash(for: seconds, color: reaction.color.nsColor)
         }
     }
 
     /// Draws a pulsing frame round the picture for a while, and brings the window forward.
-    func flash(for seconds: TimeInterval) {
+    func flash(for seconds: TimeInterval, color: NSColor = .systemRed) {
         guard let host = panel.contentView?.layer else { return }
         log("[\(config.name)] 閃框 \(Int(seconds)) 秒")
+        flashLayer?.borderColor = color.cgColor
         if flashLayer == nil {
             let frame = CALayer()
             frame.frame = host.bounds
             frame.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             frame.cornerRadius = Self.cornerRadius
             frame.borderWidth = 5
-            frame.borderColor = NSColor.systemRed.cgColor
+            frame.borderColor = color.cgColor
             frame.zPosition = 1000
             let pulse = CABasicAnimation(keyPath: "opacity")
             pulse.fromValue = 1

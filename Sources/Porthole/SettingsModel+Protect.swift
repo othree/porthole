@@ -86,8 +86,9 @@ extension SettingsModel {
                 ? "還沒連上 Protect，連上後會依網址找出這個視窗是哪一台攝影機。"
                 : "這個視窗的網址不是這台主控台的攝影機串流，不會收到事件。可以用「來源」頁的「從 Protect 加入攝影機…」重新填網址。"
         }
-        let action = reaction.action == .zoom ? "放大" : "閃紅框"
+        let action = reaction.action == .zoom ? "放大" : "閃\(reaction.color.title)框"
         let what = reaction.kinds.isEmpty ? "（沒選任何事件）" : ProtectEventKind.allCases.filter(reaction.kinds.contains).map(\.title).joined(separator: "、")
-        return "\(camera.title) 偵測到\(what)時，視窗\(action) \(reaction.seconds) 秒。放大的尺寸照「按住放大」的設定，關閉時用 6×3。"
+        let size = reaction.action == .zoom ? "放大的尺寸照「按住放大」的設定，關閉時用 6×3。" : ""
+        return "\(camera.title) 偵測到\(what)時，視窗\(action) \(reaction.seconds) 秒。\(size)"
     }
 }

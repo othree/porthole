@@ -1052,6 +1052,27 @@ struct SettingsView: View {
                             Picker("動作", selection: Binding(get: { reaction.action }, set: { value in set { $0.action = value } })) {
                                 ForEach(ProtectReaction.Action.allCases, id: \.self) { Text($0.title).tag($0) }
                             }
+                            if reaction.action == .flash {
+                                LabeledContent("顏色") {
+                                    HStack(spacing: 8) {
+                                        ForEach(ProtectReaction.FlashColor.allCases, id: \.self) { color in
+                                            let on = reaction.color == color
+                                            Button { set { $0.color = color } } label: {
+                                                Circle()
+                                                    .fill(Color(nsColor: color.nsColor))
+                                                    .frame(width: 18, height: 18)
+                                                    .overlay(Circle().strokeBorder(Color.primary.opacity(on ? 0.9 : 0), lineWidth: 2).padding(-4))
+                                                    .padding(4)
+                                                    .contentShape(Circle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .help(color.title)
+                                            .accessibilityLabel(color.title)
+                                            .accessibilityAddTraits(on ? .isSelected : [])
+                                        }
+                                    }
+                                }
+                            }
                             Picker("持續", selection: Binding(get: { reaction.seconds }, set: { value in set { $0.seconds = value } })) {
                                 ForEach(Set([10, 15, 30, 60, reaction.seconds]).sorted(), id: \.self) { Text("\($0) 秒").tag($0) }
                             }
