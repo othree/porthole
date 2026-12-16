@@ -70,11 +70,11 @@ enum ImageRefresh: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .never: "不更新（沒有存檔時才下載）"
-        case .minute: "每分鐘"
-        case .fiveMinutes: "每 5 分鐘"
-        case .quarterHour: "每 15 分鐘"
-        case .hour: "每小時"
+        case .never: L("不更新（沒有存檔時才下載）")
+        case .minute: L("每分鐘")
+        case .fiveMinutes: L("每 5 分鐘")
+        case .quarterHour: L("每 15 分鐘")
+        case .hour: L("每小時")
         }
     }
 }
@@ -191,7 +191,7 @@ extension PlayerWindowController {
         let view = stillImage ?? StillImageView(fill: config.fillMode == .fill)
         stillImage = view
         videoView.setWebView(view)
-        log("[\(config.name)] 顯示圖片 \(url.isFileURL ? url.lastPathComponent : url.host ?? "")")
+        log(L("[%@] 顯示圖片 %@", config.name, url.isFileURL ? url.lastPathComponent : url.host ?? ""))
         let force = imageForceFetch
         imageForceFetch = false
         if let fetched, let image = NSImage(data: fetched) {
@@ -204,7 +204,7 @@ extension PlayerWindowController {
             imageLoadedAt = ProcessInfo.processInfo.systemUptime - max(Date().timeIntervalSince(kept.fetched), 0)
             videoView.showMessage(nil)
         } else {
-            if view.image == nil { videoView.showMessage("載入圖片…") }
+            if view.image == nil { videoView.showMessage(L("載入圖片…")) }
             loadImage(url)
         }
         imageTimer?.invalidate()
@@ -259,18 +259,18 @@ extension PlayerWindowController {
                 }
                 self.webLoadFailed = true
                 if !url.isFileURL, !NetworkWatch.shared.isOnline {
-                    self.videoView.showMessage(view.image == nil ? "等待網路連線…" : nil)
+                    self.videoView.showMessage(view.image == nil ? L("等待網路連線…") : nil)
                     return
                 }
-                log("[\(name)] 圖片載入失敗：\(problem ?? "不是圖片")")
+                log(L("[%@] 圖片載入失敗：%@", name, problem ?? L("不是圖片")))
                 // A picture already shown stays until a new one comes.
-                if view.image == nil { self.videoView.showMessage("圖片載入失敗\n稍後自動重試") }
+                if view.image == nil { self.videoView.showMessage(L("圖片載入失敗\n稍後自動重試")) }
             }
         }
         if url.isFileURL {
             imageStamp = Self.modificationDate(url)
             DispatchQueue.global(qos: .utility).async {
-                do { done(try Data(contentsOf: url), nil) } catch { done(nil, "讀不到檔案") }
+                do { done(try Data(contentsOf: url), nil) } catch { done(nil, L("讀不到檔案")) }
             }
             return
         }

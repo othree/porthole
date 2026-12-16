@@ -69,10 +69,10 @@ enum RunRecord {
         var report: URL?
 
         var summary: String {
-            let when = started.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) + " " } ?? "上次"
+            let when = started.map { DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) + " " } ?? L("上次")
             return report == nil
-                ? "\(when)啟動的那次沒有正常結束（可能是被強制結束、當機或斷電）"
-                : "\(when)啟動的那次當掉了"
+                ? L("%@啟動的那次沒有正常結束（可能是被強制結束、當機或斷電）", when)
+                : L("%@啟動的那次當掉了", when)
         }
     }
 

@@ -119,7 +119,7 @@ public final class RTSPClient: @unchecked Sendable {
             guard let self, self.connection === connection else { return }
             switch newState {
             case .ready:
-                self.onLog?("TCP 已連上 \(self.host):\(self.port)")
+                self.onLog?(L("TCP 已連上 %@:%@", self.host, self.port))
                 self.receive(on: connection)
                 self.sendOptions()
             case .waiting(let error):
@@ -128,7 +128,7 @@ public final class RTSPClient: @unchecked Sendable {
                 // The time limit below ends the wait.
                 if !self.loggedWaiting {
                     self.loggedWaiting = true
-                    self.onLog?("等待網路：\(error.localizedDescription)（第一次連線時可能在等「區域網路」授權）")
+                    self.onLog?(L("等待網路：%@（第一次連線時可能在等「區域網路」授權）", error.localizedDescription))
                 }
             case .failed(let error):
                 self.finish(.failed(.connection(error.localizedDescription)))
@@ -139,7 +139,7 @@ public final class RTSPClient: @unchecked Sendable {
         connection.start(queue: queue)
         queue.asyncAfter(deadline: .now() + Self.connectTimeout) { [weak self] in
             guard let self, self.connection === connection, connection.state != .ready else { return }
-            self.finish(.failed(.connection("連不上 \(self.host):\(self.port)")))
+            self.finish(.failed(.connection(L("連不上 %@:%@", self.host, self.port))))
         }
     }
 
@@ -161,7 +161,7 @@ public final class RTSPClient: @unchecked Sendable {
                 return self.finish(.failed(.connection(error.localizedDescription)))
             }
             if isComplete {
-                return self.finish(.failed(.connection("攝影機關閉了連線")))
+                return self.finish(.failed(.connection(L("攝影機關閉了連線"))))
             }
             self.receive(on: connection)
         }
@@ -229,9 +229,9 @@ public final class RTSPClient: @unchecked Sendable {
                 return self.finish(.failed(.noVideoTrack))
             }
             self.pipeline = RTPVideoPipeline(track: track)
-            self.onLog?("SDP：\(track.codec.rawValue)，payload type \(track.payloadType)，參數組 \(track.parameterSets.count) 個")
+            self.onLog?(L("SDP：%@，payload type %@，參數組 %@ 個", track.codec.rawValue, track.payloadType, track.parameterSets.count))
             if !description.audioFormats.isEmpty {
-                self.onLog?("SDP：有聲音（\(description.audioFormats.joined(separator: "、"))），目前不播放")
+                self.onLog?(L("SDP：有聲音（%@），目前不播放", description.audioFormats.joined(separator: L("、"))))
             }
 
             let base = response.headers["content-base"] ?? response.headers["content-location"] ?? self.requestURL

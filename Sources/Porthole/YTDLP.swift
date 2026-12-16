@@ -10,10 +10,10 @@ enum YTDLPError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notInstalled: "沒有安裝 yt-dlp"
-        case .failed(let message): "yt-dlp 失敗：\(message)"
-        case .timedOut: "yt-dlp 太久沒有回應"
-        case .noStream: "yt-dlp 沒有回傳可播放的網址"
+        case .notInstalled: L("沒有安裝 yt-dlp")
+        case .failed(let message): L("yt-dlp 失敗：%@", message)
+        case .timedOut: L("yt-dlp 太久沒有回應")
+        case .noStream: L("yt-dlp 沒有回傳可播放的網址")
         }
     }
 }
@@ -61,7 +61,7 @@ final class YTDLP {
                 updateLock.lock()
                 var updated = false
                 if shouldUpdate(after: Self.retryUpdateInterval) {
-                    log("yt-dlp：\(error.localizedDescription)，先更新再試一次")
+                    log(L("yt-dlp：%@，先更新再試一次", error.localizedDescription))
                     updated = updateNow()
                 }
                 updateLock.unlock()
@@ -140,7 +140,7 @@ final class YTDLP {
         ], timeout: 60)
         guard let output else { return .failure(.timedOut) }
         guard output.status == 0 else {
-            let reason = output.stderr.split(separator: "\n").last.map(String.init) ?? "結束代碼 \(output.status)"
+            let reason = output.stderr.split(separator: "\n").last.map(String.init) ?? L("結束代碼 %@", output.status)
             return .failure(.failed(reason))
         }
         return .success(output.stdout.split(separator: "\n").compactMap { line in
@@ -171,7 +171,7 @@ final class YTDLP {
         ], timeout: 60)
         guard let output else { return .failure(.timedOut) }
         guard output.status == 0 else {
-            let reason = output.stderr.split(separator: "\n").last.map(String.init) ?? "結束代碼 \(output.status)"
+            let reason = output.stderr.split(separator: "\n").last.map(String.init) ?? L("結束代碼 %@", output.status)
             return .failure(.failed(reason))
         }
         // A field yt-dlp does not have is printed as "NA".
@@ -226,28 +226,28 @@ final class YTDLP {
         if tool == managedURL {
             // The standalone build replaces itself.
             guard let output = run(tool, ["--update"], timeout: 180) else {
-                log("yt-dlp：更新逾時")
+                log(L("yt-dlp：更新逾時"))
                 return false
             }
-            log("yt-dlp：\(output.stdout.split(separator: "\n").last.map(String.init) ?? "更新結束，代碼 \(output.status)")")
+            log(L("yt-dlp：%@", output.stdout.split(separator: "\n").last.map(String.init) ?? L("更新結束，代碼 %@", output.status)))
             return output.status == 0
         }
         if resolved.contains("/Cellar/") {
             // Installed with Homebrew, which is the only thing allowed to replace it.
             let brew = tool.deletingLastPathComponent().appendingPathComponent("brew")
             guard FileManager.default.isExecutableFile(atPath: brew.path) else {
-                log("yt-dlp：是 Homebrew 安裝的，但找不到 brew，無法自動更新")
+                log(L("yt-dlp：是 Homebrew 安裝的，但找不到 brew，無法自動更新"))
                 return false
             }
-            log("yt-dlp：執行 brew upgrade yt-dlp")
+            log(L("yt-dlp：執行 brew upgrade yt-dlp"))
             guard let output = run(brew, ["upgrade", "yt-dlp"], timeout: 600) else {
-                log("yt-dlp：brew 更新逾時")
+                log(L("yt-dlp：brew 更新逾時"))
                 return false
             }
-            log("yt-dlp：brew upgrade 結束，代碼 \(output.status)")
+            log(L("yt-dlp：brew upgrade 結束，代碼 %@", output.status))
             return output.status == 0
         }
-        log("yt-dlp：\(tool.path) 不是由本 app 或 Homebrew 安裝的，無法自動更新")
+        log(L("yt-dlp：%@ 不是由本 app 或 Homebrew 安裝的，無法自動更新", tool.path))
         return false
     }
 
@@ -274,15 +274,15 @@ final class YTDLP {
         installing = true
         updateLock.unlock()
         guard !busy else {
-            return DispatchQueue.main.async { completion("yt-dlp 正在安裝中") }
+            return DispatchQueue.main.async { completion(L("yt-dlp 正在安裝中")) }
         }
-        log("yt-dlp：從 GitHub 下載官方版本")
+        log(L("yt-dlp：從 GitHub 下載官方版本"))
         let finish: (String?) -> Void = { [self] message in
             updateLock.lock()
             installing = false
             updateLock.unlock()
             if let message {
-                log("yt-dlp：安裝失敗：\(message)")
+                log(L("yt-dlp：安裝失敗：%@", message))
             }
             DispatchQueue.main.async {
                 if message == nil {
@@ -300,7 +300,7 @@ final class YTDLP {
             fetch(base.appendingPathComponent("SHA2-256SUMS")) { [self] sums, problem in
                 guard let sums, let text = try? String(contentsOf: sums, encoding: .utf8),
                       let expected = Self.checksum(for: Self.assetName, in: text) else {
-                    return finish(problem ?? "讀不到官方的校驗碼，沒有安裝")
+                    return finish(problem ?? L("讀不到官方的校驗碼，沒有安裝"))
                 }
                 fetch(base.appendingPathComponent(Self.assetName)) { [self] file, problem in
                     guard let file else { return finish(problem) }
@@ -308,11 +308,11 @@ final class YTDLP {
                         let actual = try Self.sha256(of: file)
                         guard actual == expected else {
                             try? FileManager.default.removeItem(at: file)
-                            return finish("下載的檔案和官方校驗碼不符，沒有安裝")
+                            return finish(L("下載的檔案和官方校驗碼不符，沒有安裝"))
                         }
                         try place(file)
                         Preferences.ytdlpLastUpdate = Date()
-                        log("yt-dlp：\(tag ?? "最新版") 校驗碼相符（SHA-256 \(actual.prefix(12))…），已安裝到 \(managedURL.path)")
+                        log(L("yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@", tag ?? L("最新版"), actual.prefix(12), managedURL.path))
                         finish(nil)
                     } catch {
                         finish(error.localizedDescription)
@@ -370,7 +370,7 @@ final class YTDLP {
             if let error {
                 completion(nil, error.localizedDescription)
             } else if (response as? HTTPURLResponse)?.statusCode != 200 {
-                completion(nil, "下載失敗（HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)）")
+                completion(nil, L("下載失敗（HTTP %@）", (response as? HTTPURLResponse)?.statusCode ?? 0))
             } else {
                 completion(file, nil)
             }

@@ -191,7 +191,7 @@ public enum StreamPlan: Equatable, Sendable {
             name = String(first.dropFirst())
         } else if parts.count >= 2, ["channel", "c", "user"].contains(parts[0]) {
             base = [parts[0], parts[1]]
-            name = parts[0] == "channel" ? "YouTube 頻道" : parts[1]
+            name = parts[0] == "channel" ? L("YouTube 頻道") : parts[1]
         } else {
             return nil
         }

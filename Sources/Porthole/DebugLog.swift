@@ -63,7 +63,7 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
         textView = scroll.documentView as! NSTextView
         super.init()
 
-        window.title = "Porthole 除錯訊息"
+        window.title = L("Porthole 除錯訊息")
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         window.isFloatingPanel = false
@@ -85,10 +85,10 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
         summary.maximumNumberOfLines = 0 // one line per video window
         summary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let copy = NSButton(title: "拷貝全部", target: self, action: #selector(copyAll))
-        let clear = NSButton(title: "清除", target: self, action: #selector(clearAll))
-        let files = NSButton(title: "記錄檔", target: self, action: #selector(showLogFiles))
-        files.toolTip = "在 Finder 顯示存下來的記錄，包括上次結束前的"
+        let copy = NSButton(title: L("拷貝全部"), target: self, action: #selector(copyAll))
+        let clear = NSButton(title: L("清除"), target: self, action: #selector(clearAll))
+        let files = NSButton(title: L("記錄檔"), target: self, action: #selector(showLogFiles))
+        files.toolTip = L("在 Finder 顯示存下來的記錄，包括上次結束前的")
         for button in [files, copy, clear] {
             button.controlSize = .small
             button.bezelStyle = .rounded

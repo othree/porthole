@@ -61,7 +61,7 @@ struct RTSPStreamParser {
 
         guard let headerEnd = findHeaderEnd() else {
             if available > Self.maxHeaderLength {
-                throw RTSPParseError.malformed("沒有收到完整的 RTSP 標頭")
+                throw RTSPParseError.malformed(L("沒有收到完整的 RTSP 標頭"))
             }
             return nil
         }
@@ -83,7 +83,7 @@ struct RTSPStreamParser {
 
         let bodyLength = headers["content-length"].flatMap { Int($0) } ?? 0
         guard bodyLength >= 0, bodyLength <= 1024 * 1024 else {
-            throw RTSPParseError.malformed("Content-Length 不合理")
+            throw RTSPParseError.malformed(L("Content-Length 不合理"))
         }
         let bodyStart = headerEnd + 4
         guard buffer.count - bodyStart >= bodyLength else { return nil }
@@ -96,7 +96,7 @@ struct RTSPStreamParser {
         // RTSP/1.0 200 OK
         let parts = startLine.split(separator: " ", maxSplits: 2)
         guard parts.count >= 2, let code = Int(parts[1]) else {
-            throw RTSPParseError.malformed("無法解析狀態列：\(startLine)")
+            throw RTSPParseError.malformed(L("無法解析狀態列：%@", startLine))
         }
         return .response(RTSPResponse(
             statusCode: code,

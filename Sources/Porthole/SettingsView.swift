@@ -146,7 +146,7 @@ final class SettingsModel: ObservableObject {
             return stopRecording()
         }
         guard let shortcut = Shortcut(event: event) else {
-            recordingHint = "要加上 ⌘、⌥ 或 ⌃ 其中一個（F1–F20 可以單獨使用）"
+            recordingHint = L("要加上 ⌘、⌥ 或 ⌃ 其中一個（F1–F20 可以單獨使用）")
             return
         }
         setShortcut(shortcut, for: action)
@@ -177,16 +177,16 @@ final class SettingsModel: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            message = "登入時啟動設定失敗：\(error.localizedDescription)"
+            message = L("登入時啟動設定失敗：%@", error.localizedDescription)
         }
     }
 
     var ytdlpInstalled: Bool { YTDLP.shared.locate() != nil }
 
     var ytdlpStatus: String {
-        if ytdlpBusy { return "處理中…" }
-        guard let tool = YTDLP.shared.locate() else { return "尚未安裝" }
-        return YTDLP.shared.isManaged ? "已安裝（app 自己的副本）" : "使用系統的 \(tool.path)"
+        if ytdlpBusy { return L("處理中…") }
+        guard let tool = YTDLP.shared.locate() else { return L("尚未安裝") }
+        return YTDLP.shared.isManaged ? L("已安裝（app 自己的副本）") : L("使用系統的 %@", tool.path)
     }
 
     func installOrUpdateYTDLP() {
@@ -194,12 +194,12 @@ final class SettingsModel: ObservableObject {
         if ytdlpInstalled {
             YTDLP.shared.update { [weak self] succeeded in
                 self?.ytdlpBusy = false
-                self?.message = succeeded ? "yt-dlp 已是最新或已更新" : "yt-dlp 沒有更新，詳細原因請看「除錯訊息」"
+                self?.message = succeeded ? L("yt-dlp 已是最新或已更新") : L("yt-dlp 沒有更新，詳細原因請看「除錯訊息」")
             }
         } else {
             YTDLP.shared.install { [weak self] error in
                 self?.ytdlpBusy = false
-                self?.message = error.map { "yt-dlp 安裝失敗：\($0)" } ?? "yt-dlp 已安裝"
+                self?.message = error.map { L("yt-dlp 安裝失敗：%@", $0) } ?? L("yt-dlp 已安裝")
             }
         }
     }
@@ -278,7 +278,7 @@ final class SettingsModel: ObservableObject {
         guard let index = items.firstIndex(where: { $0.id == selection }) else { return }
         items.remove(at: index)
         selection = items.indices.contains(index) ? items[index].id : items.last?.id
-        message = "按「儲存並連線」後才會移除視窗"
+        message = L("按「儲存並連線」後才會移除視窗")
     }
 
     // MARK: - Automatic names
@@ -287,7 +287,16 @@ final class SettingsModel: ObservableObject {
     private func hasPlaceholderName(_ item: Item) -> Bool {
         let name = item.name.trimmingCharacters(in: .whitespaces)
         return name.isEmpty || name == autoNames[item.id]
-            || name.range(of: #"^攝影機 \d+$"#, options: .regularExpression) != nil
+            || isNumberedName(name)
+    }
+
+    /// A name such as "攝影機 3", in the language the app made it in.
+    private func isNumberedName(_ name: String) -> Bool {
+        let parts = L("攝影機 %@", "\u{1}").components(separatedBy: "\u{1}")
+        guard parts.count == 2, name.hasPrefix(parts[0]), name.hasSuffix(parts[1]),
+              name.count > parts[0].count + parts[1].count else { return false }
+        let middle = name.dropFirst(parts[0].count).dropLast(parts[1].count)
+        return middle.allSatisfy(\.isNumber)
     }
 
     private func setAutoName(_ name: String, for id: UUID, ifURLIs url: String) {
@@ -351,7 +360,7 @@ final class SettingsModel: ObservableObject {
             let name = await Self.automaticName(for: url)
             guard let self, let index = self.items.firstIndex(where: { $0.id == id }), self.items[index].url == url else { return }
             guard let name, !name.isEmpty else {
-                self.message = "查不到這個網址的標題"
+                self.message = L("查不到這個網址的標題")
                 return
             }
             self.items[index].name = name
@@ -414,7 +423,7 @@ final class SettingsModel: ObservableObject {
     func chooseListFile(for id: UUID) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.plainText, UTType(filenameExtension: "md") ?? .plainText]
-        panel.message = "選擇串流清單檔案（.txt 或 .md，一行一個網址）"
+        panel.message = L("選擇串流清單檔案（.txt 或 .md，一行一個網址）")
         guard panel.runModal() == .OK, let url = panel.url,
               let index = items.firstIndex(where: { $0.id == id })
         else { return }
@@ -426,8 +435,8 @@ final class SettingsModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.message = "選擇雙擊視窗時要開啟的 app"
-        panel.prompt = "選擇"
+        panel.message = L("選擇雙擊視窗時要開啟的 app")
+        panel.prompt = L("選擇")
         guard panel.runModal() == .OK, let url = panel.url,
               let index = items.firstIndex(where: { $0.id == id })
         else { return }
@@ -462,8 +471,8 @@ final class SettingsModel: ObservableObject {
             if !StreamPlan.parse(url).isValid {
                 selection = item.id
                 let bad = StreamPlan.lines(in: url).filter { $0.kind == .invalid }.map { "\($0.number)" }
-                let place = bad.isEmpty ? "" : "第 \(bad.joined(separator: "、")) 行"
-                message = "「\(item.name)」的網址\(place)格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭"
+                let place = bad.isEmpty ? "" : L("第 %@ 行", bad.joined(separator: L("、")))
+                message = L("「%@」的網址%@格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭", item.name, place)
                 return
             }
         }
@@ -498,7 +507,7 @@ final class SettingsModel: ObservableObject {
                 changed.insert(item.id)
             }
         }
-        message = "已儲存"
+        message = L("已儲存")
         savedItems = items
         onApply(changed)
         refreshConfigs()
@@ -522,11 +531,11 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 Spacer()
-                Button("儲存並連線") { model.save() }
+                Button(L("儲存並連線")) { model.save() }
                     .keyboardShortcut(.defaultAction)
                     // Only the name, address and double-click action wait for this button.
                     .disabled(!model.hasUnsavedChanges)
-                    .help(model.hasUnsavedChanges ? "儲存名稱、網址和開啟項目的修改" : "沒有需要儲存的修改。「一般」「顯示」頁的選項和滑鼠動作會立刻生效")
+                    .help(model.hasUnsavedChanges ? L("儲存名稱、網址和開啟項目的修改") : L("沒有需要儲存的修改。「一般」「顯示」頁的選項和滑鼠動作會立刻生效"))
             }
             .padding(12)
         }
@@ -565,6 +574,7 @@ struct SettingsView: View {
     private func sidebarRow(_ title: String, symbol: String, tag: Page) -> some View {
         HStack(spacing: 9) {
             Image(systemName: symbol)
+                .accessibilityHidden(true)
                 .foregroundStyle(page.wrappedValue == tag ? Color.white : Color.accentColor)
                 .frame(width: 22, alignment: .center)
             Text(title)
@@ -576,11 +586,11 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             List(selection: page) {
-                sidebarRow("一般", symbol: "gearshape", tag: .general)
+                sidebarRow(L("一般"), symbol: "gearshape", tag: .general)
                     .tag(Page.general)
-                Section("視窗") {
+                Section(L("視窗")) {
                     ForEach(model.items) { item in
-                        sidebarRow(item.name.isEmpty ? "未命名" : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                        sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
                             .tag(Page.window(item.id))
                     }
                 }
@@ -591,11 +601,13 @@ struct SettingsView: View {
                 Button { model.add() } label: {
                     Image(systemName: "plus").frame(width: 22, height: 20)
                 }
-                .help("新增視窗")
+                .help(L("新增視窗"))
+                .accessibilityLabel(L("新增視窗"))
                 Button { model.removeSelected() } label: {
                     Image(systemName: "minus").frame(width: 22, height: 20)
                 }
-                .help("移除選取的視窗")
+                .help(L("移除選取的視窗"))
+                .accessibilityLabel(L("移除選取的視窗"))
                 .disabled(model.selection == nil)
                 Spacer()
             }
@@ -614,9 +626,9 @@ struct SettingsView: View {
             let id = model.items[index].id
             VStack(alignment: .leading, spacing: 0) {
                 Picker("", selection: $model.tab) {
-                    Text("來源").tag(SettingsModel.Tab.source)
-                    Text("顯示").tag(SettingsModel.Tab.display)
-                    Text("滑鼠").tag(SettingsModel.Tab.mouse)
+                    Text(L("來源")).tag(SettingsModel.Tab.source)
+                    Text(L("顯示")).tag(SettingsModel.Tab.display)
+                    Text(L("滑鼠")).tag(SettingsModel.Tab.mouse)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -638,7 +650,7 @@ struct SettingsView: View {
             // A view per window, so moving to another window is not taken for an edit.
             .id(id)
         } else {
-            Text("按左下角的 + 新增一個視窗")
+            Text(L("按左下角的 + 新增一個視窗"))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -656,7 +668,7 @@ struct SettingsView: View {
                 Text(Self.describe(lines))
                     .foregroundStyle(.secondary)
                 if !invalid.isEmpty {
-                    Text("第 \(invalid.joined(separator: "、")) 行看不懂")
+                    Text(L("第 %@ 行看不懂", invalid.joined(separator: L("、"))))
                         .foregroundStyle(.red)
                 }
             }
@@ -675,12 +687,13 @@ struct SettingsView: View {
             if failed {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help("這組按鍵被其他 app 或系統佔用了，換一組吧")
+                    .help(L("這組按鍵被其他 app 或系統佔用了，換一組吧"))
+                    .accessibilityLabel(L("這組按鍵被其他 app 或系統佔用了，換一組吧"))
             }
             Button {
                 recording ? model.stopRecording() : model.startRecording(action)
             } label: {
-                Text(recording ? "按下快捷鍵…" : shortcut?.text ?? "未設定")
+                Text(recording ? L("按下快捷鍵…") : shortcut?.text ?? L("未設定"))
                     .kerning(recording || shortcut == nil ? 0 : 1.5)
                     .foregroundStyle(recording ? Color.accentColor : shortcut == nil ? .secondary : .primary)
                     .padding(.horizontal, 6)
@@ -696,17 +709,24 @@ struct SettingsView: View {
                     .foregroundStyle(.tertiary)
             }
             .buttonStyle(.plain)
-            .help("清除這個快捷鍵")
+            .help(L("清除這個快捷鍵"))
+            .accessibilityLabel(L("清除這個快捷鍵"))
+            .accessibilityHidden(!clearable)
             .opacity(clearable ? 1 : 0)
             .disabled(!clearable)
         }
     }
 
     /// A small on-off button. Chosen ones are filled in, in a colour that stays when the window is not in front.
-    private func chip(_ title: String, on: Bool, width: CGFloat, action: @escaping () -> Void) -> some View {
+    /// `width` is the least it takes; longer words, as in English, widen it.
+    private func chip(_ title: String, on: Bool, width: CGFloat, spoken: String? = nil,
+                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .frame(width: width, height: 22)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 5)
+                .frame(minWidth: width, minHeight: 22)
                 .foregroundStyle(on ? Color.white : Color.secondary)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
@@ -715,6 +735,7 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(spoken ?? title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -732,12 +753,12 @@ struct SettingsView: View {
     static func describe(_ lines: [StreamPlan.Line]) -> String {
         func one(_ kind: StreamPlan.Line.Kind) -> String {
             switch kind {
-            case .camera(let qualities): qualities > 1 ? "攝影機，\(qualities) 種畫質" : "攝影機"
+            case .camera(let qualities): qualities > 1 ? L("攝影機，%@ 種畫質", qualities) : L("攝影機")
             case .youtube: "YouTube"
-            case .channel: "YouTube 頻道"
-            case .web: "網頁"
-            case .image: "圖片"
-            case .file: "清單檔案"
+            case .channel: L("YouTube 頻道")
+            case .web: L("網頁")
+            case .image: L("圖片")
+            case .file: L("清單檔案")
             case .invalid: ""
             }
         }
@@ -748,22 +769,23 @@ struct SettingsView: View {
             // Which lines carry several resolutions is the thing most easily got wrong.
             let several = cameras.compactMap { line -> String? in
                 guard case .camera(let qualities) = line.kind, qualities > 1 else { return nil }
-                return "第 \(line.number) 行 \(qualities) 種畫質"
+                return L("第 %@ 行 %@ 種畫質", line.number, qualities)
             }
-            parts.append("攝影機 \(cameras.count)" + (several.isEmpty ? "" : "（\(several.joined(separator: "、"))）"))
+            parts.append(L("攝影機 %@", cameras.count) + (several.isEmpty ? "" : L("（%@）", several.joined(separator: L("、")))))
         }
-        for (kind, title) in [(StreamPlan.Line.Kind.youtube, "YouTube"), (.channel, "YouTube 頻道"), (.web, "網頁"), (.image, "圖片")] {
+        for (kind, title) in [(StreamPlan.Line.Kind.youtube, "YouTube"), (.channel, L("YouTube 頻道")), (.web, L("網頁")), (.image, L("圖片"))] {
             let count = lines.filter { $0.kind == kind }.count
             if count > 0 { parts.append("\(title) \(count)") }
         }
         let valid = lines.filter { $0.kind != .invalid }.count
-        return "清單 \(valid) 筆" + (parts.isEmpty ? "" : "：" + parts.joined(separator: "、"))
+        return L("清單 %@ 筆", valid) + (parts.isEmpty ? "" : L("：##list") + parts.joined(separator: L("、")))
     }
 
     private func caption(_ text: String) -> some View {
         let paragraphs = text.split(separator: "\n").map(String.init)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "info.circle")
+                .accessibilityHidden(true)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 6) {
@@ -790,9 +812,12 @@ struct SettingsView: View {
     }
 
     private func helpParagraph(_ paragraph: String) -> Text {
-        if let colon = paragraph.firstIndex(of: "："), paragraph.distance(from: paragraph.startIndex, to: colon) <= 8 {
-            return Text(paragraph[...colon]).fontWeight(.semibold).foregroundStyle(.primary)
-                + Text(paragraph[paragraph.index(after: colon)...]).foregroundStyle(.secondary)
+        // A short heading before the colon is set in bold. English headings run longer than Chinese ones.
+        if let colon = paragraph.range(of: L("：")),
+           paragraph.distance(from: paragraph.startIndex, to: colon.lowerBound)
+            <= (paragraph[..<colon.lowerBound].unicodeScalars.contains { $0.value >= 0x3000 } ? 8 : 24) {
+            return Text(paragraph[..<colon.upperBound]).fontWeight(.semibold).foregroundStyle(.primary)
+                + Text(paragraph[colon.upperBound...]).foregroundStyle(.secondary)
         }
         return Text(paragraph).foregroundStyle(.secondary)
     }
@@ -802,24 +827,24 @@ struct SettingsView: View {
     private var general: some View {
         Form {
             Section {
-                Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
-                Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
-                Toggle("同時只讓一個視窗有聲音", isOn: model.generalBinding(\.oneSoundAtATime))
-                Toggle("別的 app 全螢幕時，置頂視窗退到後面", isOn: model.generalBinding(\.yieldToFullScreen) {
+                Toggle(L("拖曳時貼齊格線"), isOn: model.generalBinding(\.snapEnabled))
+                Toggle(L("看不到時自動暫停"), isOn: model.generalBinding(\.pauseWhenHidden))
+                Toggle(L("同時只讓一個視窗有聲音"), isOn: model.generalBinding(\.oneSoundAtATime))
+                Toggle(L("別的 app 全螢幕時，置頂視窗退到後面"), isOn: model.generalBinding(\.yieldToFullScreen) {
                     model.fullScreenOptionChanged()
                 })
             } header: {
-                Text("視窗")
+                Text(L("視窗"))
             } footer: {
-                footnote("""
+                footnote(L("""
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
                 全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
                 打開一個視窗的聲音時，其他視窗會自動靜音。
-                """)
+                """))
             }
             Section {
-                Toggle("使用快捷鍵", isOn: model.generalBinding(\.hotKeysEnabled) { model.hotKeysChanged() })
+                Toggle(L("使用快捷鍵"), isOn: model.generalBinding(\.hotKeysEnabled) { model.hotKeysChanged() })
                 ForEach(HotKeyAction.allCases, id: \.self) { action in
                     LabeledContent(action.title) {
                         shortcutRecorder(action)
@@ -833,47 +858,47 @@ struct SettingsView: View {
                 }
                 HStack {
                     Spacer()
-                    Button("恢復預設") { model.resetShortcuts() }
+                    Button(L("恢復預設")) { model.resetShortcuts() }
                         .disabled(!model.hotKeysEnabled)
                 }
             } header: {
-                Text("快捷鍵")
+                Text(L("快捷鍵"))
             } footer: {
-                footnote("""
+                footnote(L("""
                 點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。
                 暫時隱藏的視窗不會記住，重新啟動 app 後會回來。
-                """)
+                """))
             }
             Section {
-                TextField("主機", text: $model.protectHost, prompt: Text("192.168.1.1"))
-                SecureField("API 金鑰", text: $model.protectKey, prompt: Text("在主控台建立"))
-                LabeledContent("狀態") {
+                TextField(L("主機"), text: $model.protectHost, prompt: Text("192.168.1.1"))
+                SecureField(L("API 金鑰"), text: $model.protectKey, prompt: Text(L("在主控台建立")))
+                LabeledContent(L("狀態")) {
                     HStack(spacing: 10) {
                         Text(model.protectStatus)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .multilineTextAlignment(.trailing)
                         if model.protectAccountChanged {
-                            Button("儲存並連線") { model.saveProtectAccount() }
+                            Button(L("儲存並連線")) { model.saveProtectAccount() }
                         } else if model.protectReady {
-                            Button("重新連線") { ProtectClient.shared.restart(); model.refreshProtectStatus() }
+                            Button(L("重新連線")) { ProtectClient.shared.restart(); model.refreshProtectStatus() }
                         }
                     }
                 }
             } header: {
                 Text("UniFi Protect")
             } footer: {
-                footnote("""
+                footnote(L("""
                 在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。
                 設定後，可以在視窗的「來源」頁直接挑攝影機，也能讓視窗在門鈴響、偵測到人或車時放大或閃框。
                 金鑰和串流網址一樣，存在只有你能讀的檔案裡。
-                """)
+                """))
             }
-            Section("啟動") {
+            Section(L("啟動")) {
                 if model.canLaunchAtLogin {
-                    Toggle("登入時啟動", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                    Toggle(L("登入時啟動"), isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 } else {
-                    caption("從 app 啟動時才能設定登入時啟動。")
+                    caption(L("從 app 啟動時才能設定登入時啟動。"))
                 }
             }
             Section {
@@ -885,16 +910,16 @@ struct SettingsView: View {
                 }
                 HStack {
                     Spacer()
-                    Button(model.ytdlpInstalled ? "立即更新" : "安裝") { model.installOrUpdateYTDLP() }
+                    Button(model.ytdlpInstalled ? L("立即更新") : L("安裝")) { model.installOrUpdateYTDLP() }
                         .disabled(model.ytdlpBusy)
                 }
             } header: {
                 Text("YouTube")
             } footer: {
-                footnote("""
+                footnote(L("""
                 有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。
                 app 每天自動檢查更新。
-                """)
+                """))
             }
         }
         .formStyle(.grouped)
@@ -905,19 +930,19 @@ struct SettingsView: View {
 
     private func source(index: Int, id: UUID) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("名稱")
+            Text(L("名稱"))
                 .font(.headline)
             HStack(spacing: 8) {
-                TextField("名稱", text: $model.items[index].name, prompt: Text("客廳"))
+                TextField(L("名稱"), text: $model.items[index].name, prompt: Text(L("客廳")))
                     .textFieldStyle(.roundedBorder)
                     .labelsHidden()
                 if model.canNameFromURL(id) {
-                    Button("用標題命名") { model.nameFromURL(for: id) }
-                        .help("把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新")
+                    Button(L("用標題命名")) { model.nameFromURL(for: id) }
+                        .help(L("把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新"))
                 }
             }
 
-            Text("網址")
+            Text(L("網址"))
                 .font(.headline)
                 .padding(.top, 10)
             let lines = StreamPlan.lines(in: model.items[index].url)
@@ -932,20 +957,20 @@ struct SettingsView: View {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
             addressSummary(lines)
             HStack(spacing: 8) {
-                Button("選擇清單檔案…") { model.chooseListFile(for: id) }
-                Button("從 Protect 加入攝影機…") { model.openProtectPicker(for: id) }
+                Button(L("選擇清單檔案…")) { model.chooseListFile(for: id) }
+                Button(L("從 Protect 加入攝影機…")) { model.openProtectPicker(for: id) }
                     .disabled(!model.protectReady)
-                    .help(model.protectReady ? "列出 Protect 的攝影機，挑一台自動填好網址" : "先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰")
+                    .help(model.protectReady ? L("列出 Protect 的攝影機，挑一台自動填好網址") : L("先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰"))
             }
             .controlSize(.small)
-            caption("""
+            caption(L("""
             攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
             網頁：任何 https:// 網址。
             圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。
             清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
-            """)
-            caption("名稱和網址要按「儲存並連線」才會生效。")
+            """))
+            caption(L("名稱和網址要按「儲存並連線」才會生效。"))
                 .padding(.top, 4)
         }
         .sheet(isPresented: Binding(
@@ -958,7 +983,7 @@ struct SettingsView: View {
 
     private var protectPicker: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("從 Protect 加入攝影機")
+            Text(L("從 Protect 加入攝影機"))
                 .font(.headline)
             List(model.protectCameras) { camera in
                 HStack(spacing: 8) {
@@ -967,12 +992,12 @@ struct SettingsView: View {
                         .frame(width: 22)
                     Text(camera.title)
                     if !camera.isConnected {
-                        Text("離線")
+                        Text(L("離線"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("加入") { model.pick(camera) }
+                    Button(L("加入")) { model.pick(camera) }
                         .disabled(model.protectBusy)
                 }
                 .padding(.vertical, 2)
@@ -983,10 +1008,10 @@ struct SettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            caption("會填入這台攝影機的高、中、低畫質網址，依視窗大小自動挑選。還沒開的畫質會順便在 Protect 裡打開。")
+            caption(L("會填入這台攝影機的高、中、低畫質網址，依視窗大小自動挑選。還沒開的畫質會順便在 Protect 裡打開。"))
             HStack {
                 Spacer()
-                Button("取消") { model.protectPickerFor = nil }
+                Button(L("取消")) { model.protectPickerFor = nil }
                     .keyboardShortcut(.cancelAction)
             }
         }
@@ -999,34 +1024,34 @@ struct SettingsView: View {
         if let config = model.configs[id] {
             Form {
                 Section {
-                    Toggle("顯示視窗", isOn: model.binding(id, \.hidden, inverted: true))
-                    Picker("尺寸", selection: model.binding(id, \.widgetSize)) {
+                    Toggle(L("顯示視窗"), isOn: model.binding(id, \.hidden, inverted: true))
+                    Picker(L("尺寸"), selection: model.binding(id, \.widgetSize)) {
                         ForEach(WidgetSize.allCases, id: \.self) { size in
                             let points = GridSpec().size(size)
-                            Text("\(size.columns) × \(size.rows)（\(Int(points.width)) × \(Int(points.height)) px）").tag(size)
+                            Text(L("%@ × %@（%@ × %@ px）", size.columns, size.rows, Int(points.width), Int(points.height))).tag(size)
                         }
                     }
-                    Picker("畫面", selection: model.binding(id, \.fillMode)) {
+                    Picker(L("畫面"), selection: model.binding(id, \.fillMode)) {
                         ForEach(FillMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Picker("視窗層級", selection: model.binding(id, \.level)) {
+                    Picker(L("視窗層級"), selection: model.binding(id, \.level)) {
                         ForEach(WindowLevelMode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Toggle("顯示在所有桌面", isOn: model.binding(id, \.allDesktops))
-                    Toggle("顯示串流資訊", isOn: model.binding(id, \.showInfo))
-                    Picker("攝影機畫質", selection: model.binding(id, \.cameraDetail)) {
+                    Toggle(L("顯示在所有桌面"), isOn: model.binding(id, \.allDesktops))
+                    Toggle(L("顯示串流資訊"), isOn: model.binding(id, \.showInfo))
+                    Picker(L("攝影機畫質"), selection: model.binding(id, \.cameraDetail)) {
                         ForEach(CameraDetail.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .help("攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的")
+                    .help(L("攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的"))
                     if model.showsWebImage(id) {
-                        Picker("網路圖片更新", selection: model.binding(id, \.imageUpdate)) {
+                        Picker(L("網路圖片更新"), selection: model.binding(id, \.imageUpdate)) {
                             ForEach(ImageRefresh.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
-                        .help("網路上的圖片多久重新下載一次。下載過的圖片會存在這台 Mac 上，重開 app 時直接顯示；按「重新連線」一定會重新下載。本機圖片檔案有變動時會自動重新讀取")
+                        .help(L("網路上的圖片多久重新下載一次。下載過的圖片會存在這台 Mac 上，重開 app 時直接顯示；按「重新連線」一定會重新下載。本機圖片檔案有變動時會自動重新讀取"))
                     }
                 }
-                Section("時段") {
-                    Toggle("只在指定時段顯示或播放", isOn: Binding(
+                Section(L("時段")) {
+                    Toggle(L("只在指定時段顯示或播放"), isOn: Binding(
                         get: { config.schedule != nil },
                         set: { on in model.updateWindow(id) { $0.schedule = on ? ShowSchedule() : nil }; model.refreshConfigs() }
                     ))
@@ -1039,32 +1064,33 @@ struct SettingsView: View {
                             }
                             model.refreshConfigs()
                         }
-                        LabeledContent("星期") {
+                        LabeledContent(L("星期")) {
                             HStack(spacing: 4) {
                                 // Monday first, as calendars here are laid out.
                                 ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
                                     let on = schedule.days.contains(day)
                                     let toggle = { set { if on { $0.days.remove(day) } else { $0.days.insert(day) } } }
-                                    chip(ShowSchedule.dayNames[day - 1], on: on, width: 26, action: toggle)
+                                    chip(ShowSchedule.dayNames[day - 1], on: on, width: 26,
+                                     spoken: Calendar.current.standaloneWeekdaySymbols[day - 1], action: toggle)
                                 }
                             }
                         }
-                        DatePicker("開始", selection: Self.timeBinding(schedule.start) { minutes in set { $0.start = minutes } },
+                        DatePicker(L("開始"), selection: Self.timeBinding(schedule.start) { minutes in set { $0.start = minutes } },
                                    displayedComponents: .hourAndMinute)
-                        DatePicker("結束", selection: Self.timeBinding(schedule.end) { minutes in set { $0.end = minutes } },
+                        DatePicker(L("結束"), selection: Self.timeBinding(schedule.end) { minutes in set { $0.end = minutes } },
                                    displayedComponents: .hourAndMinute)
-                        Picker("時段外", selection: Binding(get: { schedule.mode }, set: { mode in set { $0.mode = mode } })) {
+                        Picker(L("時段外"), selection: Binding(get: { schedule.mode }, set: { mode in set { $0.mode = mode } })) {
                             ForEach(ShowSchedule.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         caption(Self.scheduleExplanation(schedule))
                     }
                 }
-                Section("Protect 事件") {
+                Section(L("Protect 事件")) {
                     if !model.protectReady {
-                        caption("先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰，攝影機偵測到東西時這個視窗就能放大或閃框。")
+                        caption(L("先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰，攝影機偵測到東西時這個視窗就能放大或閃框。"))
                     } else {
-                        Toggle("偵測到時提醒", isOn: Binding(
+                        Toggle(L("偵測到時提醒"), isOn: Binding(
                             get: { config.protectReaction != nil },
                             set: { on in model.updateWindow(id) { $0.protectReaction = on ? ProtectReaction() : nil }; model.refreshConfigs() }
                         ))
@@ -1077,7 +1103,7 @@ struct SettingsView: View {
                                 }
                                 model.refreshConfigs()
                             }
-                            LabeledContent("事件") {
+                            LabeledContent(L("事件")) {
                                 HStack(spacing: 4) {
                                     ForEach(ProtectEventKind.allCases, id: \.self) { kind in
                                         let on = reaction.kinds.contains(kind)
@@ -1087,11 +1113,11 @@ struct SettingsView: View {
                                     }
                                 }
                             }
-                            Picker("動作", selection: Binding(get: { reaction.action }, set: { value in set { $0.action = value } })) {
+                            Picker(L("動作"), selection: Binding(get: { reaction.action }, set: { value in set { $0.action = value } })) {
                                 ForEach(ProtectReaction.Action.allCases, id: \.self) { Text($0.title).tag($0) }
                             }
                             if reaction.action == .flash {
-                                LabeledContent("顏色") {
+                                LabeledContent(L("顏色")) {
                                     HStack(spacing: 8) {
                                         ForEach(ProtectReaction.FlashColor.allCases, id: \.self) { color in
                                             let on = reaction.color == color
@@ -1111,19 +1137,21 @@ struct SettingsView: View {
                                     }
                                 }
                             }
-                            Picker("持續", selection: Binding(get: { reaction.seconds }, set: { value in set { $0.seconds = value } })) {
-                                ForEach(Set([10, 15, 30, 60, reaction.seconds]).sorted(), id: \.self) { Text("\($0) 秒").tag($0) }
+                            Picker(L("持續"), selection: Binding(get: { reaction.seconds }, set: { value in set { $0.seconds = value } })) {
+                                ForEach(Set([10, 15, 30, 60, reaction.seconds]).sorted(), id: \.self) { Text(L("%@ 秒", $0)).tag($0) }
                             }
                             caption(model.protectMatch(for: id, reaction: reaction))
                         }
                     }
                 }
-                Section("聲音（YouTube）") {
-                    Toggle("靜音", isOn: model.binding(id, \.muted))
+                Section(L("聲音（YouTube）")) {
+                    Toggle(L("靜音"), isOn: model.binding(id, \.muted))
                     HStack {
                         Image(systemName: VolumeIcon.name(volume: config.volume, muted: config.muted))
+                            .accessibilityHidden(true)
                             .frame(width: 22)
                         Slider(value: model.binding(id, \.volume), in: 0.05...1)
+                            .accessibilityLabel(L("音量"))
                             .disabled(config.muted)
                         Text("\(Int((config.volume * 100).rounded()))%")
                             .monospacedDigit()
@@ -1132,28 +1160,28 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    caption("這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。")
+                    caption(L("這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。"))
                 }
             }
             .formStyle(.grouped)
             .padding(-16)
         } else {
-            Text("這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。")
+            Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。"))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     static func scheduleExplanation(_ schedule: ShowSchedule) -> String {
-        let overnight = "結束早於開始時，會跨過午夜到隔天。"
+        let overnight = L("結束早於開始時，會跨過午夜到隔天。")
         switch schedule.mode {
         case .show:
-            if schedule.days.isEmpty { return "沒有選任何一天，視窗不會出現。" }
-            return "\(schedule.summary)顯示，其他時間隱藏並停止播放。" + overnight
+            if schedule.days.isEmpty { return L("沒有選任何一天，視窗不會出現。") }
+            return L("%@顯示，其他時間隱藏並停止播放。", schedule.summary) + overnight
         case .play:
-            if schedule.days.isEmpty { return "沒有選任何一天，視窗一直是暫停的。" }
-            return "\(schedule.summary)播放。時段結束時，正在播的會暫停，時段開始再自動繼續；"
-                + "原本就是你暫停的，維持暫停。時段外按播放也可以看。" + overnight
+            if schedule.days.isEmpty { return L("沒有選任何一天，視窗一直是暫停的。") }
+            return L("%@播放。時段結束時，正在播的會暫停，時段開始再自動繼續；", schedule.summary)
+                + L("原本就是你暫停的，維持暫停。時段外按播放也可以看。") + overnight
         }
     }
 
@@ -1165,22 +1193,22 @@ struct SettingsView: View {
                     mousePicker(.doubleClick, id: id, \.onDoubleClick)
                     mousePicker(.hold, id: id, \.onHold)
                     if model.binding(id, \.onHold).wrappedValue == .zoom {
-                        Picker("放大尺寸", selection: model.binding(id, \.holdZoom)) {
+                        Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
                             ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
                         }
                     }
                 } footer: {
-                    caption("""
+                    caption(L("""
                     單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
                     長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
                     這三項改了立刻生效。
-                    """)
+                    """))
                 }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
-            .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 290 : 250)
-            Text("「開啟 app、網址或檔案」開啟的項目")
+            .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 320 : 280)
+            Text(L("「開啟 app、網址或檔案」開啟的項目"))
                 .font(.headline)
             HStack(spacing: 8) {
                 let action = model.items[index].doubleClick
@@ -1189,12 +1217,12 @@ struct SettingsView: View {
                         .resizable()
                         .frame(width: 20, height: 20)
                 }
-                Text(action.appName ?? "預設 app")
+                Text(action.appName ?? L("預設 app"))
                     .foregroundStyle(action.appPath == nil ? .secondary : .primary)
                     .lineLimit(1)
                 Spacer()
-                Button("選擇 app…") { model.chooseApp(for: model.items[index].id) }
-                Button("清除") {
+                Button(L("選擇 app…")) { model.chooseApp(for: model.items[index].id) }
+                Button(L("清除")) {
                     model.items[index].doubleClick.appPath = nil
                     model.items[index].doubleClick.profile = nil
                 }
@@ -1205,50 +1233,50 @@ struct SettingsView: View {
             if let problem = found.problem {
                 // macOS will not let the list be read: the user can hand the file over, or type the folder.
                 HStack(spacing: 8) {
-                    Button("讀取 profile 清單…") { model.readBrowserProfiles(for: model.items[index].id) }
+                    Button(L("讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
                     TextField("Profile", text: Binding(
                         get: { model.items[index].doubleClick.profile ?? "" },
                         set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
-                    ), prompt: Text("或直接填：Default、Profile 1…"))
+                    ), prompt: Text(L("或直接填：Default、Profile 1…")))
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
                         .frame(maxWidth: 220)
                 }
-                caption("""
-                \(problem)
+                caption(L("""
+                %@
                 讀取清單：按「讀取 profile 清單…」，在跳出的視窗選「Local State」檔案。只授權這一個檔案、這一次，清單會記下來。
                 自己填：填 profile 的資料夾名稱。在瀏覽器開 chrome://version，「設定檔路徑」的最後一段就是。
-                """)
+                """, problem))
             }
             if !profiles.isEmpty {
                 Picker("Profile", selection: $model.items[index].doubleClick.profile) {
-                    Text("不指定（用上次的）").tag(String?.none)
+                    Text(L("不指定（用上次的）")).tag(String?.none)
                     ForEach(profiles) { profile in
                         Text(profile.name).tag(String?.some(profile.directory))
                     }
                 }
                 .frame(maxWidth: 320)
                 if found.remembered {
-                    Button("重新讀取 profile 清單…") { model.readBrowserProfiles(for: model.items[index].id) }
+                    Button(L("重新讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
                         .controlSize(.small)
-                        .help("清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新")
+                        .help(L("清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新"))
                 }
             }
-            TextField("網址或參數", text: $model.items[index].doubleClick.argument,
+            TextField(L("網址或參數"), text: $model.items[index].doubleClick.argument,
                       prompt: Text("https://192.168.0.1/protect/dashboard"))
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
-            Toggle("執行前先確認", isOn: Binding(
+            Toggle(L("執行前先確認"), isOn: Binding(
                 get: { model.items[index].doubleClick.confirm ?? false },
                 set: { model.items[index].doubleClick.confirm = $0 ? true : nil }
             ))
-            caption("""
+            caption(L("""
             網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。
             其他文字：當成啟動參數傳給選擇的 app。
             都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。
             開啟的項目要按「儲存並連線」才會生效。
-            """)
+            """))
         }
     }
 

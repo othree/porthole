@@ -113,7 +113,7 @@ final class Feed: @unchecked Sendable {
             break
         }
         if renderer.status == .failed {
-            let reason = renderer.error?.localizedDescription ?? "未知錯誤"
+            let reason = renderer.error?.localizedDescription ?? L("未知錯誤")
             renderer.flush()
             if case .tookOver = result { return .needsKeyframe(reason, tookOver: true) }
             return .needsKeyframe(reason, tookOver: false)
@@ -229,7 +229,7 @@ final class StreamController {
         guard wantsPlayback else { return }
         wantsPlayback = false
         dropConnections()
-        note("暫停串流")
+        note(L("暫停串流"))
         setStatus(.paused)
     }
 
@@ -312,8 +312,8 @@ final class StreamController {
         guard cancelReplacement() else { return reconsider() }
         let id = newID()
         guard let client = try? makeClient(best, id: id) else { return }
-        let height = heights[Self.key(for: best)].map { "\($0)p" } ?? "另一個"
-        note("視窗需要 \(neededHeight)p，改接 \(height) 的串流")
+        let height = heights[Self.key(for: best)].map { "\($0)p" } ?? L("另一個")
+        note(L("視窗需要 %@p，改接 %@ 的串流", neededHeight, height))
         replacement = Connection(client: client, url: best, id: id)
         feed.setCandidate(id)
         client.start()
@@ -344,7 +344,7 @@ final class StreamController {
         videoInfo = next.info ?? videoInfo
         stats.reset()
         if let info = next.info {
-            note("已切換到 \(info.width)×\(info.height)")
+            note(L("已切換到 %@×%@", info.width, info.height))
         }
     }
 
@@ -367,11 +367,11 @@ final class StreamController {
                 self.probe?.client.stop()
                 self.probe = nil
                 if let info {
-                    self.note("量到另一個串流：\(info.width)×\(info.height)")
+                    self.note(L("量到另一個串流：%@×%@", info.width, info.height))
                     self.remember(info, for: url)
                     self.reconsider()
                 } else {
-                    self.note("量不到其中一個串流的解析度，先不用它")
+                    self.note(L("量不到其中一個串流的解析度，先不用它"))
                     self.avoid(url)
                 }
                 self.probeNext()
@@ -396,7 +396,7 @@ final class StreamController {
             return setStatus(.needsSetup)
         }
         setStatus(.connecting)
-        note("連線到 \(url.host ?? "?"):\(url.port ?? 554)")
+        note(L("連線到 %@:%@", url.host ?? "?", url.port ?? 554))
         do {
             let client = try makeClient(url, id: attempt)
             showing = Connection(client: client, url: url, id: attempt)
@@ -422,7 +422,7 @@ final class StreamController {
             case .tookOver:
                 DispatchQueue.main.async { self?.promote(id) }
             case .needsKeyframe(let reason, let tookOver):
-                log("[\(name)] 解碼失敗：\(reason)，等待下一個關鍵影格")
+                log(L("[%@] 解碼失敗：%@，等待下一個關鍵影格", name, reason))
                 client?.requireKeyframe()
                 if tookOver {
                     DispatchQueue.main.async { self?.promote(id) }
@@ -432,7 +432,7 @@ final class StreamController {
             }
         }
         client.onVideoInfo = { [weak self] info in
-            log("[\(name)] 影像：\(info.codec.rawValue) \(info.width)×\(info.height)")
+            log(L("[%@] 影像：%@ %@×%@", name, info.codec.rawValue, info.width, info.height))
             DispatchQueue.main.async {
                 guard let self else { return }
                 if id == self.showing?.id {
@@ -452,7 +452,7 @@ final class StreamController {
                 if id == self.replacement?.id {
                     guard case .failed(let error) = state else { return }
                     if self.cancelReplacement() {
-                        self.note("另一個解析度的串流接不上：\(error.localizedDescription)。維持原來的")
+                        self.note(L("另一個解析度的串流接不上：%@。維持原來的", error.localizedDescription))
                         self.avoid(url)
                         return
                     }
@@ -461,7 +461,7 @@ final class StreamController {
                 guard id == self.showingID else { return }
                 switch state {
                 case .playing:
-                    self.note("開始播放")
+                    self.note(L("開始播放"))
                     self.retryDelay = 1
                     self.setStatus(.playing)
                     self.reconsider()
@@ -484,7 +484,7 @@ final class StreamController {
         let waiting = showingID
         let delay = retryDelay
         retryDelay = min(retryDelay * 2, 30)
-        note("失敗：\(message)。\(Int(delay)) 秒後重試")
+        note(L("失敗：%@。%@ 秒後重試", message, Int(delay)))
         setStatus(.retrying(message))
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, waiting == self.showingID, self.wantsPlayback else { return }
@@ -503,14 +503,14 @@ final class StreamController {
         let (fps, mbps) = stats.rates()
         let state: String
         switch status {
-        case .needsSetup: state = "尚未設定"
-        case .connecting: state = "連線中"
-        case .playing: state = "播放中"
-        case .paused: state = "已暫停"
-        case .retrying: state = "等待重試"
+        case .needsSetup: state = L("尚未設定")
+        case .connecting: state = L("連線中")
+        case .playing: state = L("播放中")
+        case .paused: state = L("已暫停")
+        case .retrying: state = L("等待重試")
         }
-        guard status == .playing, let videoInfo else { return "\(name())：\(state)" }
-        return String(format: "%@：%@ · %@ %d×%d · %.1f fps · %.2f Mbps",
+        guard status == .playing, let videoInfo else { return L("%@：%@", name(), state) }
+        return String(format: LFormat("%@：%@ · %@ %d×%d · %.1f fps · %.2f Mbps"),
                       name(), state, videoInfo.codec.rawValue, videoInfo.width, videoInfo.height, fps, mbps)
     }
 }

@@ -12,13 +12,13 @@ public enum RTSPError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidURL: "RTSP 網址格式不正確"
-        case .noVideoTrack: "串流裡沒有 H.264 或 H.265 影像"
-        case .connection(let message): "連線失敗：\(message)"
-        case .server(let method, let status, let reason): "攝影機拒絕 \(method)：\(status) \(reason)"
-        case .authenticationFailed: "帳號或密碼錯誤"
-        case .timeout: "太久沒有收到影像"
-        case .malformed(let message): "串流資料有誤：\(message)"
+        case .invalidURL: L("RTSP 網址格式不正確")
+        case .noVideoTrack: L("串流裡沒有 H.264 或 H.265 影像")
+        case .connection(let message): L("連線失敗：%@", message)
+        case .server(let method, let status, let reason): L("攝影機拒絕 %@：%@ %@", method, status, reason)
+        case .authenticationFailed: L("帳號或密碼錯誤")
+        case .timeout: L("太久沒有收到影像")
+        case .malformed(let message): L("串流資料有誤：%@", message)
         }
     }
 }

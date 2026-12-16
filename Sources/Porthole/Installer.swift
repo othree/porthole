@@ -49,9 +49,9 @@ enum Installer {
         Preferences.restoreLoginItem = false
         do {
             try SMAppService.mainApp.register()
-            log("已在新位置重新設定登入時啟動")
+            log(L("已在新位置重新設定登入時啟動"))
         } catch {
-            log("登入時啟動設定失敗：\(error.localizedDescription)")
+            log(L("登入時啟動設定失敗：%@", error.localizedDescription))
         }
     }
 
@@ -69,14 +69,14 @@ enum Installer {
     static func offer() -> Bool {
         let replacing = FileManager.default.fileExists(atPath: destination.path)
         let alert = NSAlert()
-        alert.messageText = "要把 Porthole 移到「應用程式」資料夾嗎？"
-        alert.informativeText = "目前的位置：\(Bundle.main.bundleURL.deletingLastPathComponent().path)\n\n"
-            + (replacing ? "「應用程式」裡已經有一份 Porthole，會被這一份取代。" : "移動後會從新位置重新啟動。")
-            + "設定和視窗位置都會保留。"
-        alert.addButton(withTitle: "移到「應用程式」")
-        alert.addButton(withTitle: "不要移動")
+        alert.messageText = L("要把 Porthole 移到「應用程式」資料夾嗎？")
+        alert.informativeText = L("目前的位置：%@\n\n", Bundle.main.bundleURL.deletingLastPathComponent().path)
+            + (replacing ? L("「應用程式」裡已經有一份 Porthole，會被這一份取代。") : L("移動後會從新位置重新啟動。"))
+            + L("設定和視窗位置都會保留。")
+        alert.addButton(withTitle: L("移到「應用程式」"))
+        alert.addButton(withTitle: L("不要移動"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "不要再問"
+        alert.suppressionButton?.title = L("不要再問")
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
         if alert.suppressionButton?.state == .on {
@@ -102,7 +102,7 @@ enum Installer {
             }
         } catch {
             let failed = NSAlert()
-            failed.messageText = "無法移到「應用程式」資料夾"
+            failed.messageText = L("無法移到「應用程式」資料夾")
             failed.informativeText = error.localizedDescription
             failed.runModal()
             return false

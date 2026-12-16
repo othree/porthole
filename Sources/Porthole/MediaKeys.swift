@@ -29,7 +29,7 @@ final class MediaKeys {
 
     private func run(_ action: (PlayerWindowController) -> Void) -> MPRemoteCommandHandlerStatus {
         guard let window else { return .noActionableNowPlayingItem }
-        log("[\(window.config.name)] 多媒體鍵")
+        log(L("[%@] 多媒體鍵", window.config.name))
         action(window)
         // The key was meant for Porthole, so what it plays now may be told.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.update(announce: true) }
@@ -63,7 +63,7 @@ final class MediaKeys {
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: window.userPaused ? 0.0 : 1.0,
         ]
-        if shownState == .stopped || window !== before { log("[\(window.config.name)] 接收多媒體鍵") }
+        if shownState == .stopped || window !== before { log(L("[%@] 接收多媒體鍵", window.config.name)) }
         shownState = state
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = info
@@ -72,7 +72,7 @@ final class MediaKeys {
 
     private func release() {
         guard shownState != .stopped else { return }
-        log("多媒體鍵還給其他 app")
+        log(L("多媒體鍵還給其他 app"))
         shownState = .stopped
         setEnabled(false, steps: false)
         let center = MPNowPlayingInfoCenter.default()

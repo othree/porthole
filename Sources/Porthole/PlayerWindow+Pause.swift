@@ -22,7 +22,7 @@ extension PlayerWindowController {
         guard panel.isVisible, canPause else { return }
         if schedulePaused, !userPaused {
             // Played by hand outside the times: it plays on until the next time they end.
-            log("[\(config.name)] 播放時段外，手動繼續播放")
+            log(L("[%@] 播放時段外，手動繼續播放", config.name))
             schedulePaused = false
             autoPaused = false
             resume()
@@ -34,7 +34,7 @@ extension PlayerWindowController {
             autoPaused = false
             resume()
         } else {
-            log("[\(config.name)] 暫停")
+            log(L("[%@] 暫停", config.name))
             setUserPaused(true)
             let wasPlaying = !autoPaused
             if wasPlaying { pausedAt = Date() }
@@ -148,7 +148,7 @@ extension PlayerWindowController {
                 autoPaused = false
                 return
             }
-            log("[\(config.name)] 播放時段結束，暫停")
+            log(L("[%@] 播放時段結束，暫停", config.name))
             pausedAt = Date()
             if player == nil, webView == nil, case .youtube = current.source {
                 // Still being looked up: the answer is not to start anything when it comes.
@@ -166,7 +166,7 @@ extension PlayerWindowController {
                 autoPaused = true
                 return
             }
-            log("[\(config.name)] 回到播放時段，繼續播放")
+            log(L("[%@] 回到播放時段，繼續播放", config.name))
             resume()
         }
         updatePauseButton()
@@ -181,11 +181,11 @@ extension PlayerWindowController {
 
         var text: String {
             switch self {
-            case .displayOff: "螢幕關閉"
-            case .locked: "螢幕鎖定"
-            case .screenSaver: "螢幕保護程式"
-            case .asleep: "電腦睡眠"
-            case .switchedOut: "切換到別的使用者"
+            case .displayOff: L("螢幕關閉")
+            case .locked: L("螢幕鎖定")
+            case .screenSaver: L("螢幕保護程式")
+            case .asleep: L("電腦睡眠")
+            case .switchedOut: L("切換到別的使用者")
             }
         }
     }
@@ -240,7 +240,7 @@ extension PlayerWindowController {
         endZoom(animated: false)
         hideCheck?.cancel()
         guard panel.isVisible, !isPaused, !idle, shouldWaitForScreen(current.source) else { return }
-        log("[\(config.name)] \(reason.text)，暫停")
+        log(L("[%@] %@，暫停", config.name, reason.text))
         if player == nil, webView == nil, case .youtube = current.source {
             // Still being looked up: the answer is not to start anything when it comes.
             sourceGeneration += 1
@@ -286,7 +286,7 @@ extension PlayerWindowController {
         if settings.pauseWhenHidden, !panel.occlusionState.contains(.visible), !isAudible { return }
         autoPaused = false
         guard !userPaused, !schedulePaused, panel.isVisible else { return }
-        log("[\(config.name)] 螢幕回來了，繼續播放")
+        log(L("[%@] 螢幕回來了，繼續播放", config.name))
         resume()
         updatePauseButton()
     }
@@ -302,7 +302,7 @@ extension PlayerWindowController {
             guard autoPaused, darkReasons.isEmpty else { return }
             autoPaused = false
             guard !userPaused, !schedulePaused, panel.isVisible else { return }
-            log("[\(config.name)] 又看得到了，繼續播放")
+            log(L("[%@] 又看得到了，繼續播放", config.name))
             resume()
             updatePauseButton()
         } else {
@@ -319,7 +319,7 @@ extension PlayerWindowController {
               settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
               !isPaused, !isAudible, player != nil || youtubeMode == .embedded || stream.status == .playing
         else { return }
-        log("[\(config.name)] 看不到視窗（在別的桌面或被蓋住），暫停")
+        log(L("[%@] 看不到視窗（在別的桌面或被蓋住），暫停", config.name))
         autoPaused = true
         pausedAt = Date()
         stopPlayback()
@@ -354,11 +354,11 @@ extension PlayerWindowController {
         }
         switch StreamRotation.resume(paused, pausedFor: pausedFor, trusted: Self.trustedPause) {
         case .reconnect:
-            log("[\(name)] 繼續播放")
+            log(L("[%@] 繼續播放", name))
             videoView.showMessage(nil)
             return stream.start()
         case .carryOn:
-            log("[\(name)] 繼續播放")
+            log(L("[%@] 繼續播放", name))
             clearPoster()
             player?.play()
             return
@@ -366,7 +366,7 @@ extension PlayerWindowController {
             // Loading afresh starts a broadcast at its newest point. The address looked up before
             // is tried first, as it usually still works for hours; one that has stopped working,
             // for a broadcast that ended meanwhile, fails or hangs, and that looks it up again.
-            log(paused == .broadcast ? "[\(name)] 繼續播放，暫停了 \(Int(pausedFor)) 秒，重新載入串流" : "[\(name)] 繼續播放")
+            log(paused == .broadcast ? L("[%@] 繼續播放，暫停了 %@ 秒，重新載入串流", name, Int(pausedFor)) : L("[%@] 繼續播放", name))
             return play(current.source)
         case .jumpToLive:
             break
@@ -378,7 +378,7 @@ extension PlayerWindowController {
             DispatchQueue.main.async {
                 guard let end = item.seekableTimeRanges.last?.timeRangeValue.end else { return }
                 let behind = max(end.seconds - item.currentTime().seconds, 0)
-                log(String(format: "[%@] 已跳到最新的位置（落後直播 %.0f 秒）", name, behind))
+                log(String(format: LFormat("[%@] 已跳到最新的位置（落後直播 %.0f 秒）"), name, behind))
             }
         }
         player.play()
@@ -387,7 +387,7 @@ extension PlayerWindowController {
             guard let self, self.player === player, player.currentItem === item, !self.isPaused,
                   player.timeControlStatus != .playing
             else { return }
-            log("[\(name)] 繼續播放後沒有畫面，重新查詢串流")
+            log(L("[%@] 繼續播放後沒有畫面，重新查詢串流", name))
             self.play(self.current.source)
         }
     }

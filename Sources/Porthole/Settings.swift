@@ -7,9 +7,9 @@ enum WindowLevelMode: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .floating: "置頂"
-        case .normal: "一般"
-        case .desktop: "桌面層"
+        case .floating: L("置頂")
+        case .normal: L("一般##window-level")
+        case .desktop: L("桌面層")
         }
     }
 }
@@ -19,8 +19,8 @@ enum FillMode: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .fill: "填滿（裁切）"
-        case .fit: "完整顯示"
+        case .fill: L("填滿（裁切）")
+        case .fit: L("完整顯示")
         }
     }
 }
@@ -45,9 +45,9 @@ enum CameraDetail: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .auto: "依視窗大小"
-        case .higher: "高一級"
-        case .highest: "最高"
+        case .auto: L("依視窗大小")
+        case .higher: L("高一級")
+        case .highest: L("最高")
         }
     }
 }
@@ -70,7 +70,7 @@ enum HoldZoom: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .off: "關閉"
+        case .off: L("關閉##off")
         case .medium: "4×2"
         case .large: "6×3"
         case .huge: "8×4"
@@ -81,10 +81,10 @@ enum HoldZoom: String, Codable, CaseIterable {
 extension WidgetSize {
     var title: String {
         switch self {
-        case .small: "小"
-        case .medium: "中"
-        case .large: "大"
-        case .extraLarge: "特大"
+        case .small: L("小")
+        case .medium: L("中")
+        case .large: L("大")
+        case .extraLarge: L("特大")
         }
     }
 }
@@ -190,7 +190,7 @@ final class SettingsStore {
             windows = saved
         } else {
             // First launch: start with one window. Carry over the URL of the single-window version.
-            let first = WindowConfig(name: "攝影機 1")
+            let first = WindowConfig(name: L("攝影機 1"))
             windows = [first]
             saveWindows()
             // Only before the addresses moved to a file, or the Keychain would ask on every fresh start.
@@ -226,10 +226,10 @@ final class SettingsStore {
     func unusedName(among names: [String]? = nil) -> String {
         let taken = Set(names ?? windows.map(\.name))
         var number = taken.count + 1
-        while taken.contains("攝影機 \(number)") {
+        while taken.contains(L("攝影機 %@", number)) {
             number += 1
         }
-        return "攝影機 \(number)"
+        return L("攝影機 %@", number)
     }
 
     private func saveWindows() {

@@ -2,11 +2,11 @@
 
 放在 macOS 桌面上、長得像 widget 的小視窗，每個視窗播一樣東西：RTSP 攝影機（為 UniFi Protect 而做）、YouTube 直播或影片、幾個串流輪播、一張圖片，或任何網頁。視窗會貼齊 widget 的格線，可以置頂。
 
-[English](README.md)
+[English](README.md) · [日本語](README.ja.md) · 開發者請看 [DEVELOPMENT.md](DEVELOPMENT.md)
 
 <img src="docs/window.png" width="344" alt="Porthole 視窗播放測試串流，角落顯示串流資訊">
 
-> **現況：** 作者自己每天在用的個人專案。介面只有繁體中文。RTSP 播放在 UniFi Protect 攝影機上試用過，包括多畫質切換；其他廠牌的攝影機還沒試過。見[限制](#限制)。
+> **現況：** 作者自己每天在用的個人專案。介面有繁體中文、英文和日文，跟著 macOS 的語言（也可以在「系統設定 › 一般 › 語言與地區 › App」幫 Porthole 單獨指定）。RTSP 播放在 UniFi Protect 攝影機上試用過，包括多畫質切換；其他廠牌的攝影機還沒試過。見[限制](#限制)。
 
 ## 功能
 
@@ -20,23 +20,17 @@
 - **UniFi Protect**：有 API 金鑰就能直接從主控台挑攝影機，門鈴響、偵測到人或車時，對應的視窗會放大或閃框。
 - **選單列 app**：沒有 Dock 圖示。選單顯示每個視窗的狀態、內網與外網的總流量，以及 app 的 CPU、GPU、記憶體用量。
 
-## 需求
+## 安裝
 
-- macOS 15 以上
-- Xcode（含 Swift 6 以上），編譯用
-- ffmpeg，只有測試串流的腳本需要
-
-## 編譯與執行
-
-沒有現成的下載檔，要自己編譯。
+需要 macOS 15 以上。目前沒有現成的下載檔，要在裝了 Xcode（含 Swift 6 以上）的 Mac 上自己編譯：
 
 ```sh
 git clone <這個 repository>
 cd porthole
-Scripts/build-app.sh          # 產生 build/Porthole.app
-Scripts/build-app.sh --run    # 編譯後換掉正在執行的那份並開啟
-swift test                    # 單元測試
+Scripts/build-app.sh --install    # 編譯 Porthole.app，放到「應用程式」並開啟
 ```
+
+之後要更新，執行 `Scripts/build-app.sh --run`。更多說明見 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
 app 是 ad-hoc 簽章。第一次啟動會問要不要搬到「應用程式」資料夾。同時只會有一份在執行：再開一次會讓原本那份打開設定視窗。
 
@@ -159,59 +153,16 @@ YouTube 視窗找不到 yt-dlp 時，app 會從 yt-dlp 的 GitHub releases 下�
 
 ## 限制
 
-- 介面只有繁體中文。
 - 攝影機只在 UniFi Protect 上試用過，其他廠牌沒試過。
 - 攝影機沒有聲音。
 - YouTube 和網頁視窗不接收點擊（整個視窗都是拖曳把手），所以不能在裡面登入或操作頁面。
 - 沒有編譯好、經過公證的發行版。
 - 分享螢幕時不會自動隱藏攝影機。macOS 15 之後，分享螢幕用的 ScreenCaptureKit 不再理會視窗的「不分享」設定，也沒有公開的方法知道螢幕正在被分享，所以請在分享前按 ⌃⌥⌘C。
 
-## 開發
+## 出問題時
 
-```sh
-swift build                   # debug 版：.build/debug/Porthole
-swift test
-```
-
-在 app bundle 外執行的 debug 版，資料放在 `~/Library/Application Support/Porthole-dev`，偏好設定在 `Porthole` 這個 domain，和安裝好的 app 分開。
-
-| 路徑 | 內容 |
-| --- | --- |
-| `Sources/GridSnap` | widget 格線：尺寸、位置、貼齊。不含 UI。 |
-| `Sources/RTSPKit` | RTSP client：RTSP、SDP、H.264 與 H.265 的 RTP 解封裝。不含 UI。 |
-| `Sources/StreamSource` | 解析網址與清單，決定接下來播什麼。不含 UI。 |
-| `Sources/Porthole` | app 本體：視窗（AppKit）、設定（SwiftUI）、yt-dlp、選單列。 |
-| `Sources/rtsp-probe` | 命令列工具，檢查串流能否接收與解碼。 |
-
-三個函式庫有單元測試。設計筆記與進度在 [PLAN.md](PLAN.md)。
-
-### 沒有攝影機時的測試串流
-
-```sh
-Scripts/test-stream.py                     # 彩色測試圖，rtsp://127.0.0.1:8554/test
-Scripts/test-stream.py --codec h265
-Scripts/test-stream.py --input clip.mp4    # 循環播放某個檔案的前 20 秒
-Scripts/test-stream.py --port 8555         # 第二條串流，給第二個視窗用
-```
-
-需要 ffmpeg，只接受本機連線。
-
-### 除錯
-
-- 選單的「除錯訊息」顯示每個視窗的連線過程、編碼、解析度、幀率與位元率。用 `--debug` 啟動會直接開啟它。
-- 同樣的記錄也寫在 `~/Library/Application Support/Porthole/logs/`（最多兩個 1 MB 的檔案，只有你的帳號能讀），除錯視窗的「記錄檔」按鈕會在 Finder 打開。
-- app 上次沒有正常結束時，選單會出現「⚠︎ 上次異常結束…」，可以打開 macOS 的當機報告（如果有）和結束前的記錄。回報問題時附上這兩個檔案最有幫助。
-- `PORTHOLE_URL` 可以在單次執行時蓋過已儲存的網址，多個用逗號分隔。
-- `swift run rtsp-probe 'rtsp://host:7447/alias' 5` 會印出編碼、解析度，以及 5 秒內解出幾個影格。
-
-### 圖示
-
-```sh
-swift Scripts/make-icon.swift logo.jpeg          # app 圖示 → Resources/AppIcon.icns
-swift Scripts/make-tray-icon.swift tray.jpeg     # 選單列圖示 → Resources/TrayIcon*.png
-```
-
-生圖用的 prompt 在 [logo-prompt.md](logo-prompt.md) 和 [tray-icon-prompt.md](tray-icon-prompt.md)。
+- **除錯訊息**：選單裡的「除錯訊息」會列出每個視窗的連線步驟、編碼、解析度、影格率和位元率。按「記錄檔」會在 Finder 打開同一份記錄，存在 `~/Library/Application Support/Porthole/logs/`。
+- **上次異常結束**：app 上次沒有正常結束時，選單會出現「⚠︎ 上次異常結束…」，可以看 macOS 的當機報告（如果有）和結束前的記錄。回報問題時附上這兩個最有用。
 
 ## 授權
 

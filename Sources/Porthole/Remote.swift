@@ -14,8 +14,8 @@ struct ShowSchedule: Codable, Equatable {
 
         var title: String {
             switch self {
-            case .show: "隱藏並停止"
-            case .play: "暫停播放"
+            case .show: L("隱藏並停止")
+            case .play: L("暫停播放")
             }
         }
     }
@@ -41,21 +41,21 @@ struct ShowSchedule: Codable, Equatable {
         String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
 
-    static let dayNames = ["日", "一", "二", "三", "四", "五", "六"]
+    static let dayNames = [L("日"), L("一"), L("二"), L("三"), L("四"), L("五"), L("六")]
 
     var summary: String {
         let dayText: String
         switch days {
-        case Set(1...7): dayText = "每天"
-        case Set(2...6): dayText = "週一到週五"
-        case [1, 7]: dayText = "週末"
+        case Set(1...7): dayText = L("每天")
+        case Set(2...6): dayText = L("週一到週五")
+        case [1, 7]: dayText = L("週末")
         default:
             let valid = days.filter { (1...7).contains($0) }.sorted()
-            if valid.isEmpty { return "不顯示" }
-            dayText = "週" + valid.map { Self.dayNames[$0 - 1] }.joined(separator: "、")
+            if valid.isEmpty { return L("不顯示") }
+            dayText = L("週") + valid.map { Self.dayNames[$0 - 1] }.joined(separator: L("、"))
         }
-        if start == end { return dayText + "整天" }
-        return "\(dayText) \(Self.time(start))–\(Self.time(end))" + (end < start ? "（隔天）" : "")
+        if start == end { return dayText + L("整天") }
+        return "\(dayText) \(Self.time(start))–\(Self.time(end))" + (end < start ? L("（隔天）") : "")
     }
 }
 
@@ -170,7 +170,7 @@ final class HotKeys {
                 Self.actions[id] = action
             } else {
                 failed.insert(shortcut)
-                log("快捷鍵 \(shortcut.text) 無法使用，可能被其他 app 佔用了")
+                log(L("快捷鍵 %@ 無法使用，可能被其他 app 佔用了", shortcut.text))
             }
         }
         return failed
@@ -207,9 +207,9 @@ enum Concealment: Int, Hashable {
 
     var text: String {
         switch self {
-        case .all: "全部暫時隱藏中"
-        case .cameras: "攝影機暫時隱藏中"
-        case .schedule: "排程時段外，已隱藏"
+        case .all: L("全部暫時隱藏中")
+        case .cameras: L("攝影機暫時隱藏中")
+        case .schedule: L("排程時段外，已隱藏")
         }
     }
 }
@@ -229,7 +229,7 @@ extension PlayerWindowController {
             log("[\(config.name)] \(reason.text)")
             putAway()
         } else {
-            log("[\(config.name)] 回到畫面上")
+            log(L("[%@] 回到畫面上", config.name))
             show()
         }
     }
@@ -247,9 +247,9 @@ extension PlayerWindowController {
             // Held with the mouse: it goes back when let go.
             guard zoomEnd != nil else { return }
             // Already enlarged by a command or an event: it stays, and goes back later.
-            log("[\(config.name)] 繼續放大，\(Int(seconds)) 秒後復原")
+            log(L("[%@] 繼續放大，%@ 秒後復原", config.name, Int(seconds)))
         } else {
-            log("[\(config.name)] 放大到 \(size.title)，\(Int(seconds)) 秒後復原")
+            log(L("[%@] 放大到 %@，%@ 秒後復原", config.name, size.title, Int(seconds)))
             enlarge(to: cells)
         }
         zoomEnd?.cancel()

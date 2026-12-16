@@ -3,7 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_TW</string>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ja</string>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>Porthole</string>
 	<key>CFBundleIdentifier</key>
@@ -36,6 +42,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Porthole 需要連到區域網路上的攝影機，才能顯示攝影機畫面。</string>
+	<string>Porthole connects to cameras on your local network to show their video.</string>
 </dict>
 </plist>

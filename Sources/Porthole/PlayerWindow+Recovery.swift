@@ -44,7 +44,7 @@ final class NetworkWatch {
         }
         // PORTHOLE_NETCHANGE=seconds pretends the network changed then, for testing.
         if let seconds = TestHooks.value("PORTHOLE_NETCHANGE").flatMap(Double.init) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in announce("（測試）") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in announce(L("（測試）")) }
         }
     }
 
@@ -61,7 +61,7 @@ final class NetworkWatch {
 
     private func announce(_ note: String) {
         changedAt = ProcessInfo.processInfo.systemUptime
-        log("網路換了\(note)，重新連線")
+        log(L("網路換了%@，重新連線", note))
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 
@@ -94,7 +94,7 @@ final class NetworkWatch {
         let online = online && !pretendOffline
         guard online != isOnline else { return }
         isOnline = online
-        log(online ? "網路恢復" : "網路中斷")
+        log(online ? L("網路恢復") : L("網路中斷"))
         if online {
             NotificationCenter.default.post(name: Self.cameBack, object: nil)
         }
@@ -126,17 +126,17 @@ extension PlayerWindowController {
     @objc func networkChanged() {
         guard panel.isVisible, !isPaused, darkReasons.isEmpty else { return }
         if case .rtsp = current.source, player == nil {
-            log("[\(config.name)] 網路換了，重新連線攝影機")
+            log(L("[%@] 網路換了，重新連線攝影機", config.name))
             reconnect()
         } else if needsRecovery, player?.timeControlStatus != .waitingToPlayAtSpecifiedRate {
-            log("[\(config.name)] 網路換了，重新連線")
+            log(L("[%@] 網路換了，重新連線", config.name))
             reconnect()
         }
     }
 
     @objc func networkCameBack() {
         guard needsRecovery else { return }
-        log("[\(config.name)] 網路恢復，重新連線")
+        log(L("[%@] 網路恢復，重新連線", config.name))
         reconnect()
     }
 
@@ -146,8 +146,8 @@ extension PlayerWindowController {
         stopNative()
         videoView.setWebView(nil)
         webView = nil
-        videoView.showMessage("等待網路連線…")
-        log("[\(config.name)] 沒有網路，等網路恢復")
+        videoView.showMessage(L("等待網路連線…"))
+        log(L("[%@] 沒有網路，等網路恢復", config.name))
     }
 
     // MARK: The system player
@@ -173,7 +173,7 @@ extension PlayerWindowController {
             guard now - since >= limit else { return }
             self.stalledSince = nil
             guard NetworkWatch.shared.isOnline else { return self.waitForNetwork() }
-            log("[\(self.config.name)] 播放卡住 \(Int(limit)) 秒，重新查詢串流")
+            log(L("[%@] 播放卡住 %@ 秒，重新查詢串流", self.config.name, Int(limit)))
             self.forgetRememberedStream()
             self.play(self.current.source)
         }
@@ -192,7 +192,7 @@ extension PlayerWindowController {
               panel.isVisible, !isPaused, darkReasons.isEmpty, isYouTube,
               youtubeMode == .embedded || youtubeMode == .page, YTDLP.shared.locate() != nil
         else { return }
-        log("[\(config.name)] 已用內嵌播放器 \(Int(Self.fallbackRetry / 60)) 分鐘，再試一次系統播放器")
+        log(L("[%@] 已用內嵌播放器 %@ 分鐘，再試一次系統播放器", config.name, Int(Self.fallbackRetry / 60)))
         nativeFailures = 0
         reconnect()
     }
@@ -216,7 +216,7 @@ extension PlayerWindowController {
         // A page that keeps failing is tried less and less often, up to every ten minutes.
         let delay = webRetryDelay
         webRetryDelay = min(webRetryDelay * 2, 600)
-        log("[\(config.name)] 網頁載入失敗：\(error.localizedDescription)。\(Int(delay)) 秒後重試")
+        log(L("[%@] 網頁載入失敗：%@。%@ 秒後重試", config.name, error.localizedDescription, Int(delay)))
         retryWebLater(view, after: delay)
     }
 
@@ -224,7 +224,7 @@ extension PlayerWindowController {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard self.webView === webView else { return }
         webLoadFailed = true
-        log("[\(config.name)] 網頁的行程結束了，重新載入")
+        log(L("[%@] 網頁的行程結束了，重新載入", config.name))
         retryWebLater(webView, after: 2)
     }
 

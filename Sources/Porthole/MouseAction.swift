@@ -6,9 +6,9 @@ enum MouseGesture: CaseIterable {
 
     var title: String {
         switch self {
-        case .click: "單擊"
-        case .doubleClick: "雙擊"
-        case .hold: "長按"
+        case .click: L("單擊")
+        case .doubleClick: L("雙擊")
+        case .hold: L("長按")
         }
     }
 }
@@ -32,16 +32,16 @@ enum MouseAction: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .none: "不做事"
-        case .open: "開啟 app、網址或檔案"
-        case .picker: "開選台視窗"
-        case .zoom: "暫時放大"
-        case .listen: "按住時聽聲音"
-        case .pause: "播放／暫停"
-        case .sound: "聲音開／關"
-        case .next: "下一個串流"
-        case .reconnect: "重新連線"
-        case .fill: "切換填滿／完整顯示"
+        case .none: L("不做事")
+        case .open: L("開啟 app、網址或檔案")
+        case .picker: L("開選台視窗")
+        case .zoom: L("暫時放大")
+        case .listen: L("按住時聽聲音")
+        case .pause: L("播放／暫停")
+        case .sound: L("聲音開／關")
+        case .next: L("下一個串流")
+        case .reconnect: L("重新連線")
+        case .fill: L("切換填滿／完整顯示")
         }
     }
 
@@ -84,7 +84,7 @@ extension PlayerWindowController {
         guard dragStart != nil, !dragMoved, frameBeforeZoom == nil else { return }
         holdActive = true
         let action = config.onHold
-        if action == .zoom || action == .listen { log("[\(config.name)] 長按：\(action.title)") }
+        if action == .zoom || action == .listen { log(L("[%@] 長按：%@", config.name, action.title)) }
         switch action {
         case .zoom: enlarge(to: (config.holdZoom == .off ? HoldZoom.large : config.holdZoom).cells ?? (6, 3))
         case .listen: setListening(true)
@@ -104,22 +104,22 @@ extension PlayerWindowController {
 
     func perform(_ action: MouseAction, for gesture: MouseGesture) {
         guard action != .none else { return }
-        log("[\(config.name)] \(gesture.title)：\(action.title)")
+        log(L("[%@] %@：%@", config.name, gesture.title, action.title))
         switch action {
         case .none, .zoom, .listen:
             break
         case .open:
             openAction()
         case .picker:
-            if hasChoices { showPicker() } else { log("[\(config.name)] 只有一個串流，沒有選台可開") }
+            if hasChoices { showPicker() } else { log(L("[%@] 只有一個串流，沒有選台可開", config.name)) }
         case .pause:
             togglePause()
         case .sound:
-            guard hasSound else { return log("[\(config.name)] 這個視窗沒有聲音") }
+            guard hasSound else { return log(L("[%@] 這個視窗沒有聲音", config.name)) }
             toggleMute()
             videoView.volumeControl.showBriefly()
         case .next:
-            if choices.count > 1 { step(by: 1) } else { log("[\(config.name)] 只有一個串流，沒有下一個") }
+            if choices.count > 1 { step(by: 1) } else { log(L("[%@] 只有一個串流，沒有下一個", config.name)) }
         case .reconnect:
             reconnect()
         case .fill:

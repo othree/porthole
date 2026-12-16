@@ -16,9 +16,9 @@ struct DoubleClickAction: Codable, Equatable {
     var explanation: String {
         let text = argument.trimmingCharacters(in: .whitespacesAndNewlines)
         switch (appName, text.isEmpty) {
-        case (let app?, true): return "開啟 \(app)"
-        case (let app?, false): return "用 \(app) 開啟：\n\(text)"
-        case (nil, _): return "開啟：\n\(text)"
+        case (let app?, true): return L("開啟 %@", app)
+        case (let app?, false): return L("用 %@ 開啟：\n%@", app, text)
+        case (nil, _): return L("開啟：\n%@", text)
         }
     }
 
@@ -36,11 +36,11 @@ struct DoubleClickAction: Codable, Equatable {
 
     /// For the log. Leaves out the argument, which may be a private URL.
     var summary: String {
-        let target = (appName ?? "預設 app") + (profile == nil ? "" : "（指定 profile）")
+        let target = (appName ?? L("預設 app")) + (profile == nil ? "" : L("（指定 profile）"))
         switch Self.interpret(argument) {
-        case .none: return "開啟 \(target)"
-        case .open: return "用 \(target) 開啟網址或檔案"
-        case .arguments(let list): return "啟動 \(target)，帶 \(list.count) 個參數"
+        case .none: return L("開啟 %@", target)
+        case .open: return L("用 %@ 開啟網址或檔案", target)
+        case .arguments(let list): return L("啟動 %@，帶 %@ 個參數", target, list.count)
         }
     }
 
@@ -145,7 +145,7 @@ struct DoubleClickAction: Codable, Equatable {
             configuration.createsNewApplicationInstance = true
             NSWorkspace.shared.openApplication(at: app, configuration: configuration) { _, error in report(error) }
         case (.arguments, nil):
-            onError("這段文字不是網址也不是檔案，需要先選擇一個 app")
+            onError(L("這段文字不是網址也不是檔案，需要先選擇一個 app"))
         }
     }
 }
@@ -175,9 +175,9 @@ extension DoubleClickAction {
             DispatchQueue.main.async {
                 if process.terminationStatus == 0 {
                     running.activate()
-                    log(String(format: "雙擊：%.2f 秒交給 %@", seconds, running.localizedName ?? "瀏覽器"))
+                    log(String(format: LFormat("雙擊：%.2f 秒交給 %@"), seconds, running.localizedName ?? L("瀏覽器")))
                 } else if process.terminationReason == .exit {
-                    onError("瀏覽器沒有接手（結束碼 \(process.terminationStatus)）")
+                    onError(L("瀏覽器沒有接手（結束碼 %@）", process.terminationStatus))
                 }
             }
         }
@@ -190,7 +190,7 @@ extension DoubleClickAction {
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
             if process.isRunning {
                 process.terminate()
-                onError("瀏覽器 15 秒沒有接手")
+                onError(L("瀏覽器 15 秒沒有接手"))
             }
         }
         return true
@@ -261,7 +261,7 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
         guard let (bundleID, file) = localState(forAppAt: appPath) else { return Lookup() }
         do {
             let profiles = parse(localState: try Data(contentsOf: file))
-            guard !profiles.isEmpty else { return Lookup(problem: "這個瀏覽器的設定檔裡找不到 profile 清單。") }
+            guard !profiles.isEmpty else { return Lookup(problem: L("這個瀏覽器的設定檔裡找不到 profile 清單。")) }
             if remembered[bundleID] != profiles {
                 remembered[bundleID] = profiles
             }
@@ -272,9 +272,9 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
             }
             // The settings ask again on every redraw; say it once.
             if reported.insert(bundleID).inserted {
-                log("讀不到 \(file.path)：\(error.localizedDescription)")
+                log(L("讀不到 %@：%@", file.path, error.localizedDescription))
             }
-            return Lookup(problem: "macOS 不讓 app 直接讀其他 app 的資料，所以還沒有這個瀏覽器的 profile 清單。")
+            return Lookup(problem: L("macOS 不讓 app 直接讀其他 app 的資料，所以還沒有這個瀏覽器的 profile 清單。"))
         }
     }
 
@@ -282,7 +282,7 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
     /// a file there is what lets this app read it: that one file, this one time. The list is
     /// then remembered, so it need not be read again. Returns an error message, or nil.
     static func readWithPermission(forAppAt appPath: String?) -> String? {
-        guard let (bundleID, file) = localState(forAppAt: appPath) else { return "這個 app 不是支援的瀏覽器" }
+        guard let (bundleID, file) = localState(forAppAt: appPath) else { return L("這個 app 不是支援的瀏覽器") }
         let panel = NSOpenPanel()
         let filter = OnlyFile(name: file.lastPathComponent)
         panel.delegate = filter
@@ -290,19 +290,19 @@ struct BrowserProfile: Identifiable, Equatable, Codable {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.showsHiddenFiles = true
-        panel.message = "選擇「\(file.lastPathComponent)」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。"
-        panel.prompt = "讀取"
+        panel.message = L("選擇「%@」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。", file.lastPathComponent)
+        panel.prompt = L("讀取")
         // The panel holds its delegate weakly, and nothing below mentions `filter`: without
         // this an optimised build may let it go before the panel is even shown.
         let answer = withExtendedLifetime(filter) { panel.runModal() }
         guard answer == .OK, let picked = panel.url else { return nil }
         do {
             let profiles = parse(localState: try Data(contentsOf: picked))
-            guard !profiles.isEmpty else { return "這個檔案裡沒有 profile 清單" }
+            guard !profiles.isEmpty else { return L("這個檔案裡沒有 profile 清單") }
             remembered[bundleID] = profiles
             return nil
         } catch {
-            return "還是讀不到：\(error.localizedDescription)"
+            return L("還是讀不到：%@", error.localizedDescription)
         }
     }
 

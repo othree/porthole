@@ -41,7 +41,7 @@ extension PlayerWindowController {
     /// Draws a pulsing frame round the picture for a while, and brings the window forward.
     func flash(for seconds: TimeInterval, color: NSColor = .systemRed) {
         guard let host = panel.contentView?.layer else { return }
-        log("[\(config.name)] 閃框 \(Int(seconds)) 秒")
+        log(L("[%@] 閃框 %@ 秒", config.name, Int(seconds)))
         flashLayer?.borderColor = color.cgColor
         if flashLayer == nil {
             let frame = CALayer()
@@ -57,7 +57,10 @@ extension PlayerWindowController {
             pulse.duration = 0.6
             pulse.autoreverses = true
             pulse.repeatCount = .infinity
-            frame.add(pulse, forKey: "pulse")
+            // With Reduce Motion on, the frame stays lit instead of pulsing.
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                frame.add(pulse, forKey: "pulse")
+            }
             host.addSublayer(frame)
             flashLayer = frame
         }

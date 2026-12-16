@@ -65,7 +65,7 @@ enum Poster {
                 removed += 1
             }
             if removed > 0 {
-                log("刪除了 \(removed) 張用不到的暫停畫面")
+                log(L("刪除了 %@ 張用不到的暫停畫面", removed))
             }
         }
     }

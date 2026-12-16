@@ -119,9 +119,9 @@ enum HotKeyAction: String, CaseIterable, Codable {
 
     var title: String {
         switch self {
-        case .toggleAll: "暫時隱藏或顯示全部視窗"
-        case .toggleCameras: "暫時隱藏或顯示攝影機視窗"
-        case .pauseAll: "全部暫停或恢復播放"
+        case .toggleAll: L("暫時隱藏或顯示全部視窗")
+        case .toggleCameras: L("暫時隱藏或顯示攝影機視窗")
+        case .pauseAll: L("全部暫停或恢復播放")
         }
     }
 

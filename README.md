@@ -2,11 +2,11 @@
 
 Small, widget-like video windows for the macOS desktop. Each window plays one thing: an RTSP camera (built for UniFi Protect), a YouTube live stream or video, a rotation of several streams, a picture, or any web page. Windows look like desktop widgets, snap to the widget grid, and can stay on top.
 
-[繁體中文說明](README.zh-TW.md)
+[繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · For developers: [DEVELOPMENT.md](DEVELOPMENT.md)
 
 <img src="docs/window.png" width="344" alt="A Porthole window playing a test stream, with the stream details shown in the corner">
 
-> **Status:** a personal project in daily use by its author. The interface is in Traditional Chinese only. The RTSP player has been tried with UniFi Protect cameras, including switching between resolutions, but not with other makes. See [Limitations](#limitations).
+> **Status:** a personal project in daily use by its author. The interface is in English, Japanese and Traditional Chinese, following the language macOS uses (an app's language can also be set in *System Settings › General › Language & Region › Applications*). The RTSP player has been tried with UniFi Protect cameras, including switching between resolutions, but not with other makes. See [Limitations](#limitations).
 
 ## Features
 
@@ -20,23 +20,17 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 - **UniFi Protect**: with an API key, pick cameras from the console, and have a window enlarge or flash when its camera sees a doorbell ring, a person or a vehicle.
 - **Menu bar app**: no Dock icon. The menu shows each window's state, total traffic split into local network and internet, and the app's CPU, GPU and memory use.
 
-## Requirements
+## Install
 
-- macOS 15 or later
-- Xcode with Swift 6 or later, to build it
-- ffmpeg, only for the test stream script
-
-## Build and run
-
-There is no prebuilt download; build it from source.
+Porthole needs macOS 15 or later. There is no prebuilt download yet; build it with Xcode (Swift 6 or later) installed:
 
 ```sh
 git clone <this repository>
 cd porthole
-Scripts/build-app.sh          # builds build/Porthole.app
-Scripts/build-app.sh --run    # builds, then replaces the running copy and opens it
-swift test                    # unit tests
+Scripts/build-app.sh --install    # builds Porthole.app, puts it in /Applications and opens it
 ```
+
+Run `Scripts/build-app.sh --run` later to update it. More in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 The app is signed ad hoc. On first launch it offers to move itself to `/Applications`. Only one copy runs at a time: opening it again brings up the settings of the copy already running.
 
@@ -44,24 +38,24 @@ macOS asks for permission to reach devices on the local network the first time a
 
 ## Setting up a window
 
-Open **設定…** (Settings) from the menu bar icon, or right-click a window and choose **設定此視窗…**.
+Open **Settings…** from the menu bar icon, or right-click a window and choose **Settings for This Window…**.
 
 <img src="docs/settings.png" width="680" alt="The settings window: a list of windows on the left, and the name and address of the selected one">
 
-The sidebar lists **一般** (General) and each window. A window has three pages:
+The sidebar lists **General** and each window. A window has three pages:
 
 | Page | What is on it | Takes effect |
 | --- | --- | --- |
-| 來源 (Source) | name and address | on **儲存並連線** (Save and connect) |
-| 顯示 (Display) | shown or hidden, size, fill mode, window level, all desktops, stream details, volume | at once |
-| 滑鼠 (Mouse) | what a click, a double-click and a hold do; what "open" opens | the three actions at once; what to open on Save and connect |
+| Source | name and address | on **Save and Connect** |
+| Display | shown or hidden, size, fill mode, window level, all desktops, stream details, volume | at once |
+| Mouse | what a click, a double-click and a hold do; what "open" opens | the three actions at once; what to open on Save and Connect |
 
 ### What the address can be
 
 | Address | Result |
 | --- | --- |
 | `rtsp://…` or Protect's `rtsps://…:7441/…?enableSrtp` | A camera. The Protect form is rewritten to `rtsp://…:7447/…`. |
-| Several camera addresses on one line, separated by spaces | The same camera in several resolutions. The app measures each one and plays the smallest one that covers the window, including while it is held enlarged, changing over without a gap. For a sharper picture, set 攝影機畫質 on the 顯示 page to one size higher (高一級) or the highest (最高). |
+| Several camera addresses on one line, separated by spaces | The same camera in several resolutions. The app measures each one and plays the smallest one that covers the window, including while it is held enlarged, changing over without a gap. For a sharper picture, set *Camera quality* on the Display page to *One higher* or *Highest*. |
 | A YouTube video or live URL (`watch?v=`, `youtu.be/`, `/live/`, `@handle/live`) | That video. A video that is not live repeats forever. |
 | A YouTube channel (`youtube.com/@handle`, `/channel/UC…`) | Every live stream the channel has on air; one plays, the picker offers the rest. Needs yt-dlp. |
 | Several lines, one address each | A list. Any of the above can be mixed, channels included. Text after an address is its name. |
@@ -99,10 +93,10 @@ The keyboard's play/pause, next and previous keys work on the window that plays 
 
 ### Schedules
 
-Each window can be set to show or play only on some days and between two times (the 顯示 page of the settings). Outside the times it either:
+Each window can be set to show or play only on some days and between two times (the Display page of the settings). Outside the times it either:
 
-- **Hides and stops** (隱藏並停止): the window is put away until the times come round.
-- **Pauses** (暫停播放): the window stays on screen. What was playing pauses when the times end and plays again when they start; a window you paused yourself stays paused. Pressing play outside the times plays it until the times next end.
+- **Hide and Stop**: the window is put away until the times come round.
+- **Pause**: the window stays on screen. What was playing pauses when the times end and plays again when they start; a window you paused yourself stays paused. Pressing play outside the times plays it until the times next end.
 
 An end before the start runs past midnight: 22:00–07:00 is that night until the next morning.
 
@@ -130,7 +124,7 @@ Windows that cannot be seen (on another desktop, or fully covered) pause after 3
 With an API key from your UniFi console, Porthole can talk to Protect directly:
 
 - **Pick a camera.** On a window's Source page, *Add from Protect…* lists the cameras and fills in the camera's high, medium and low stream addresses, turning on any that are off.
-- **React to events.** On the Display page, a window can enlarge (to its enlarge size) or flash a coloured frame (red by default) when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
+- **React to events.** On the Display page, a window can enlarge (to its enlarge size) or flash a colored frame (red by default) when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
 
 To set it up, create an API key on the console under *Settings › Control Plane › Integrations* (an administrator account is needed; the key is shown only once), then enter the console's address and the key on the General page. Events arrive over the console's WebSocket subscription and reconnect on their own when the network comes back or changes (another Wi-Fi, a phone hotspot, a VPN); camera windows do the same.
 
@@ -159,59 +153,16 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 
 ## Limitations
 
-- The interface is in Traditional Chinese only.
 - Of real cameras, only UniFi Protect ones have been tried.
 - Camera audio is not played.
 - YouTube and web windows do not take clicks (the whole window is a drag handle), so you cannot sign in or operate a page inside one.
 - No prebuilt, notarized release.
 - Camera windows are not hidden by themselves while you share your screen. Since macOS 15, ScreenCaptureKit, which screen sharing uses, ignores a window's request not to be shared, and there is no public way to tell that the screen is being shared; press ⌃⌥⌘C before sharing.
 
-## Development
+## When something goes wrong
 
-```sh
-swift build                   # debug build: .build/debug/Porthole
-swift test
-```
-
-A debug build run outside the app bundle keeps its data in `~/Library/Application Support/Porthole-dev` and its preferences in the `Porthole` domain, apart from the installed app.
-
-| Path | What it holds |
-| --- | --- |
-| `Sources/GridSnap` | The widget grid: sizes, positions, snapping. No UI. |
-| `Sources/RTSPKit` | The RTSP client: RTSP, SDP, RTP depacketizing for H.264 and H.265. No UI. |
-| `Sources/StreamSource` | Reading addresses and lists, and deciding what plays next. No UI. |
-| `Sources/Porthole` | The app: windows (AppKit), settings (SwiftUI), yt-dlp, the menu bar. |
-| `Sources/rtsp-probe` | A command-line check that a stream can be received and decoded. |
-
-The three libraries have unit tests. Design notes and progress are in [PLAN.md](PLAN.md) (in Chinese).
-
-### A test stream without a camera
-
-```sh
-Scripts/test-stream.py                     # colour bars at rtsp://127.0.0.1:8554/test
-Scripts/test-stream.py --codec h265
-Scripts/test-stream.py --input clip.mp4    # loops the first 20 seconds of a file
-Scripts/test-stream.py --port 8555         # a second stream for a second window
-```
-
-It needs ffmpeg and accepts connections from this Mac only.
-
-### Debugging
-
-- **除錯訊息** (Debug log) in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Launching with `--debug` opens it at once.
-- The same log is written to `~/Library/Application Support/Porthole/logs/` (at most two files of 1 MB, readable by your account only); the debug window's 記錄檔 button shows it in Finder.
-- When the app did not quit normally last time, the menu shows 「⚠︎ 上次異常結束…」, which leads to macOS's crash report, if there is one, and the log from before the end. Those two files are the most useful thing to attach to a bug report.
-- `PORTHOLE_URL` overrides the saved addresses for one run; separate several with commas.
-- `swift run rtsp-probe 'rtsp://host:7447/alias' 5` prints the codec, resolution and how many frames were decoded in 5 seconds.
-
-### Icons
-
-```sh
-swift Scripts/make-icon.swift logo.jpeg          # app icon → Resources/AppIcon.icns
-swift Scripts/make-tray-icon.swift tray.jpeg     # menu bar icon → Resources/TrayIcon*.png
-```
-
-The prompts the images were generated from are in [logo-prompt.md](logo-prompt.md) and [tray-icon-prompt.md](tray-icon-prompt.md).
+- **Debug Log** in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Its **Log Files** button shows the same log, kept in `~/Library/Application Support/Porthole/logs/`, in Finder.
+- When the app did not quit normally last time, the menu shows **⚠︎ Did Not Quit Normally Last Time…**, which leads to macOS's crash report, if there is one, and the log from before the end. Those are the most useful things to attach to a bug report.
 
 ## License
 

@@ -49,7 +49,7 @@ struct ProtectCamera: Decodable, Identifiable, Equatable {
     var name: String?
     var state: String?
 
-    var title: String { name?.isEmpty == false ? name! : "未命名攝影機" }
+    var title: String { name?.isEmpty == false ? name! : L("未命名攝影機") }
     var isConnected: Bool { state == nil || state == "CONNECTED" }
 }
 
@@ -84,12 +84,12 @@ enum ProtectEventKind: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .ring: "門鈴"
-        case .person: "人"
-        case .vehicle: "車"
-        case .animal: "動物"
-        case .package: "包裹"
-        case .motion: "移動"
+        case .ring: L("門鈴")
+        case .person: L("人")
+        case .vehicle: L("車")
+        case .animal: L("動物")
+        case .package: L("包裹")
+        case .motion: L("移動")
         }
     }
 }
@@ -131,20 +131,20 @@ struct ProtectEvent: Equatable {
 struct ProtectReaction: Codable, Equatable {
     enum Action: String, Codable, CaseIterable {
         case zoom, flash
-        var title: String { self == .zoom ? "放大" : "閃框" }
+        var title: String { self == .zoom ? L("放大") : L("閃框") }
     }
 
     enum FlashColor: String, Codable, CaseIterable {
         case red, orange, yellow, green, blue, purple, white
         var title: String {
             switch self {
-            case .red: "紅"
-            case .orange: "橘"
-            case .yellow: "黃"
-            case .green: "綠"
-            case .blue: "藍"
-            case .purple: "紫"
-            case .white: "白"
+            case .red: L("紅")
+            case .orange: L("橘")
+            case .yellow: L("黃")
+            case .green: L("綠")
+            case .blue: L("藍")
+            case .purple: L("紫")
+            case .white: L("白")
             }
         }
     }
@@ -171,11 +171,11 @@ enum ProtectError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notSet: "還沒填 Protect 的主機和 API 金鑰"
-        case .badAddress: "主機位址看不懂"
-        case .unauthorized: "API 金鑰不對，或沒有 Protect 的權限"
-        case .status(let code): "主控台回應錯誤（\(code)）"
-        case .unreadable: "主控台的回應看不懂"
+        case .notSet: L("還沒填 Protect 的主機和 API 金鑰")
+        case .badAddress: L("主機位址看不懂")
+        case .unauthorized: L("API 金鑰不對，或沒有 Protect 的權限")
+        case .status(let code): L("主控台回應錯誤（%@）", code)
+        case .unreadable: L("主控台的回應看不懂")
         }
     }
 }
@@ -352,7 +352,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         socket = task
         task.resume()
         receive(on: task, generation: generation)
-        log("Protect：連線到 \(account.serverName ?? "?")")
+        log(L("Protect：連線到 %@", account.serverName ?? "?"))
     }
 
     func stop() {
@@ -375,7 +375,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     /// The event connection was made the old way and may be dead without saying so.
     func networkChanged() {
         guard account.isSet, !refused else { return }
-        log("Protect：網路換了，重新連線")
+        log(L("Protect：網路換了，重新連線"))
         retryDelay = 5
         restart()
     }
@@ -406,7 +406,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         listening = true
         retryDelay = 5
         setProblem(nil)
-        log("Protect：事件連線已建立")
+        log(L("Protect：事件連線已建立"))
         // A connection that died without a word (the console restarted, a router forgot it)
         // is only noticed by asking.
         pingTimer?.invalidate()
@@ -432,11 +432,11 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         if unauthorized {
             // Trying again with the same key only fills the console's log.
             refused = true
-            log("Protect：主控台拒絕了 API 金鑰，改好金鑰或按「重新連線」才會再試")
+            log(L("Protect：主控台拒絕了 API 金鑰，改好金鑰或按「重新連線」才會再試"))
             setProblem(reason)
             return
         }
-        log("Protect：事件連線中斷（\(reason)），\(Int(retryDelay)) 秒後重試")
+        log(L("Protect：事件連線中斷（%@），%@ 秒後重試", reason, Int(retryDelay)))
         setProblem(reason)
         let again = DispatchWorkItem { [weak self] in self?.restart() }
         retry = again
@@ -458,7 +458,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         guard !new.isEmpty, event.end == nil || event.end! > Date().addingTimeInterval(-30) else { return }
         event.kinds = new
         let name = cameras.first { $0.id == event.camera }?.title ?? event.camera
-        log("Protect：\(name) \(new.map(\.title).sorted().joined(separator: "、"))")
+        log(L("Protect：%@ %@", name, new.map(\.title).sorted().joined(separator: L("、"))))
         NotificationCenter.default.post(name: Self.eventArrived, object: event)
     }
 

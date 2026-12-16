@@ -20,7 +20,7 @@ struct StreamPickerView: View {
         VStack(spacing: 0) {
             ScrollView {
                 if model.choices.isEmpty {
-                    Text(model.refreshing ? "正在取得清單…" : "目前沒有可以選的串流")
+                    Text(model.refreshing ? L("正在取得清單…") : L("目前沒有可以選的串流"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 80)
@@ -33,18 +33,18 @@ struct StreamPickerView: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             if let url = choice.url {
-                                Button(choice.isCamera ? "用預設 app 開啟串流" : "在瀏覽器開啟") {
+                                Button(choice.isCamera ? L("用預設 app 開啟串流") : L("在瀏覽器開啟")) {
                                     if !NSWorkspace.shared.open(url) {
-                                        log("無法開啟 \(url.scheme ?? "") 網址：沒有可以處理它的 app")
+                                        log(L("無法開啟 %@ 網址：沒有可以處理它的 app", url.scheme ?? ""))
                                     }
                                 }
-                                Button("拷貝網址") {
+                                Button(L("拷貝網址")) {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(url.absoluteString, forType: .string)
                                 }
                                 Divider()
                             }
-                            Button("在視窗播放") { model.onPick(choice.key) }
+                            Button(L("在視窗播放")) { model.onPick(choice.key) }
                         }
                     }
                 }
@@ -53,14 +53,14 @@ struct StreamPickerView: View {
             if model.onRefresh != nil {
                 Divider()
                 HStack {
-                    Text("\(model.choices.count) 個串流")
+                    Text(L("%@ 個串流", model.choices.count))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if model.refreshing {
                         ProgressView().controlSize(.small)
                     }
-                    Button("重新整理") { model.onRefresh?() }
+                    Button(L("重新整理")) { model.onRefresh?() }
                         .disabled(model.refreshing)
                 }
                 .padding(.horizontal, 16)
@@ -86,7 +86,7 @@ private struct StreamCard: View {
                 )
                 .overlay(alignment: .topLeading) {
                     if isCurrent {
-                        Text("播放中")
+                        Text(L("播放中"))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)

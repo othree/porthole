@@ -192,9 +192,9 @@ final class VideoView: NSView {
         pauseAvailable = available
         isPaused = paused
         pauseButton.image = NSImage(
-            systemSymbolName: paused ? "play.fill" : "pause.fill", accessibilityDescription: paused ? "播放" : "暫停"
+            systemSymbolName: paused ? "play.fill" : "pause.fill", accessibilityDescription: paused ? L("播放") : L("暫停")
         )?.withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
-        pauseButton.toolTip = paused ? "播放（跳到最新）" : "暫停"
+        pauseButton.toolTip = paused ? L("播放（跳到最新）") : L("暫停")
         updateVolumeControl()
     }
 
@@ -281,15 +281,15 @@ final class VideoView: NSView {
         }
         switch status {
         case .needsSetup:
-            statusLabel.stringValue = "尚未設定網址\n按右鍵選「設定此視窗…」"
+            statusLabel.stringValue = L("尚未設定網址\n按右鍵選「設定此視窗…」")
         case .connecting:
-            statusLabel.stringValue = "連線中…"
+            statusLabel.stringValue = L("連線中…")
         case .playing:
             statusLabel.stringValue = ""
         case .paused:
-            statusLabel.stringValue = "已暫停"
+            statusLabel.stringValue = L("已暫停")
         case .retrying(let message):
-            statusLabel.stringValue = message + "\n稍後自動重試"
+            statusLabel.stringValue = message + L("\n稍後自動重試")
         }
         statusLabel.isHidden = status == .playing
         // Dim the last frame while there is no live picture.

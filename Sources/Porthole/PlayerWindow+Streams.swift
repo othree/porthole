@@ -40,7 +40,7 @@ extension PlayerWindowController {
             }
         }
         if restored > 0 {
-            log("[\(config.name)] 用上次存的直播清單（\(restored) 個）")
+            log(L("[%@] 用上次存的直播清單（%@ 個）", config.name, restored))
         }
     }
 
@@ -76,7 +76,7 @@ extension PlayerWindowController {
         let age = -(choicesLoaded ?? .distantPast).timeIntervalSinceNow
         // Wait while a channel's list is missing, or the window would start on a later entry.
         guard !choices.isEmpty, choicesLoaded != nil else {
-            showIdle("正在取得直播清單…", retryLater: false)
+            showIdle(L("正在取得直播清單…"), retryLater: false)
             return loadChannels { [weak self] in
                 guard let self, self.panel.isVisible else { return }
                 self.playCurrentChoice()
@@ -102,7 +102,7 @@ extension PlayerWindowController {
     func readListFile() -> [StreamPlan.Entry]? {
         guard let listFile else { return nil }
         guard let text = try? String(contentsOf: listFile, encoding: .utf8) else {
-            log("[\(config.name)] 讀不到清單檔案 \(listFile.lastPathComponent)")
+            log(L("[%@] 讀不到清單檔案 %@", config.name, listFile.lastPathComponent))
             return nil
         }
         return StreamPlan.entries(inFile: text)
@@ -115,7 +115,7 @@ extension PlayerWindowController {
             if self.listFile != nil, let list = self.readListFile(), list != self.entries {
                 self.entries = list
                 self.rebuildChoices()
-                log("[\(self.config.name)] 清單檔案有更新，現在 \(self.choices.count) 個串流")
+                log(L("[%@] 清單檔案有更新，現在 %@ 個串流", self.config.name, self.choices.count))
             }
             if self.channel != nil {
                 // Keep the lists current; start playing if a stream appeared while there was none.
@@ -146,9 +146,9 @@ extension PlayerWindowController {
                         loaded: Date(),
                         items: list.map { .init(id: $0.id, title: StreamSource.windowName(fromTitle: $0.title, limit: 48)) }
                     )
-                    log("[\(name)] \(channel.name) 有 \(list.count) 個直播")
+                    log(L("[%@] %@ 有 %@ 個直播", name, channel.name, list.count))
                 case .failure(let error):
-                    log("[\(name)] 無法取得 \(channel.name) 的直播清單：\(error.localizedDescription)")
+                    log(L("[%@] 無法取得 %@ 的直播清單：%@", name, channel.name, error.localizedDescription))
                 }
                 pending -= 1
                 guard pending == 0 else { return }
@@ -164,10 +164,10 @@ extension PlayerWindowController {
     func playCurrentChoice() {
         let key = currentKey ?? config.selectedStream
         guard let choice = choices.first(where: { $0.key == key }) ?? choices.first else {
-            return showIdle(channel != nil ? "目前沒有直播" : "清單是空的", retryLater: true)
+            return showIdle(channel != nil ? L("目前沒有直播") : L("清單是空的"), retryLater: true)
         }
         currentKey = choice.key
-        log("[\(config.name)] 播放「\(choice.title)」")
+        log(L("[%@] 播放「%@」", config.name, choice.title))
         play(choice.source)
     }
 
@@ -196,13 +196,13 @@ extension PlayerWindowController {
                 keys: self.choices.map(\.key), current: self.currentKey, previousIndex: oldIndex, skipped: self.skipped
             )
             guard let next else {
-                return self.showIdle(self.channel != nil ? "目前沒有直播" : "清單裡目前沒有可播放的串流", retryLater: true)
+                return self.showIdle(self.channel != nil ? L("目前沒有直播") : L("清單裡目前沒有可播放的串流"), retryLater: true)
             }
             self.select(next, byUser: false)
         }
         // A stream that ended is a reason to look at the channel again, but not more than once a minute.
         if channel != nil, -(choicesLoaded ?? .distantPast).timeIntervalSinceNow > 60 {
-            showIdle("正在取得直播清單…", retryLater: false)
+            showIdle(L("正在取得直播清單…"), retryLater: false)
             loadChannels(then: pickNext)
         } else {
             pickNext()
@@ -225,7 +225,7 @@ extension PlayerWindowController {
         updatePauseButton()
         idle = retryLater
         if retryLater {
-            log("[\(config.name)] \(text)，\(Int(Self.listRefreshInterval / 60)) 分鐘後再試")
+            log(L("[%@] %@，%@ 分鐘後再試", config.name, text, Int(Self.listRefreshInterval / 60)))
         }
         // While a list is only being fetched, the picture from the last run stays.
         if retryLater || !launchPosterShown {
@@ -243,7 +243,7 @@ extension PlayerWindowController {
         let menu = NSMenu()
         menu.autoenablesItems = false
         if choices.isEmpty {
-            let item = NSMenuItem(title: "目前沒有直播", action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: L("目前沒有直播##menu"), action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)
         }
@@ -254,7 +254,7 @@ extension PlayerWindowController {
         }
         if channel != nil {
             menu.addItem(.separator())
-            menu.addItem(ActionItem("重新整理清單") { [weak self] in
+            menu.addItem(ActionItem(L("重新整理清單")) { [weak self] in
                 guard let self else { return }
                 self.loadChannels { [weak self] in self?.playIfIdle() }
             })

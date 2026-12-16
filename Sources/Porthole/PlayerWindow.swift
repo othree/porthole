@@ -15,9 +15,9 @@ enum YouTubeMode {
 
     var title: String {
         switch self {
-        case .native: "系統播放器"
-        case .embedded: "內嵌播放器"
-        case .page: "網頁"
+        case .native: L("系統播放器")
+        case .embedded: L("內嵌播放器")
+        case .page: L("網頁##in-sentence")
         }
     }
 }
@@ -294,12 +294,12 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         // Outside its play times, it waits for them.
         if config.schedule?.pauses(at: Date()) == true, !schedulePaused {
             schedulePaused = true
-            log("[\(config.name)] 不在播放時段（\(config.schedule!.summary)），等時段到了再播")
+            log(L("[%@] 不在播放時段（%@），等時段到了再播", config.name, config.schedule!.summary))
         }
         if darkReasons.isEmpty {
             darkReasons = Self.currentDarkReasons()
             if !darkReasons.isEmpty {
-                log("[\(config.name)] 開始時螢幕看不到（\(darkReasons.map(\.text).sorted().joined(separator: "、"))），等螢幕回來再播")
+                log(L("[%@] 開始時螢幕看不到（%@），等螢幕回來再播", config.name, darkReasons.map(\.text).sorted().joined(separator: L("、"))))
             }
         }
         if !launchPosterLoaded {
@@ -395,7 +395,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
                 entries = []
                 choices = []
                 startListTimer()
-                return showIdle("讀不到清單檔案", retryLater: true)
+                return showIdle(L("讀不到清單檔案"), retryLater: true)
             }
             startList(list)
         }
@@ -446,7 +446,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         }
         model.choices = choices
         model.current = currentKey
-        picker.show(title: "\(config.name) — 選擇串流")
+        picker.show(title: L("%@ — 選擇串流", config.name))
     }
 
     /// What a double-click does. A YouTube window with nothing to open set up opens the
@@ -469,19 +469,19 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         guard !action.isEmpty else { return }
         if action.confirm == true {
             let alert = NSAlert()
-            alert.messageText = "要開啟「\(config.name)」設定的項目嗎？"
+            alert.messageText = L("要開啟「%@」設定的項目嗎？", config.name)
             alert.informativeText = action.explanation
-            alert.addButton(withTitle: "執行")
-            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: L("執行"))
+            alert.addButton(withTitle: L("取消"))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertFirstButtonReturn else {
-                log("[\(config.name)] 開啟：使用者取消")
+                log(L("[%@] 開啟：使用者取消", config.name))
                 return
             }
         }
-        log("[\(config.name)] 開啟：\(action.summary)")
+        log(L("[%@] 開啟：%@", config.name, action.summary))
         action.run { message in
-            log("[\(config.name)] 開啟失敗：\(message)")
+            log(L("[%@] 開啟失敗：%@", config.name, message))
         }
     }
 

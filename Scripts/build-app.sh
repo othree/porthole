@@ -19,6 +19,9 @@ if [[ -f Resources/AppIcon.icns ]]; then
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$app/Contents/Info.plist"
 fi
 
+# Translations: Localizable.strings and InfoPlist.strings for each language.
+cp -R Resources/*.lproj "$app/Contents/Resources/"
+
 # Optional custom menu bar icon, made by Scripts/make-tray-icon.swift.
 for icon in Resources/TrayIcon.png Resources/TrayIcon@2x.png; do
   [[ -f $icon ]] && cp $icon "$app/Contents/Resources/"

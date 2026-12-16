@@ -10,7 +10,7 @@ enum VolumeIcon {
     }
 
     static func image(volume: Double, muted: Bool) -> NSImage? {
-        NSImage(systemSymbolName: name(volume: volume, muted: muted), accessibilityDescription: muted ? "已靜音" : "音量")
+        NSImage(systemSymbolName: name(volume: volume, muted: muted), accessibilityDescription: muted ? L("已靜音") : L("音量"))
     }
 }
 
@@ -54,6 +54,7 @@ final class VolumeOverlay: NSView {
         slider.controlSize = .mini
         slider.isContinuous = true
         slider.target = self
+        slider.setAccessibilityLabel(L("音量"))
         slider.action = #selector(slid)
         slider.alphaValue = 0
         slider.translatesAutoresizingMaskIntoConstraints = false
@@ -83,7 +84,7 @@ final class VolumeOverlay: NSView {
     /// Shows the given state. The slider sits at zero while muted.
     func update(volume: Double, muted: Bool) {
         button.image = VolumeIcon.image(volume: volume, muted: muted)
-        button.toolTip = muted ? "取消靜音" : "靜音"
+        button.toolTip = muted ? L("取消靜音") : L("靜音")
         // Do not fight the user's drag.
         if NSEvent.pressedMouseButtons == 0 || !isExpanded {
             slider.doubleValue = muted ? 0 : volume
@@ -185,7 +186,7 @@ final class VolumeMenuItem: NSMenuItem {
     ) {
         self.onToggleMute = onToggleMute
         self.onVolume = onVolume
-        super.init(title: "音量", action: nil, keyEquivalent: "")
+        super.init(title: L("音量"), action: nil, keyEquivalent: "")
 
         button.isBordered = false
         button.imagePosition = .imageOnly
@@ -196,6 +197,7 @@ final class VolumeMenuItem: NSMenuItem {
         slider.controlSize = .small
         slider.isContinuous = true
         slider.target = self
+        slider.setAccessibilityLabel(L("音量"))
         slider.action = #selector(slid)
 
         percent.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
@@ -232,8 +234,8 @@ final class VolumeMenuItem: NSMenuItem {
 
     private func show(volume: Double, muted: Bool, moveSlider: Bool) {
         button.image = VolumeIcon.image(volume: volume, muted: muted)
-        button.toolTip = muted ? "取消靜音" : "靜音"
-        percent.stringValue = muted ? "靜音" : "\(Int((volume * 100).rounded()))%"
+        button.toolTip = muted ? L("取消靜音") : L("靜音")
+        percent.stringValue = muted ? L("靜音##state") : "\(Int((volume * 100).rounded()))%"
         if moveSlider {
             slider.doubleValue = muted ? 0 : volume
         }

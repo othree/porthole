@@ -39,10 +39,10 @@ extension PlayerWindowController {
         applyLevel()
         if aside {
             panel.orderBack(nil)
-            log("別的 app 全螢幕，視窗退到後面")
+            log(L("別的 app 全螢幕，視窗退到後面"))
         } else if panel.isVisible {
             panel.orderFront(nil)
-            log("全螢幕結束，視窗回到最上層")
+            log(L("全螢幕結束，視窗回到最上層"))
         }
     }
 
@@ -216,7 +216,7 @@ extension PlayerWindowController {
     }
 
     private func setFrame(_ frame: CGRect, animated: Bool) {
-        guard animated else {
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             targetFrame = nil
             panel.setFrame(frame, display: true)
             return panel.invalidateShadow()

@@ -31,7 +31,7 @@ extension PlayerWindowController {
         }
         if !startPaused, shouldWaitForScreen(source) {
             // A list moved on, or a lookup came back, while nobody can see the screen.
-            log("[\(name)] 螢幕看不到，等螢幕回來再播")
+            log(L("[%@] 螢幕看不到，等螢幕回來再播", name))
             stream.pause()
             autoPaused = true
             pausedAt = Date()
@@ -49,8 +49,8 @@ extension PlayerWindowController {
             youtubeMode = nil
             let poster = Poster.load(for: id)
             videoView.setPoster(poster)
-            videoView.showMessage(poster == nil ? "已暫停" : nil)
-            log("[\(name)] 上次是暫停的，維持暫停")
+            videoView.showMessage(poster == nil ? L("已暫停") : nil)
+            log(L("[%@] 上次是暫停的，維持暫停", name))
             return
         }
         setUserPaused(false)
@@ -66,7 +66,7 @@ extension PlayerWindowController {
             let hasTool = YTDLP.shared.locate() != nil
             // With other streams to turn to, one that keeps failing is skipped.
             if inPlaylist, hasTool, nativeFailures >= 2 {
-                log("[\(name)] 播放連續失敗，換下一個")
+                log(L("[%@] 播放連續失敗，換下一個", name))
                 return advance()
             }
             // Native playback needs yt-dlp. Without it, or after it failed twice in a row, use the embedded player.
@@ -84,26 +84,26 @@ extension PlayerWindowController {
             }
             if let kept = YTDLP.shared.rememberedStream(for: page) {
                 // Looked up not long ago: play that, and look it up again only if it fails.
-                log("[\(name)] 用上次查到的串流，不重新查詢")
+                log(L("[%@] 用上次查到的串流，不重新查詢", name))
                 rememberedPage = page
                 playNative(kept.url, live: kept.liveStatus == "is_live")
                 // An address that has gone bad may also just hang.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
                     guard let self, generation == self.sourceGeneration, self.rememberedPage == page else { return }
-                    self.nativeFailed("沒有回應")
+                    self.nativeFailed(L("沒有回應"))
                 }
                 return
             }
             rememberedPage = nil
-            videoView.showMessage("正在取得 YouTube 串流…")
-            log("[\(name)] 用 yt-dlp 查詢 YouTube 串流")
+            videoView.showMessage(L("正在取得 YouTube 串流…"))
+            log(L("[%@] 用 yt-dlp 查詢 YouTube 串流", name))
             YTDLP.shared.streamURL(for: page) { [weak self] result in
                 guard let self, generation == self.sourceGeneration, self.panel.isVisible else { return }
                 switch result {
                 case .success(let found):
                     // In a list, a broadcast that is over is skipped instead of replaying its recording.
                     if self.inPlaylist, found.isOffAir {
-                        log("[\(name)] 這個直播已經結束或尚未開始")
+                        log(L("[%@] 這個直播已經結束或尚未開始", name))
                         self.nativeIsLive = true
                         self.streamEnded()
                     } else {
@@ -126,7 +126,7 @@ extension PlayerWindowController {
         case .image(let url):
             showImage(url)
         case .invalid:
-            log("[\(name)] 網址格式不正確")
+            log(L("[%@] 網址格式不正確", name))
             fallthrough
         case .rtsp, .empty:
             youtubeMode = nil
@@ -142,7 +142,7 @@ extension PlayerWindowController {
 
     func playNative(_ url: URL, live: Bool) {
         let name = config.name
-        log("[\(name)] 取得串流（\(url.host ?? "")），用系統播放器播放")
+        log(L("[%@] 取得串流（%@），用系統播放器播放", name, url.host ?? ""))
         let item = AVPlayerItem(url: url)
         item.preferredMaximumResolution = preferredResolution()
         let player = AVPlayer(playerItem: item)
@@ -166,14 +166,14 @@ extension PlayerWindowController {
                 switch item.status {
                 case .readyToPlay:
                     let size = item.presentationSize
-                    log("[\(name)] 開始播放 \(Int(size.width))×\(Int(size.height))")
+                    log(L("[%@] 開始播放 %@×%@", name, Int(size.width), Int(size.height)))
                     self.nativeFailures = 0
                     self.skipped = 0
                     // It plays: from here on a failure is the stream's own.
                     self.rememberedPage = nil
                     self.clearPoster()
                 case .failed:
-                    self.nativeFailed(item.error?.localizedDescription ?? "未知錯誤")
+                    self.nativeFailed(item.error?.localizedDescription ?? L("未知錯誤"))
                 default:
                     break
                 }
@@ -184,7 +184,7 @@ extension PlayerWindowController {
             forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
         ) { [weak self] notification in
             let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-            self?.nativeFailed(error?.localizedDescription ?? "播放中斷")
+            self?.nativeFailed(error?.localizedDescription ?? L("播放中斷"))
         }
         // A live stream that ends, or a video that reaches its end.
         endObserver = NotificationCenter.default.addObserver(
@@ -224,7 +224,7 @@ extension PlayerWindowController {
         let size = preferredResolution()
         if item.preferredMaximumResolution != size {
             item.preferredMaximumResolution = size
-            log("[\(config.name)] 視窗大小改變，解析度上限改為 \(Int(size.height))p")
+            log(L("[%@] 視窗大小改變，解析度上限改為 %@p", config.name, Int(size.height)))
         }
     }
 
@@ -250,7 +250,7 @@ extension PlayerWindowController {
     func infoText() -> String {
         var text = summary()
         // Small windows have little room: drop what the picture already says.
-        for prefix in ["\(config.name)：", "YouTube（系統播放器）· ", "播放中 · "] where text.hasPrefix(prefix) {
+        for prefix in [L("%@：", config.name), L("YouTube（系統播放器）· "), L("播放中 · ")] where text.hasPrefix(prefix) {
             text.removeFirst(prefix.count)
         }
         return text
@@ -264,17 +264,17 @@ extension PlayerWindowController {
         let isVideo = player != nil && !nativeIsLive
         switch StreamRotation.afterEnd(choices: choices.count, isVideo: isVideo, inPlaylist: inPlaylist) {
         case .next:
-            log("[\(name)] 播放結束，換下一個")
+            log(L("[%@] 播放結束，換下一個", name))
             advance()
         case .replay:
-            log("[\(name)] 播放結束，從頭重播")
+            log(L("[%@] 播放結束，從頭重播", name))
             player?.seek(to: .zero)
             player?.play()
         case .lookAgain:
-            log("[\(name)] 直播結束，重新看清單")
+            log(L("[%@] 直播結束，重新看清單", name))
             advance()
         case .nothing:
-            log("[\(name)] 直播結束")
+            log(L("[%@] 直播結束", name))
         }
     }
 
@@ -292,11 +292,11 @@ extension PlayerWindowController {
             // The remembered address no longer works. That is no fault of the stream's.
             rememberedPage = nil
             YTDLP.shared.forgetStream(for: page)
-            log("[\(config.name)] 上次查到的串流不能用了（\(message)），重新查詢")
+            log(L("[%@] 上次查到的串流不能用了（%@），重新查詢", config.name, message))
             return play(current.source)
         }
         nativeFailures += 1
-        log("[\(config.name)] 系統播放器失敗：\(message)。重新查詢串流")
+        log(L("[%@] 系統播放器失敗：%@。重新查詢串流", config.name, message))
         play(current.source)
     }
 
@@ -327,12 +327,12 @@ extension PlayerWindowController {
         videoView.showMessage(nil)
         fallbackSince = ProcessInfo.processInfo.systemUptime
         guard let embed else {
-            log("[\(config.name)] 這個網址無法內嵌，直接顯示 YouTube 頁面")
+            log(L("[%@] 這個網址無法內嵌，直接顯示 YouTube 頁面", config.name))
             youtubeMode = .page
             showWeb().load(URLRequest(url: page))
             return
         }
-        log("[\(config.name)] 用 YouTube 內嵌播放器播放")
+        log(L("[%@] 用 YouTube 內嵌播放器播放", config.name))
         youtubeMode = .embedded
         applyVolume()
         showWeb().loadHTMLString(
@@ -343,7 +343,7 @@ extension PlayerWindowController {
     }
 
     func showWebPage(_ url: URL) {
-        log("[\(config.name)] 顯示網頁 \(url.host ?? "")")
+        log(L("[%@] 顯示網頁 %@", config.name, url.host ?? ""))
         youtubeMode = nil
         videoView.setSoundAvailable(false)
         showWeb().load(URLRequest(url: url))

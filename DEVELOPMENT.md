@@ -1,0 +1,139 @@
+# Developing Porthole
+
+How to build, test and change Porthole. What the app does and how to use it is in [README.md](README.md). Notes for AI coding agents are in [AGENTS.md](AGENTS.md).
+
+## Requirements
+
+- macOS 15 or later
+- Xcode with Swift 6 or later (the package builds in the Swift 5 language mode)
+- ffmpeg, only for the test stream script
+- Python 3, for the scripts
+
+There are no third-party dependencies.
+
+## Build, run, test
+
+```sh
+swift build                       # debug build: .build/debug/Porthole
+swift test                        # unit tests
+Scripts/build-app.sh              # release build, signed ad hoc: build/Porthole.app
+Scripts/build-app.sh --run        # build, quit the running copy, update /Applications if installed there, and open it
+Scripts/build-app.sh --install    # build, put the app in /Applications and open it
+```
+
+A debug build run outside the app bundle keeps its data in `~/Library/Application Support/Porthole-dev` and its preferences in the `Porthole` defaults domain, apart from the installed app (`local.porthole.app`). To start a debug run from nothing:
+
+```sh
+defaults delete Porthole; rm -rf ~/Library/Application\ Support/Porthole-dev
+```
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `Sources/GridSnap` | The widget grid: sizes, positions, snapping. No UI. |
+| `Sources/RTSPKit` | The RTSP client: RTSP, SDP, RTP depacketizing for H.264 and H.265. No UI. |
+| `Sources/StreamSource` | Reading addresses and lists, and deciding what plays next. No UI. |
+| `Sources/Porthole` | The app: windows (AppKit), settings (SwiftUI), yt-dlp, Protect, the menu bar. |
+| `Sources/rtsp-probe` | A command-line check that a stream can be received and decoded. |
+| `Resources/` | `Info.plist`, icons, and the translations (`*.lproj`). |
+| `Scripts/` | Building the app, the test stream, icons, translations. |
+| `Tests/` | Unit tests (Swift Testing) for the three libraries and the app's model code. |
+
+Design notes and the history of decisions are in [PLAN.md](PLAN.md) (in Chinese).
+
+## Where things are kept at run time
+
+| Path (under `~/Library/Application Support/Porthole/`) | What it holds |
+| --- | --- |
+| `streams.json` | Each window's address text. Mode 600: a camera address alone gives access to the camera. |
+| `protect.json` | The UniFi Protect console address and API key. Mode 600. |
+| `images/` | Downloaded pictures, named by a hash of their address. Removed after 90 days unused. |
+| `posters/` | Each window's last picture, shown while the next launch connects. |
+| `bin/yt-dlp` | The yt-dlp the app downloaded and checked against its published SHA-256. |
+| `logs/` | The log, at most two files of 1 MB. Never holds full addresses. |
+
+Everything else is in the app's preferences (`defaults read local.porthole.app`).
+
+## Translations
+
+The interface is in Traditional Chinese, English and Japanese, following the language macOS chooses for the app.
+
+- In code, every piece of text a person can see, log lines included, goes through `L(...)`, with the Traditional Chinese text as the key: `L("重新連線")`. A key with arguments uses `%@`: `L("[%@] 開始播放", name)`. A literal percent sign is `%%`.
+- When the same Chinese needs different translations in different places, add a context after `##`: `L("一般##window-level")`. A format for `String(format:)`, with `%d` or `%.1f`, is looked up with `LFormat("…")` instead. The part before `##` is what shows when there is no translation.
+- The translations are in `Resources/en.lproj/Localizable.strings` and `Resources/ja.lproj/Localizable.strings`. `Resources/zh-Hant.lproj` holds no strings: the keys are the Chinese text. A translation may reorder arguments with `%1$@`, `%2$@`.
+- `InfoPlist.strings` in each `.lproj` translates the local network permission text.
+- `python3 Scripts/l10n.py check` lists keys without a translation, translations no code uses, and translations whose arguments do not match. Run it after changing text; it exits non-zero when something is wrong.
+- `Scripts/build-app.sh` copies the `.lproj` folders into the app. A debug build reads them only when they sit next to the executable: `cp -R Resources/*.lproj .build/debug/`. To try a language: `.build/debug/Porthole -AppleLanguages '(ja)'`.
+
+## A test stream without a camera
+
+```sh
+Scripts/test-stream.py                     # colour bars at rtsp://127.0.0.1:8554/test
+Scripts/test-stream.py --codec h265
+Scripts/test-stream.py --input clip.mp4    # loops the first 20 seconds of a file
+Scripts/test-stream.py --port 8555         # a second stream for a second window
+Scripts/test-stream.py --width 640         # another resolution, for multi-quality cameras
+```
+
+It needs ffmpeg, accepts connections from this Mac only, and takes a few seconds before it serves.
+
+## Debugging
+
+- **Debug Log** in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Launching with `--debug` opens it at once.
+- The log is also written to `~/Library/Application Support/Porthole/logs/`.
+- `swift run rtsp-probe 'rtsp://host:7447/alias' 5` prints the codec, resolution and how many frames were decoded in 5 seconds.
+
+### Launch options
+
+These work in every build:
+
+| Option | Effect |
+| --- | --- |
+| `--debug` | Opens the debug log at launch. |
+| `PORTHOLE_URL=a,b` | Uses these addresses, one per window in order, instead of the saved ones, for one run. |
+
+These work in debug builds only, for testing without clicking (several also work with the screen off):
+
+| Option | Effect |
+| --- | --- |
+| `--log-stdout` | Also prints the log to standard output. |
+| `--ignore-screen` | Plays even while the screen is off or locked. |
+| `--settings`, `PORTHOLE_SETTINGS_PAGE=general\|source\|display\|mouse` | Opens the settings on that page. `PORTHOLE_SETTINGS_HEIGHT` sets the window's height. |
+| `PORTHOLE_SNAPSHOT=path.png` | With `--settings`: draws the settings window into a picture. |
+| `PORTHOLE_WINDOW_SNAPSHOT=folder:5,10` | Draws each window into `folder/windowN-5.png` and so on at those seconds. |
+| `PORTHOLE_RECORD=toggleAll\|toggleCameras\|pauseAll` | With `--settings`: starts recording that shortcut. |
+| `PORTHOLE_PICK=open\|camera-id` | With `--settings`: opens the Protect camera picker, or picks that camera. |
+| `--picker` | Opens every window's stream picker. |
+| `PORTHOLE_OPEN="5:porthole://pause/all 9:porthole://resume/all"` | Runs `porthole://` commands at those seconds. |
+| `PORTHOLE_MOUSE="5:click 8:double 12:hold"` | Clicks, double-clicks or holds (for 2 s) the first window. |
+| `PORTHOLE_HOLD=from,to` | Holds every window between those seconds. |
+| `--pause-test`, `PORTHOLE_PAUSE_AT=a,b` | Pauses every window at `a` seconds and plays again at `b`. |
+| `PORTHOLE_TRUSTED_PAUSE=seconds` | How long a pause may last before a YouTube stream is reloaded (60 by default). |
+| `PORTHOLE_DARK=from,to` | Acts as if the screen were locked between those seconds. |
+| `PORTHOLE_OFFLINE=from,to` | Acts as if there were no network between those seconds. |
+| `PORTHOLE_NETCHANGE=seconds` | Acts as if the network changed then. |
+| `PORTHOLE_CRASH_AT=seconds` | Crashes on purpose, to test what the next launch says. |
+| `PORTHOLE_SHOW_VOLUME=1\|expanded` | Shows the volume control as if the pointer were over the window; `expanded` opens its slider. |
+| `--traffic` | Logs the traffic figure. |
+| `--install-yt-dlp` | Installs yt-dlp at once. |
+
+Preferences for a debug run can be written directly. The window list is JSON in the `windows` key:
+
+```sh
+defaults write Porthole windows -data $(printf '[{"id":"6F0C2B1E-1111-4C3A-9A51-0D3C6B7A1E01","name":"Test","muted":true}]' | xxd -p | tr -d '\n')
+PORTHOLE_URL=rtsp://127.0.0.1:8554/test .build/debug/Porthole --log-stdout
+```
+
+## Icons
+
+```sh
+swift Scripts/make-icon.swift logo.jpeg          # app icon → Resources/AppIcon.icns
+swift Scripts/make-tray-icon.swift tray.jpeg     # menu bar icon → Resources/TrayIcon*.png
+```
+
+The prompts the images were generated from are in [logo-prompt.md](logo-prompt.md) and [tray-icon-prompt.md](tray-icon-prompt.md).
+
+## Documentation
+
+`README.md`, `README.zh-TW.md` and `README.ja.md` are for people using the app and say the same things; change all three together. This file is for people changing the code.

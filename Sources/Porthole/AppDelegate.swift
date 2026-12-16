@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windowItems: [UUID: NSMenuItem] = [:]
     private var badgeTimer: Timer?
     private var badgeFrame = 0
-    private var resourceTitle = "資源：測量中…"
+    private var resourceTitle = L("資源：測量中…")
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
     private var quitSignals: [DispatchSourceSignal] = []
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard !answered else { return }
             answered = true
             Poster.finishWriting()
-            log("結束，留下各視窗最後的畫面")
+            log(L("結束，留下各視窗最後的畫面"))
             RunRecord.end()
             LogFile.flush()
             NSApp.reply(toApplicationShouldTerminate: true)
@@ -100,11 +100,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var debugWindow = DebugWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "開發版"
-        log("Porthole \(version) 啟動，\(settings.windows.count) 個視窗")
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? L("開發版")
+        log(L("Porthole %@ 啟動，%@ 個視窗", version, settings.windows.count))
         lastRunProblem = RunRecord.begin()
         if let problem = lastRunProblem {
-            log("⚠︎ \(problem.summary)" + (problem.report.map { "。當機報告：\($0.lastPathComponent)" } ?? ""))
+            log("⚠︎ \(problem.summary)" + (problem.report.map { L("。當機報告：%@", $0.lastPathComponent) } ?? ""))
         }
         NSApp.mainMenu = makeMainMenu()
         Installer.restoreLoginItem()
@@ -114,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DistributedNotificationCenter.default().addObserver(
             forName: SingleInstance.activateNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            log("已經在執行中，改為顯示設定視窗")
+            log(L("已經在執行中，改為顯示設定視窗"))
             self?.openSettings()
         }
 
@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for player in self.players.values where player !== source && !player.config.muted {
                 self.settings.update(player.id) { $0.muted = true }
                 player.soundSettingsChanged()
-                log("[\(player.config.name)] 「\(source.config.name)」開了聲音，改成靜音")
+                log(L("[%@] 「%@」開了聲音，改成靜音", player.config.name, source.config.name))
             }
         }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
@@ -207,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 case "hold":
                     player.dragBegan()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        log("（測試）放開長按，放開前視窗 \(Int(player.panel.frame.width))×\(Int(player.panel.frame.height))，聽聲音中：\(player.listening)")
+                        log(L("（測試）放開長按，放開前視窗 %@×%@，聽聲音中：%@", Int(player.panel.frame.width), Int(player.panel.frame.height), player.listening))
                         if !player.dragEnded() { player.clicked(count: 1) }
                     }
                 default: break
@@ -234,8 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if TestHooks.flag("--traffic") {
             Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
                 guard let self else { return }
-                log(self.internetTraffic.title("外網"))
-                log(self.localTraffic.title("內網"))
+                log(self.internetTraffic.title(L("外網")))
+                log(self.localTraffic.title(L("內網")))
                 log(self.resourceTitle)
             }
         }
@@ -261,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // PORTHOLE_CRASH_AT=seconds crashes the app on purpose, to test what the next launch says.
         if let seconds = TestHooks.value("PORTHOLE_CRASH_AT").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
-                log("故意當掉（測試）")
+                log(L("故意當掉（測試）"))
                 LogFile.flush()
                 fatalError("PORTHOLE_CRASH_AT")
             }
@@ -302,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
                     view.cacheDisplay(in: view.bounds, to: rep)
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-                    log("設定視窗的圖存到 \(path)")
+                    log(L("設定視窗的圖存到 %@", path))
                 }
             }
         }
@@ -318,7 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         let path = "\(folder)/window\(index + 1)-\(Int(seconds)).png"
                         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
                     }
-                    log("視窗的圖存到 \(folder)（\(Int(seconds)) 秒）")
+                    log(L("視窗的圖存到 %@（%@ 秒）", folder, Int(seconds)))
                 }
             }
         }
@@ -373,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Put away before it is ever shown, for what puts the other windows away.
             if let schedule = window.schedule, schedule.hides(at: Date()) {
                 player.concealments.insert(.schedule)
-                if !window.hidden { log("[\(window.name)] \(Concealment.schedule.text)（\(schedule.summary)）") }
+                if !window.hidden { log(L("[%@] %@（%@）", window.name, Concealment.schedule.text, schedule.summary)) }
             }
             if allConcealed { player.concealments.insert(.all) }
             if camerasConcealed, player.showsCamera { player.concealments.insert(.cameras) }
@@ -386,13 +386,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func remove(_ id: UUID) {
         guard let window = settings.window(id) else { return }
         let alert = NSAlert()
-        alert.messageText = "移除「\(window.name)」？"
-        alert.informativeText = "這個視窗和它的網址會被刪除。"
-        alert.addButton(withTitle: "移除")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = L("移除「%@」？", window.name)
+        alert.informativeText = L("這個視窗和它的網址會被刪除。")
+        alert.addButton(withTitle: L("移除"))
+        alert.addButton(withTitle: L("取消"))
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        log("移除視窗「\(window.name)」")
+        log(L("移除視窗「%@」", window.name))
         settings.remove(id)
         syncWindows()
         settingsModel?.reload()
@@ -421,7 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let kept = titles.filter { listed.contains($0.key) }
         if kept.count != titles.count {
             Preferences.streamTitles = kept
-            log("清掉 \(titles.count - kept.count) 個用不到的串流標題")
+            log(L("清掉 %@ 個用不到的串流標題", titles.count - kept.count))
         }
     }
 
@@ -429,13 +429,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showLastRunProblem(_ problem: RunRecord.Problem) {
         lastRunProblem = nil
         let alert = NSAlert()
-        alert.messageText = "Porthole 上次沒有正常結束"
-        alert.informativeText = problem.summary + "。" + (problem.report == nil
-            ? "沒有找到 macOS 的當機報告。結束前的記錄留在記錄檔裡。"
-            : "macOS 留下了當機報告，結束前的記錄也留在記錄檔裡。回報問題時附上這兩個檔案會很有幫助。")
-        if problem.report != nil { alert.addButton(withTitle: "顯示當機報告") }
-        alert.addButton(withTitle: "顯示記錄檔")
-        alert.addButton(withTitle: "關閉")
+        alert.messageText = L("Porthole 上次沒有正常結束")
+        alert.informativeText = problem.summary + L("。") + (problem.report == nil
+            ? L("沒有找到 macOS 的當機報告。結束前的記錄留在記錄檔裡。")
+            : L("macOS 留下了當機報告，結束前的記錄也留在記錄檔裡。回報問題時附上這兩個檔案會很有幫助。"))
+        if problem.report != nil { alert.addButton(withTitle: L("顯示當機報告")) }
+        alert.addButton(withTitle: L("顯示記錄檔"))
+        alert.addButton(withTitle: L("關閉"))
         NSApp.activate(ignoringOtherApps: true)
         let answer = alert.runModal()
         LogFile.flush()
@@ -454,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Sets the symbol in front of a window's name. A playing window gets a waveform whose
     /// bars light up in turn, so "playing" reads as movement rather than as one more static mark.
     private func updateBadge(of item: NSMenuItem, for id: UUID) {
-        let badge = players[id]?.statusBadge ?? ("eye.slash", "已隱藏")
+        let badge = players[id]?.statusBadge ?? ("eye.slash", L("已隱藏"))
         let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
         if badge.0 == "play.fill" {
             let steps = 4
@@ -514,13 +514,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var streams = 0
 
         func title(_ label: String) -> String {
-            guard streams > 0 else { return "\(label)：沒有播放中的串流" }
+            guard streams > 0 else { return L("%@：沒有播放中的串流", label) }
             // Megabits per second → gigabytes per day: × 86 400 s ÷ 8 bits ÷ 1000.
             let gigabytes = mbps * 10.8
             let amount = gigabytes >= 1000
                 ? String(format: "%.2f TB", gigabytes / 1000)
                 : gigabytes >= 10 ? String(format: "%.0f GB", gigabytes) : String(format: "%.1f GB", gigabytes)
-            return String(format: "%@：%.2f Mbps（%d 個串流）· 24 小時約 %@", label, mbps, streams, amount)
+            return String(format: LFormat("%@：%.2f Mbps（%d 個串流）· 24 小時約 %@"), label, mbps, streams, amount)
         }
     }
 
@@ -558,25 +558,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         trafficSampled = now
         internetTraffic = internet
         localTraffic = local
-        trafficItem?.title = internet.title("外網")
-        dailyItem?.title = local.title("內網")
+        trafficItem?.title = internet.title(L("外網"))
+        dailyItem?.title = local.title(L("內網"))
         // The graphics figures are only read while the menu that shows them is open.
         let watching = badgeTimer != nil || TestHooks.flag("--traffic")
         if let reading = resources.sample(includeGPU: watching) {
             // The app's own share is tiny, because the window server draws the video; the whole Mac's figure gives the context.
             let own = reading.gpu.map { String(format: "%.1f%%", $0) }
-            let system = reading.systemGPU.map { String(format: "整機 %.0f%%", $0) }
+            let system = reading.systemGPU.map { String(format: LFormat("整機 %.0f%%"), $0) }
             let gpu: String
             switch (own, system) {
-            case (let own?, let system?): gpu = " · GPU \(own)（\(system)）"
+            case (let own?, let system?): gpu = L(" · GPU %@（%@）", own, system)
             case (let own?, nil): gpu = " · GPU \(own)"
-            case (nil, let system?): gpu = " · GPU（\(system)）"
+            case (nil, let system?): gpu = L(" · GPU（%@）", system)
             case (nil, nil): gpu = ""
             }
             // 100% is one core kept fully busy, so the share of the whole Mac is shown next to it.
             let cores = ProcessInfo.processInfo.activeProcessorCount
             resourceTitle = String(
-                format: "資源：CPU %.1f%%（整機 %d 核心的 %.1f%%）%@ · 記憶體 %.0f MB",
+                format: LFormat("資源：CPU %.1f%%（整機 %d 核心的 %.1f%%）%@ · 記憶體 %.0f MB"),
                 reading.cpu, cores, reading.cpu / Double(max(cores, 1)), gpu, Double(reading.memoryBytes) / 1_048_576
             )
             resourceItem?.title = resourceTitle
@@ -585,11 +585,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func populate(_ menu: NSMenu, for id: UUID?) {
         if id == nil {
-            let item = NSMenuItem(title: internetTraffic.title("外網"), action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: internetTraffic.title(L("外網")), action: nil, keyEquivalent: "")
             item.isEnabled = false
             trafficItem = item
             menu.addItem(item)
-            let daily = NSMenuItem(title: localTraffic.title("內網"), action: nil, keyEquivalent: "")
+            let daily = NSMenuItem(title: localTraffic.title(L("內網")), action: nil, keyEquivalent: "")
             daily.isEnabled = false
             dailyItem = daily
             menu.addItem(daily)
@@ -620,35 +620,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let held = heldByPauseAll
         if held.isEmpty {
             // A window may be paused between now and the choice: `pauseAll` looks again.
-            let item = ActionItem("全部暫停") { [self] in pauseAll() }
+            let item = ActionItem(L("全部暫停")) { [self] in pauseAll() }
             item.allowed = !playingWindows.isEmpty
             item.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: nil)
             showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         } else {
-            let item = ActionItem("全部恢復播放（\(held.count) 個）") { [self] in resumeAll() }
+            let item = ActionItem(L("全部恢復播放（%@ 個）", held.count)) { [self] in resumeAll() }
             item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
             showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         }
-        let allItem = ActionItem("暫時隱藏全部視窗", checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
+        let allItem = ActionItem(L("暫時隱藏全部視窗##menu"), checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
         showShortcut(.toggleAll, on: allItem)
         menu.addItem(allItem)
-        let cameraItem = ActionItem("暫時隱藏攝影機", checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
+        let cameraItem = ActionItem(L("暫時隱藏攝影機##menu"), checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
         showShortcut(.toggleCameras, on: cameraItem)
         cameraItem.allowed = players.values.contains { $0.showsCamera }
         menu.addItem(cameraItem)
-        menu.addItem(ActionItem("新增視窗…") { [self] in
+        menu.addItem(ActionItem(L("新增視窗…")) { [self] in
             openSettings()
             settingsModel?.add()
         })
-        menu.addItem(ActionItem("拖曳時貼齊格線", checked: settings.snapEnabled) { [self] in
+        menu.addItem(ActionItem(L("拖曳時貼齊格線##menu"), checked: settings.snapEnabled) { [self] in
             settings.snapEnabled.toggle()
         })
-        menu.addItem(ActionItem("看不到時自動暫停（有聲音的除外）", checked: settings.pauseWhenHidden) { [self] in
+        menu.addItem(ActionItem(L("看不到時自動暫停（有聲音的除外）"), checked: settings.pauseWhenHidden) { [self] in
             settings.pauseWhenHidden.toggle()
         })
-        menu.addItem(ActionItem("別的 app 全螢幕時，置頂視窗退到後面", checked: settings.yieldToFullScreen) { [self] in
+        menu.addItem(ActionItem(L("別的 app 全螢幕時，置頂視窗退到後面##menu"), checked: settings.yieldToFullScreen) { [self] in
             settings.yieldToFullScreen.toggle()
             applyFullScreenOption()
         })
@@ -656,7 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Launch at login only works from an app bundle.
         if Bundle.main.bundleIdentifier != nil {
             let enabled = SMAppService.mainApp.status == .enabled
-            menu.addItem(ActionItem("登入時啟動", checked: enabled) {
+            menu.addItem(ActionItem(L("登入時啟動##menu"), checked: enabled) {
                 do {
                     if enabled {
                         try SMAppService.mainApp.unregister()
@@ -664,38 +664,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         try SMAppService.mainApp.register()
                     }
                 } catch {
-                    log("登入時啟動設定失敗：\(error.localizedDescription)")
+                    log(L("登入時啟動設定失敗：%@", error.localizedDescription))
                 }
             })
         }
         if Bundle.main.bundleIdentifier != nil, !Installer.isInstalled {
-            menu.addItem(ActionItem("移到「應用程式」資料夾…") { Installer.offer() })
+            menu.addItem(ActionItem(L("移到「應用程式」資料夾…")) { Installer.offer() })
         }
         if YTDLP.shared.locate() == nil {
-            menu.addItem(ActionItem("安裝 yt-dlp（YouTube 用系統播放器）") { [self] in
+            menu.addItem(ActionItem(L("安裝 yt-dlp（YouTube 用系統播放器）")) { [self] in
                 YTDLP.shared.install { [self] error in
                     if let error {
-                        showAlert("yt-dlp 安裝失敗", error)
+                        showAlert(L("yt-dlp 安裝失敗"), error)
                     }
                 }
             })
         } else {
-            menu.addItem(ActionItem("立即更新 yt-dlp") { [self] in
+            menu.addItem(ActionItem(L("立即更新 yt-dlp")) { [self] in
                 YTDLP.shared.update { [self] succeeded in
                     if !succeeded {
-                        showAlert("yt-dlp 沒有更新", "詳細原因請看「除錯訊息」。")
+                        showAlert(L("yt-dlp 沒有更新"), L("詳細原因請看「除錯訊息」。"))
                     }
                 }
             })
         }
         menu.addItem(.separator())
-        menu.addItem(ActionItem("設定…", key: ",") { [self] in openSettings() })
+        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings() })
         if let problem = lastRunProblem {
-            menu.addItem(ActionItem("⚠︎ 上次異常結束…") { [self] in showLastRunProblem(problem) })
+            menu.addItem(ActionItem(L("⚠︎ 上次異常結束…")) { [self] in showLastRunProblem(problem) })
         }
-        menu.addItem(ActionItem("除錯訊息") { [self] in openDebugWindow() })
+        menu.addItem(ActionItem(L("除錯訊息")) { [self] in openDebugWindow() })
         menu.addItem(.separator())
-        menu.addItem(ActionItem("結束 Porthole", key: "q") { [weak self] in self?.quit(nil) })
+        menu.addItem(ActionItem(L("結束 Porthole"), key: "q") { [weak self] in self?.quit(nil) })
     }
 
     /// The commands that act on one window.
@@ -705,29 +705,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let id = window.id
         guard let player = players[id] else { return }
         if player.isVisible {
-            menu.addItem(ActionItem("隱藏視窗") { player.hide() })
+            menu.addItem(ActionItem(L("隱藏視窗")) { player.hide() })
         } else {
-            menu.addItem(ActionItem("顯示視窗") { player.show() })
+            menu.addItem(ActionItem(L("顯示視窗##menu")) { player.show() })
         }
         if player.isVisible, player.canPause {
-            menu.addItem(ActionItem(player.userPaused ? "播放" : "暫停") { player.togglePause() })
+            menu.addItem(ActionItem(player.userPaused ? L("播放") : L("暫停")) { player.togglePause() })
         }
-        menu.addItem(ActionItem("重新連線") {
-            log("[\(window.name)] 手動重新連線")
+        menu.addItem(ActionItem(L("重新連線")) {
+            log(L("[%@] 手動重新連線", window.name))
             player.reconnect()
         })
         if player.isVisible, let choices = player.choiceMenu() {
-            menu.addItem(ActionItem("選擇串流…") { player.showPicker() })
-            let item = NSMenuItem(title: "切換串流", action: nil, keyEquivalent: "")
+            menu.addItem(ActionItem(L("選擇串流…")) { player.showPicker() })
+            let item = NSMenuItem(title: L("切換串流"), action: nil, keyEquivalent: "")
             item.submenu = choices
             menu.addItem(item)
         }
 
-        menu.addItem(ActionItem("顯示在所有桌面", checked: window.allDesktops) { [self] in
+        menu.addItem(ActionItem(L("顯示在所有桌面##menu"), checked: window.allDesktops) { [self] in
             settings.update(id) { $0.allDesktops.toggle() }
             player.applyLevel()
         })
-        let level = NSMenuItem(title: "視窗層級", action: nil, keyEquivalent: "")
+        let level = NSMenuItem(title: L("視窗層級##menu"), action: nil, keyEquivalent: "")
         level.submenu = NSMenu()
         for mode in WindowLevelMode.allCases {
             level.submenu?.addItem(ActionItem(mode.title, checked: window.level == mode) { [self] in
@@ -737,12 +737,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(level)
 
-        let size = NSMenuItem(title: "尺寸", action: nil, keyEquivalent: "")
+        let size = NSMenuItem(title: L("尺寸"), action: nil, keyEquivalent: "")
         size.submenu = NSMenu()
         for widget in WidgetSize.allCases {
             // Grid cells across × down, then the size in points (a Retina screen draws each with 2 × 2 pixels).
             let points = GridSpec().size(widget)
-            let title = "\(widget.columns) × \(widget.rows)（\(Int(points.width)) × \(Int(points.height)) px）"
+            let title = L("%@ × %@（%@ × %@ px）", widget.columns, widget.rows, Int(points.width), Int(points.height))
             size.submenu?.addItem(ActionItem(title, checked: window.widgetSize == widget) { [self] in
                 settings.update(id) { $0.widgetSize = widget }
                 player.applySize()
@@ -750,7 +750,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(size)
 
-        let fill = NSMenuItem(title: "畫面", action: nil, keyEquivalent: "")
+        let fill = NSMenuItem(title: L("畫面##menu"), action: nil, keyEquivalent: "")
         fill.submenu = NSMenu()
         for mode in FillMode.allCases {
             fill.submenu?.addItem(ActionItem(mode.title, checked: window.fillMode == mode) { [self] in
@@ -768,15 +768,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 onToggleMute: { player.toggleMute() },
                 onVolume: { player.setVolume($0) }
             ))
-            menu.addItem(ActionItem("靜音", checked: window.muted) { player.toggleMute() })
+            menu.addItem(ActionItem(L("靜音"), checked: window.muted) { player.toggleMute() })
             menu.addItem(.separator())
         }
 
-        menu.addItem(ActionItem("顯示串流資訊", checked: window.showInfo) { [self] in
+        menu.addItem(ActionItem(L("顯示串流資訊##menu"), checked: window.showInfo) { [self] in
             settings.update(id) { $0.showInfo.toggle() }
             player.applyShowInfo()
         })
-        let zoom = NSMenuItem(title: "放大尺寸", action: nil, keyEquivalent: "")
+        let zoom = NSMenuItem(title: L("放大尺寸##menu"), action: nil, keyEquivalent: "")
         zoom.submenu = NSMenu()
         for choice in HoldZoom.sizes {
             zoom.submenu?.addItem(ActionItem(choice.title, checked: window.holdZoom == choice) { [self] in
@@ -784,8 +784,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             })
         }
         menu.addItem(zoom)
-        menu.addItem(ActionItem("設定此視窗…") { [self] in openSettings(selecting: id) })
-        menu.addItem(ActionItem("移除此視窗…") { [self] in remove(id) })
+        menu.addItem(ActionItem(L("設定此視窗…")) { [self] in openSettings(selecting: id) })
+        menu.addItem(ActionItem(L("移除此視窗…")) { [self] in remove(id) })
     }
 
     // MARK: - Pausing and putting away every window
@@ -804,14 +804,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !playing.isEmpty else { return }
         settings.pausedByAll = Set(playing.keys)
         playing.values.forEach { $0.togglePause() }
-        log("全部暫停：\(playing.count) 個視窗")
+        log(L("全部暫停：%@ 個視窗", playing.count))
     }
 
     private func resumeAll() {
         let held = heldByPauseAll
         settings.pausedByAll = []
         held.forEach { players[$0]?.togglePause() }
-        log("全部恢復播放：\(held.count) 個視窗")
+        log(L("全部恢復播放：%@ 個視窗", held.count))
     }
 
     private func togglePauseAll() {
@@ -823,13 +823,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setAllConcealed(_ on: Bool) {
         allConcealed = on
-        log(on ? "暫時隱藏全部視窗" : "顯示暫時隱藏的視窗")
+        log(on ? L("暫時隱藏全部視窗") : L("顯示暫時隱藏的視窗"))
         players.values.forEach { $0.setConcealed(.all, on) }
     }
 
     private func setCamerasConcealed(_ on: Bool) {
         camerasConcealed = on
-        log(on ? "暫時隱藏攝影機" : "顯示暫時隱藏的攝影機")
+        log(on ? L("暫時隱藏攝影機") : L("顯示暫時隱藏的攝影機"))
         players.values.forEach { $0.setConcealed(.cameras, on && $0.showsCamera) }
     }
 
@@ -889,7 +889,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func run(_ url: URL) {
         guard let command = RemoteCommand(url: url) else {
-            return log("看不懂的指令：\(url.host ?? url.absoluteString)")
+            return log(L("看不懂的指令：%@", url.host ?? url.absoluteString))
         }
         let targets: [PlayerWindowController]
         switch command.target {
@@ -897,11 +897,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets = settings.windows.compactMap { players[$0.id] }
         case .window(let name):
             let found = settings.windows.filter { $0.name == name || $0.id.uuidString.lowercased() == name.lowercased() }
-            guard !found.isEmpty else { return log("指令 \(command.action.rawValue)：沒有叫「\(name)」的視窗") }
+            guard !found.isEmpty else { return log(L("指令 %@：沒有叫「%@」的視窗", command.action.rawValue, name)) }
             targets = found.compactMap { players[$0.id] }
         }
         if command.action != .cameras {
-            log("指令 \(command.action.rawValue)：\(targets.map(\.config.name).joined(separator: "、"))")
+            log(L("指令 %@：%@", command.action.rawValue, targets.map(\.config.name).joined(separator: L("、"))))
         }
         switch command.action {
         case .show:
@@ -919,7 +919,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .zoom:
             for player in targets {
                 guard player.isVisible else {
-                    log("[\(player.config.name)] 沒有顯示在畫面上，不放大")
+                    log(L("[%@] 沒有顯示在畫面上，不放大", player.config.name))
                     continue
                 }
                 let size = command.size ?? (player.config.holdZoom == .off ? .large : player.config.holdZoom)
@@ -990,7 +990,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.hotKeysChanged = { [weak self] in self?.applyHotKeys() }
             model.fullScreenOptionChanged = { [weak self] in self?.applyFullScreenOption() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "Porthole 設定"
+            window.title = L("Porthole 設定")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
@@ -1033,23 +1033,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let app = NSMenuItem()
         app.submenu = NSMenu()
-        app.submenu?.addItem(withTitle: "結束 Porthole", action: #selector(AppDelegate.quit(_:)), keyEquivalent: "q")
+        app.submenu?.addItem(withTitle: L("結束 Porthole"), action: #selector(AppDelegate.quit(_:)), keyEquivalent: "q")
         main.addItem(app)
 
         let edit = NSMenuItem()
-        edit.submenu = NSMenu(title: "編輯")
-        edit.submenu?.addItem(withTitle: "還原", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.submenu?.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.submenu = NSMenu(title: L("編輯"))
+        edit.submenu?.addItem(withTitle: L("還原"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.submenu?.addItem(withTitle: L("重做"), action: Selector(("redo:")), keyEquivalent: "Z")
         edit.submenu?.addItem(.separator())
-        edit.submenu?.addItem(withTitle: "剪下", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.submenu?.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.submenu?.addItem(withTitle: "貼上", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.submenu?.addItem(withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.submenu?.addItem(withTitle: L("剪下"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.submenu?.addItem(withTitle: L("拷貝"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.submenu?.addItem(withTitle: L("貼上"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.submenu?.addItem(withTitle: L("全選"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         main.addItem(edit)
 
         let window = NSMenuItem()
-        window.submenu = NSMenu(title: "視窗")
-        window.submenu?.addItem(withTitle: "關閉", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        window.submenu = NSMenu(title: L("視窗##singular"))
+        window.submenu?.addItem(withTitle: L("關閉"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         main.addItem(window)
         return main
     }
