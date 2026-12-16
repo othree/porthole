@@ -36,6 +36,7 @@ final class SettingsModel: ObservableObject {
     /// Applies a change to a window's saved settings and to the window itself. Set by the app.
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
     var hotKeysChanged: () -> Void = {}
+    var fullScreenOptionChanged: () -> Void = {}
 
     // MARK: - Options that take effect at once
 
@@ -783,12 +784,16 @@ struct SettingsView: View {
             Section {
                 Toggle("拖曳時貼齊格線", isOn: model.generalBinding(\.snapEnabled))
                 Toggle("看不到時自動暫停", isOn: model.generalBinding(\.pauseWhenHidden))
+                Toggle("別的 app 全螢幕時，置頂視窗退到後面", isOn: model.generalBinding(\.yieldToFullScreen) {
+                    model.fullScreenOptionChanged()
+                })
             } header: {
                 Text("視窗")
             } footer: {
                 footnote("""
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
+                全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
                 """)
             }
             Section {

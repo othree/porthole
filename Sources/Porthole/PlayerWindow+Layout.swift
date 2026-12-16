@@ -11,6 +11,9 @@ extension PlayerWindowController {
 
     func applyLevel() {
         switch config.level {
+        case .floating where steppedAside:
+            // Just under ordinary windows: moving to a full-screen app's desktop would otherwise bring it in front.
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
         case .floating:
             panel.level = .floating
         case .normal:
@@ -20,9 +23,27 @@ extension PlayerWindowController {
             panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 2)
         }
         // On every desktop and above full-screen apps, staying put in Mission Control; or on one desktop only.
+        // While behind a full-screen app, it stays off that app's own desktop too.
         panel.collectionBehavior = config.allDesktops
-            ? [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+            ? (steppedAside ? [.canJoinAllSpaces, .stationary, .ignoresCycle]
+                            : [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle])
             : [.managed, .ignoresCycle]
+    }
+
+    /// Steps behind another app's full-screen window, or comes back on top. Only windows kept on top do this.
+    func setSteppedAside(_ aside: Bool) {
+        let aside = aside && config.level == .floating
+        guard aside != steppedAside else { return }
+        steppedAside = aside
+        guard frameBeforeZoom == nil else { return }  // A zoom keeps its own level; it is set again when it ends.
+        applyLevel()
+        if aside {
+            panel.orderBack(nil)
+            log("別的 app 全螢幕，視窗退到後面")
+        } else if panel.isVisible {
+            panel.orderFront(nil)
+            log("全螢幕結束，視窗回到最上層")
+        }
     }
 
     func applyFillMode() {

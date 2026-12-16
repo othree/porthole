@@ -313,6 +313,11 @@ final class SettingsStore {
         set { Preferences.pauseWhenHidden = newValue }
     }
 
+    var yieldToFullScreen: Bool {
+        get { Preferences.yieldToFullScreen }
+        set { Preferences.yieldToFullScreen = newValue }
+    }
+
     var snapEnabled: Bool {
         get { Preferences.snapEnabled }
         set { Preferences.snapEnabled = newValue }

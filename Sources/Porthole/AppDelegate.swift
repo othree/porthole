@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var localTraffic = Traffic()
     /// One controller per configured window.
     private var players: [UUID: PlayerWindowController] = [:]
+    private let fullScreen = FullScreenWatch()
     private var settingsWindow: NSWindow?
     private var settingsModel: SettingsModel?
     private let mediaKeys = MediaKeys()
@@ -161,6 +162,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.mediaKeys.update() }
         applyHotKeys()
+        fullScreen.isNeeded = { [weak self] in
+            self?.players.values.contains { $0.config.level == .floating && $0.panel.isVisible } ?? false
+        }
+        fullScreen.onChange = { [weak self] covered in
+            self?.players.values.forEach { player in
+                player.setSteppedAside(player.panel.screen.map { covered.contains($0.frame) } ?? false)
+            }
+        }
+        applyFullScreenOption()
         // Windows come and go with their schedules. Checked often, so a change shows within the minute.
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
         // PORTHOLE_OPEN="seconds:address seconds:address" runs porthole:// commands, as `open` would, for testing.
@@ -587,6 +597,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ActionItem("看不到時自動暫停（有聲音的除外）", checked: settings.pauseWhenHidden) { [self] in
             settings.pauseWhenHidden.toggle()
         })
+        menu.addItem(ActionItem("別的 app 全螢幕時，置頂視窗退到後面", checked: settings.yieldToFullScreen) { [self] in
+            settings.yieldToFullScreen.toggle()
+            applyFullScreenOption()
+        })
 
         // Launch at login only works from an app bundle.
         if Bundle.main.bundleIdentifier != nil {
@@ -790,6 +804,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private let hotKeys = HotKeys()
 
+    private func applyFullScreenOption() {
+        if settings.yieldToFullScreen { fullScreen.start() } else { fullScreen.stop() }
+    }
+
     private func applyHotKeys() {
         // While a shortcut is being recorded, the keys go to the recorder, not to what they did.
         guard settings.hotKeysEnabled, settingsModel?.recording == nil else {
@@ -915,6 +933,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             model.updateWindow = { [weak self] id, change in self?.updateWindow(id, change) }
             model.hotKeysChanged = { [weak self] in self?.applyHotKeys() }
+            model.fullScreenOptionChanged = { [weak self] in self?.applyFullScreenOption() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = "Porthole 設定"
             window.styleMask = [.titled, .closable]

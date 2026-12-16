@@ -29,6 +29,12 @@ enum Preferences {
         set { store.set(newValue, forKey: "pauseWhenHidden") }
     }
 
+    /// Windows kept on top step behind another app's full-screen window.
+    static var yieldToFullScreen: Bool {
+        get { store.object(forKey: "yieldToFullScreen") as? Bool ?? true }
+        set { store.set(newValue, forKey: "yieldToFullScreen") }
+    }
+
     /// The app's keyboard shortcuts work whichever app is in front.
     static var hotKeysEnabled: Bool {
         get { store.object(forKey: "hotKeysEnabled") as? Bool ?? true }

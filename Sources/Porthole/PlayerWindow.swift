@@ -130,6 +130,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var webRetryDelay: TimeInterval = 30
     /// The next try of a page that failed, so failures close together do not pile up tries.
     var webRetry: DispatchWorkItem?
+    /// Behind another app's full-screen window for now, though kept on top otherwise.
+    var steppedAside = false
     /// Why a window that is not hidden is put away for now. Unlike hiding it, this is not saved.
     var concealments: Set<Concealment> = []
     /// Puts the window back after `zoom(to:for:)`.
