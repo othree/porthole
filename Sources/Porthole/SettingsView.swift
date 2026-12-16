@@ -990,6 +990,10 @@ struct SettingsView: View {
                         ForEach(HoldZoom.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .help("按住滑鼠不放，視窗會暫時放大成這個尺寸，放開就復原")
+                    Picker("攝影機畫質", selection: model.binding(id, \.cameraDetail)) {
+                        ForEach(CameraDetail.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .help("攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的")
                 }
                 Section("時段") {
                     Toggle("只在指定時段顯示或播放", isOn: Binding(

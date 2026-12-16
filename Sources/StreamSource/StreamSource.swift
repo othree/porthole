@@ -172,17 +172,22 @@ public enum StreamSource: Equatable, Sendable {
 /// Choosing among the addresses of one camera.
 public enum CameraQuality {
     /// The address to play in a window that shows `needed` pixel rows of picture: the least
-    /// detailed one that still covers them, or the most detailed there is.
+    /// detailed one that covers them all, or the most detailed there is.
     ///
-    /// - Parameter heights: the picture height of each address, nil where it is not known yet.
+    /// A camera's smaller streams are also squeezed harder, so one that is only a little short
+    /// of the window looks noticeably soft: none is let off.
+    ///
+    /// - Parameters:
+    ///   - heights: the picture height of each address, nil where it is not known yet.
+    ///   - step: how many sizes above that to go, as far as there are any.
     /// - Returns: an index into `heights`; nil when nothing is known, and the caller keeps what it has.
-    public static func pick(heights: [Int?], needed: Int) -> Int? {
+    public static func pick(heights: [Int?], needed: Int, step: Int = 0) -> Int? {
         let known = heights.enumerated().compactMap { index, height in height.map { (index, $0) } }
+            .sorted { $0.1 < $1.1 }
         guard !known.isEmpty else { return nil }
-        // A picture a little smaller than the window still looks the same.
-        let enough = known.filter { Double($0.1) >= Double(needed) * 0.9 }
-        if let best = enough.min(by: { $0.1 < $1.1 }) { return best.0 }
-        return known.max(by: { $0.1 < $1.1 })?.0
+        let first = known.firstIndex { $0.1 >= needed } ?? known.count - 1
+        let (sum, overflow) = first.addingReportingOverflow(max(step, 0))
+        return known[overflow ? known.count - 1 : min(sum, known.count - 1)].0
     }
 }
 

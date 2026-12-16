@@ -173,6 +173,8 @@ final class StreamController {
     private var wantsPlayback = false
     /// Pixel rows of picture the window shows.
     private var neededHeight = 360
+    /// Sizes above the one that covers the window, as the window's setting asks.
+    private var detailStep = 0
     /// Addresses that failed lately, passed over for a while when another one works. The
     /// value is the time, on the uptime clock, until which each is left alone.
     private var avoidedUntil: [URL: TimeInterval] = [:]
@@ -272,7 +274,7 @@ final class StreamController {
         if avoided.isSuperset(of: urls) { avoidedUntil = [:] }
         let avoided = avoided
         let known = urls.map { avoided.contains($0) ? nil : heights[Self.key(for: $0)] }
-        if let index = CameraQuality.pick(heights: known, needed: neededHeight) {
+        if let index = CameraQuality.pick(heights: known, needed: neededHeight, step: detailStep) {
             return urls[index]
         }
         // Nothing is known yet: stay, or start with the address written first.
@@ -284,6 +286,13 @@ final class StreamController {
     func setNeededHeight(_ height: Int) {
         guard height != neededHeight else { return }
         neededHeight = height
+        reconsider()
+    }
+
+    /// Call when the window's setting for detail changed.
+    func setDetailStep(_ step: Int) {
+        guard step != detailStep else { return }
+        detailStep = step
         reconsider()
     }
 

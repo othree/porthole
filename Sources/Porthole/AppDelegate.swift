@@ -893,6 +893,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if old.widgetSize != new.widgetSize { player.applySize() }
         if old.fillMode != new.fillMode { player.applyFillMode() }
+        if old.cameraDetail != new.cameraDetail { player.updatePreferredResolution() }
         if old.level != new.level || old.allDesktops != new.allDesktops { player.applyLevel() }
         if old.showInfo != new.showInfo { player.applyShowInfo() }
         if old.volume != new.volume || old.muted != new.muted { player.soundSettingsChanged() }

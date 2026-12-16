@@ -218,6 +218,7 @@ extension PlayerWindowController {
     /// Call when the window's size, screen or fill mode changed.
     func updatePreferredResolution() {
         // A camera with several addresses changes to the one that suits the new size.
+        stream.setDetailStep(config.cameraDetail.step)
         stream.setNeededHeight(Int(neededPictureHeight()))
         guard let item = player?.currentItem else { return }
         let size = preferredResolution()

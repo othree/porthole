@@ -224,8 +224,14 @@ func recognizesYouTubeVideoLinks(text: String) {
     let heights: [Int?] = [1080, 360, 720]
     #expect(CameraQuality.pick(heights: heights, needed: 328) == 1)
     #expect(CameraQuality.pick(heights: heights, needed: 688) == 2)
-    // A shade under the window's rows is close enough.
-    #expect(CameraQuality.pick(heights: heights, needed: 780) == 2)
+    // A shade under the window's rows is not enough: smaller streams are squeezed harder.
+    #expect(CameraQuality.pick(heights: heights, needed: 387) == 2)
+    #expect(CameraQuality.pick(heights: heights, needed: 780) == 0)
+    // A step or more above that, as far as there are sizes.
+    #expect(CameraQuality.pick(heights: heights, needed: 328, step: 1) == 2)
+    #expect(CameraQuality.pick(heights: heights, needed: 328, step: Int.max) == 0)
+    #expect(CameraQuality.pick(heights: heights, needed: 688, step: 1) == 0)
+    #expect(CameraQuality.pick(heights: heights, needed: 2000, step: 1) == 0)
     #expect(CameraQuality.pick(heights: heights, needed: 1048) == 0)
     // Nothing is big enough: the biggest there is.
     #expect(CameraQuality.pick(heights: heights, needed: 2000) == 0)

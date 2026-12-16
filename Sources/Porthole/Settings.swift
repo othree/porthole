@@ -26,6 +26,32 @@ enum FillMode: String, Codable, CaseIterable {
 }
 
 /// How large a window is shown while the mouse button is held down on it.
+/// How detailed a camera's stream is, among the ones its window has addresses for.
+enum CameraDetail: String, Codable, CaseIterable {
+    /// The smallest that covers the window.
+    case auto
+    /// One size above that.
+    case higher
+    /// The most detailed there is.
+    case highest
+
+    var step: Int {
+        switch self {
+        case .auto: 0
+        case .higher: 1
+        case .highest: Int.max
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .auto: "依視窗大小"
+        case .higher: "高一級"
+        case .highest: "最高"
+        }
+    }
+}
+
 enum HoldZoom: String, Codable, CaseIterable {
     case off, medium, large, huge
 
@@ -76,6 +102,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var showInfo = false
     /// Holding the mouse button down on the window shows it this large until the button is let go.
     var holdZoom: HoldZoom = .large
+    var cameraDetail: CameraDetail = .auto
     /// The screen the window was last on.
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
@@ -113,6 +140,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         fillMode = try values.decodeIfPresent(FillMode.self, forKey: .fillMode) ?? .fill
         showInfo = try values.decodeIfPresent(Bool.self, forKey: .showInfo) ?? false
         holdZoom = (try? values.decodeIfPresent(HoldZoom.self, forKey: .holdZoom)) ?? .large
+        cameraDetail = (try? values.decodeIfPresent(CameraDetail.self, forKey: .cameraDetail)) ?? .auto
         paused = try values.decodeIfPresent(Bool.self, forKey: .paused) ?? false
         allDesktops = try values.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? true
         level = try values.decodeIfPresent(WindowLevelMode.self, forKey: .level) ?? .floating
