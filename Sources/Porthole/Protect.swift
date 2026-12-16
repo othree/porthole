@@ -1,4 +1,5 @@
 import Foundation
+import StreamSource
 
 // MARK: - Account
 
@@ -190,7 +191,13 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     /// Posted on the main queue when the cameras or the connection's state changed.
     static let changed = Notification.Name("PortholeProtectChanged")
 
-    private(set) var account = ProtectAccountFile.read()
+    /// Read from URLSession's own queue and the task pool as well as the main thread, so behind a lock.
+    private let accountLock = NSLock()
+    private var storedAccount = ProtectAccountFile.read()
+    private(set) var account: ProtectAccount {
+        get { accountLock.withLock { storedAccount } }
+        set { accountLock.withLock { storedAccount = newValue } }
+    }
     /// The cameras as last listed.
     private(set) var cameras: [ProtectCamera] = []
     /// What went wrong last; nil while all is well.
@@ -205,7 +212,12 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     private var retry: DispatchWorkItem?
     /// Events already passed on, with the kinds they had, so an update only adds what is new.
     private var seen: [String: Set<ProtectEventKind>] = [:]
+    /// The order events were first seen in, so the oldest are forgotten first.
+    private var seenOrder: [String] = []
     private var generation = 0
+    /// The console refused the key. No more tries until the account changes or the user reconnects.
+    private var refused = false
+    private var pingTimer: Timer?
 
     func setAccount(_ new: ProtectAccount) {
         guard new != account else { return }
@@ -213,6 +225,8 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         ProtectAccountFile.write(new)
         cameras = []
         cameraByToken = [:]
+        seen = [:]
+        seenOrder = []
         problem = nil
         restart()
     }
@@ -238,11 +252,13 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     }
 
     func fetchCameras() async throws -> [ProtectCamera] {
+        let asked = account
         let data = try await request("cameras")
         guard let list = try? JSONDecoder().decode([ProtectCamera].self, from: data) else { throw ProtectError.unreadable }
         let sorted = list.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         await MainActor.run {
-            cameras = sorted
+            // An answer from an account that has since been replaced is not kept.
+            if asked == account { cameras = sorted }
             NotificationCenter.default.post(name: Self.changed, object: nil)
         }
         return sorted
@@ -279,23 +295,35 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
 
     /// Which camera a window's address belongs to, if it is one of this console's streams.
     func camera(forAddress text: String) -> ProtectCamera? {
-        let tokens = text.split(whereSeparator: \.isWhitespace).compactMap { ProtectStreams.token(in: String($0)) }
+        // Read the way playback reads it: angle brackets, comment lines and names are taken care of.
+        let sources: [StreamSource]
+        switch StreamPlan.parse(text) {
+        case .single(let source): sources = [source]
+        case .list(let entries): sources = entries.map(\.source)
+        default: sources = []
+        }
+        let tokens = sources.flatMap(\.cameraURLs).compactMap { ProtectStreams.token(in: $0.absoluteString) }
         guard let id = tokens.lazy.compactMap({ self.cameraByToken[$0] }).first else { return nil }
         return cameras.first { $0.id == id } ?? ProtectCamera(id: id, name: nil, state: nil)
     }
 
     /// Lists the cameras and learns their stream names.
-    private func learnCameras() async {
+    /// Lists the cameras and learns their stream names. A newer connection's answer wins over this one's.
+    private func learnCameras(generation: Int) async {
         do {
             let list = try await fetchCameras()
             for camera in list {
                 if let streams = try? await existingStreams(of: camera.id) {
-                    await MainActor.run { remember(streams, for: camera.id) }
+                    await MainActor.run {
+                        if generation == self.generation { remember(streams, for: camera.id) }
+                    }
                 }
             }
             await MainActor.run { NotificationCenter.default.post(name: Self.changed, object: nil) }
         } catch {
-            await MainActor.run { setProblem(error.localizedDescription) }
+            await MainActor.run {
+                if generation == self.generation { setProblem(error.localizedDescription) }
+            }
         }
     }
 
@@ -315,7 +343,9 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         parts.scheme = parts.scheme == "http" ? "ws" : "wss"
         guard let url = parts.url else { return }
         generation += 1
-        Task { await learnCameras() }
+        refused = false
+        let current = generation
+        Task { await learnCameras(generation: current) }
         var request = URLRequest(url: url)
         request.setValue(account.apiKey.trimmingCharacters(in: .whitespaces), forHTTPHeaderField: "X-API-KEY")
         let task = session.webSocketTask(with: request)
@@ -331,11 +361,13 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         listening = false
+        pingTimer?.invalidate()
+        pingTimer = nil
     }
 
     /// Tries again soon, waiting longer after each failure.
     func networkCameBack() {
-        guard account.isSet, !listening else { return }
+        guard account.isSet, !listening, !refused else { return }
         retryDelay = 5
         restart()
     }
@@ -346,11 +378,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
                 guard let self, generation == self.generation, self.socket === task else { return }
                 switch result {
                 case .success(let message):
-                    if !self.listening {
-                        self.listening = true
-                        self.retryDelay = 5
-                        self.setProblem(nil)
-                    }
+                    self.opened(task)
                     switch message {
                     case .string(let text): self.handle(Data(text.utf8))
                     case .data(let data): self.handle(data)
@@ -364,14 +392,44 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         }
     }
 
+    /// The subscription is open, which can be long before the first event on a quiet console.
+    private func opened(_ task: URLSessionWebSocketTask) {
+        guard socket === task, !listening else { return }
+        listening = true
+        retryDelay = 5
+        setProblem(nil)
+        log("Protect：事件連線已建立")
+        // A connection that died without a word (the console restarted, a router forgot it)
+        // is only noticed by asking.
+        pingTimer?.invalidate()
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 45, repeats: true) { [weak self, weak task] _ in
+            guard let task else { return }
+            task.sendPing { error in
+                guard let error else { return }
+                DispatchQueue.main.async { self?.lost(task, because: error) }
+            }
+        }
+    }
+
     private func lost(_ task: URLSessionWebSocketTask, because error: Error) {
         guard socket === task else { return }
         let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
-        let reason = code == 401 || code == 403 ? ProtectError.unauthorized.localizedDescription : error.localizedDescription
-        log("Protect：事件連線中斷（\(reason)），\(Int(retryDelay)) 秒後重試")
-        setProblem(reason)
+        let unauthorized = code == 401 || code == 403
+        let reason = unauthorized ? ProtectError.unauthorized.localizedDescription : error.localizedDescription
+        task.cancel(with: .goingAway, reason: nil)
         socket = nil
         listening = false
+        pingTimer?.invalidate()
+        pingTimer = nil
+        if unauthorized {
+            // Trying again with the same key only fills the console's log.
+            refused = true
+            log("Protect：主控台拒絕了 API 金鑰，改好金鑰或按「重新連線」才會再試")
+            setProblem(reason)
+            return
+        }
+        log("Protect：事件連線中斷（\(reason)），\(Int(retryDelay)) 秒後重試")
+        setProblem(reason)
         let again = DispatchWorkItem { [weak self] in self?.restart() }
         retry = again
         DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay, execute: again)
@@ -382,8 +440,13 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         guard var event = ProtectEvent.parse(data) else { return }
         let before = seen[event.id] ?? []
         let new = event.kinds.subtracting(before)
+        if seen[event.id] == nil { seenOrder.append(event.id) }
         seen[event.id] = before.union(event.kinds)
-        if seen.count > 500 { seen.removeAll() }
+        // Forget the oldest half, not all: an event still going on would fire again.
+        if seenOrder.count > 500 {
+            for id in seenOrder.prefix(250) { seen[id] = nil }
+            seenOrder.removeFirst(250)
+        }
         guard !new.isEmpty, event.end == nil || event.end! > Date().addingTimeInterval(-30) else { return }
         event.kinds = new
         let name = cameras.first { $0.id == event.camera }?.title ?? event.camera
@@ -398,13 +461,17 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
 
     // MARK: URLSessionDelegate
 
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        DispatchQueue.main.async { self.opened(webSocketTask) }
+    }
+
     /// The console signs its own certificate. It is accepted for the console's address only.
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let space = challenge.protectionSpace
         if space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
            let trust = space.serverTrust,
-           space.host == account.serverName {
+           let name = account.serverName, space.host.lowercased() == name.lowercased() {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
             completionHandler(.performDefaultHandling, nil)

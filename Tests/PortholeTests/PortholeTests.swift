@@ -148,6 +148,8 @@ private let calendar: Calendar = {
     #expect(!schedule.isActive(at: date(2, 12), calendar: calendar))
     #expect(schedule.summary == "週末整天")
     #expect(ShowSchedule(days: Set(2...6), start: 22 * 60, end: 7 * 60).summary == "週一到週五 22:00–07:00（隔天）")
+    #expect(ShowSchedule(days: [], start: 0, end: 0).summary == "不顯示")
+    #expect(ShowSchedule(days: [0, 9], start: 0, end: 0).summary == "不顯示")
 }
 
 // MARK: - porthole:// commands
@@ -158,6 +160,10 @@ private let calendar: Calendar = {
     #expect(read("porthole://hide/all") == RemoteCommand(action: .hide))
     #expect(read("porthole://pause") == RemoteCommand(action: .pause))
     #expect(read("PORTHOLE://Toggle/Front%20Door")?.target == .window("Front Door"))
+    // Decoded once: a "%" in a name survives, and an encoded "/" stays in the name.
+    #expect(read("porthole://show/50%25%20off")?.target == .window("50% off"))
+    #expect(read("porthole://show/100%2541")?.target == .window("100%41"))
+    #expect(read("porthole://show/a%2Fb")?.target == .window("a/b"))
 
     let zoom = try #require(read("porthole://zoom/%E5%A4%A7%E9%96%80?size=8x4&seconds=20"))
     #expect(zoom.action == .zoom && zoom.target == .window("大門"))

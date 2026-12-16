@@ -128,6 +128,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// The web page failed to load, or its process ended.
     var webLoadFailed = false
     var webRetryDelay: TimeInterval = 30
+    /// The next try of a page that failed, so failures close together do not pile up tries.
+    var webRetry: DispatchWorkItem?
     /// Why a window that is not hidden is put away for now. Unlike hiding it, this is not saved.
     var concealments: Set<Concealment> = []
     /// Puts the window back after `zoom(to:for:)`.
@@ -290,6 +292,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     func putAway() {
         endZoom(animated: false)
         endFlash()
+        webRetry?.cancel()
         panel.orderOut(nil)
         sourceGeneration += 1
         listTimer?.invalidate()
@@ -308,6 +311,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         startPaused = false
         nativeFailures = 0
         webRetryDelay = 30
+        webRetry?.cancel()
         skipped = 0
         // Fetch the channels' lists again, and look the stream up afresh.
         listsAreStale = true
@@ -366,6 +370,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
         endZoom(animated: false)
+        endFlash()
+        webRetry?.cancel()
         sourceGeneration += 1
         listGeneration += 1
         listTimer?.invalidate()

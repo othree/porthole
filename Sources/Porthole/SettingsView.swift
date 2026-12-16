@@ -236,6 +236,8 @@ final class SettingsModel: ObservableObject {
             window.autoName.map { (window.id, $0) }
         })
         previousURLs = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.url) })
+        protectHost = ProtectClient.shared.account.host
+        protectKey = ProtectClient.shared.account.apiKey
         refreshConfigs()
         if !items.contains(where: { $0.id == selection }) {
             selection = items.first?.id

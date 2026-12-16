@@ -33,7 +33,10 @@ struct ShowSchedule: Codable, Equatable {
         case Set(1...7): dayText = "每天"
         case Set(2...6): dayText = "週一到週五"
         case [1, 7]: dayText = "週末"
-        default: dayText = "週" + days.sorted().map { Self.dayNames[$0 - 1] }.joined(separator: "、")
+        default:
+            let valid = days.filter { (1...7).contains($0) }.sorted()
+            if valid.isEmpty { return "不顯示" }
+            dayText = "週" + valid.map { Self.dayNames[$0 - 1] }.joined(separator: "、")
         }
         if start == end { return dayText + "整天" }
         return "\(dayText) \(Self.time(start))–\(Self.time(end))" + (end < start ? "（隔天）" : "")
@@ -76,11 +79,12 @@ struct RemoteCommand: Equatable {
     init?(url: URL) {
         guard url.scheme?.lowercased() == "porthole",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let host = components.host?.removingPercentEncoding?.lowercased(),
+              let host = components.host?.lowercased(),
               let action = Action(rawValue: host)
         else { return nil }
         self.action = action
-        let rest = components.path.split(separator: "/").map { $0.removingPercentEncoding ?? String($0) }
+        // Split before decoding, and decode once, so a name may hold "%" and an encoded "/".
+        let rest = components.percentEncodedPath.split(separator: "/").map { $0.removingPercentEncoding ?? String($0) }
         let items = components.queryItems ?? []
         func query(_ name: String) -> String? { items.first { $0.name == name }?.value }
         if action == .cameras {

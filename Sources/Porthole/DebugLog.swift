@@ -89,7 +89,7 @@ final class DebugWindowController: NSObject, NSWindowDelegate {
         let clear = NSButton(title: "清除", target: self, action: #selector(clearAll))
         let files = NSButton(title: "記錄檔", target: self, action: #selector(showLogFiles))
         files.toolTip = "在 Finder 顯示存下來的記錄，包括上次結束前的"
-        for button in [copy, clear] {
+        for button in [files, copy, clear] {
             button.controlSize = .small
             button.bezelStyle = .rounded
         }

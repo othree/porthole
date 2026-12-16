@@ -173,11 +173,11 @@ extension DoubleClickAction {
         process.terminationHandler = { process in
             let seconds = Date().timeIntervalSince(started)
             DispatchQueue.main.async {
-                running.activate()
                 if process.terminationStatus == 0 {
+                    running.activate()
                     log(String(format: "雙擊：%.2f 秒交給 %@", seconds, running.localizedName ?? "瀏覽器"))
-                } else {
-                    log("雙擊：瀏覽器結束碼 \(process.terminationStatus)")
+                } else if process.terminationReason == .exit {
+                    onError("瀏覽器沒有接手（結束碼 \(process.terminationStatus)）")
                 }
             }
         }

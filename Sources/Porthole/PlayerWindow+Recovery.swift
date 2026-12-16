@@ -155,7 +155,8 @@ extension PlayerWindowController {
     }
 
     private func retryWebLater(_ view: WKWebView, after delay: TimeInterval) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak view] in
+        webRetry?.cancel()
+        let retry = DispatchWorkItem { [weak self, weak view] in
             guard let self, let view, self.webView === view, self.webLoadFailed,
                   self.panel.isVisible, !self.isPaused, self.darkReasons.isEmpty else { return }
             // Without a network, the network's return does it.
@@ -163,5 +164,7 @@ extension PlayerWindowController {
             // Not `reconnect()`, which would start the growing wait over.
             self.startSource()
         }
+        webRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: retry)
     }
 }

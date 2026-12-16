@@ -45,6 +45,11 @@ final class MediaKeys {
         if let current = window, !(all.contains { $0 === current } && current.holdsMediaKeys) {
             window = nil
         }
+        // A paused window gives way to another that is playing with sound.
+        if let current = window, current.userPaused,
+           all.contains(where: { $0 !== current && $0.isAudible && !$0.userPaused && $0.isVisible }) {
+            window = nil
+        }
         if window == nil {
             window = all.first { $0.isAudible && !$0.userPaused && $0.isVisible }
         }

@@ -902,8 +902,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settingsWindow == nil {
             let model = SettingsModel(store: settings) { [weak self] changed in
                 guard let self else { return }
+                // A window made just now starts on its own when it is shown.
+                let existing = Set(self.players.keys)
                 self.syncWindows()
-                for id in changed {
+                for id in changed where existing.contains(id) {
                     self.players[id]?.reconnect()
                 }
                 // A window may have gained or lost a camera.
