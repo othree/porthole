@@ -210,3 +210,39 @@ private let calendar: Calendar = {
     store.resetShortcuts()
     #expect(store.shortcut(for: .toggleCameras)?.text == "⌃⌥⌘C")
 }
+
+// MARK: - Protect
+
+@Test func protectAccountAddresses() {
+    #expect(ProtectAccount(host: "192.168.1.1", apiKey: "k").baseURL?.absoluteString
+        == "https://192.168.1.1/proxy/protect/integration/v1")
+    #expect(ProtectAccount(host: " https://nvr.local:8443/ ", apiKey: "k").baseURL?.absoluteString
+        == "https://nvr.local:8443/proxy/protect/integration/v1")
+    #expect(ProtectAccount(host: "10.0.0.2", apiKey: "k").serverName == "10.0.0.2")
+    #expect(!ProtectAccount(host: "10.0.0.2", apiKey: " ").isSet)
+}
+
+@Test func protectStreamTokens() {
+    #expect(ProtectStreams.token(in: "rtsps://192.168.1.1:7441/5nPr7RCmueGTKMP7?enableSrtp") == "5nPr7RCmueGTKMP7")
+    #expect(ProtectStreams.token(in: "rtsp://192.168.1.1:7447/5nPr7RCmueGTKMP7") == "5nPr7RCmueGTKMP7")
+    #expect(ProtectStreams.token(in: "https://youtube.com/watch") == nil)
+    let streams = ProtectStreams(high: "rtsps://h:7441/A?enableSrtp", medium: nil, low: "rtsps://h:7441/C?enableSrtp")
+    #expect(streams.addresses.count == 2)
+    #expect(streams.missing == ["medium"])
+    #expect(streams.tokens == ["A", "C"])
+}
+
+@Test func protectEvents() {
+    func parse(_ text: String) -> ProtectEvent? { ProtectEvent.parse(Data(text.utf8)) }
+    let ring = parse(#"{"type":"add","item":{"id":"e1","modelKey":"event","type":"ring","start":1,"device":"cam"}}"#)
+    #expect(ring?.kinds == [.ring])
+    #expect(ring?.camera == "cam")
+    #expect(ring?.end == nil)
+    let smart = parse(#"{"type":"update","item":{"id":"e2","type":"smartDetectLine","start":1,"end":2000,"device":"cam","smartDetectTypes":["person","vehicle","licensePlate"]}}"#)
+    #expect(smart?.kinds == [.person, .vehicle])
+    #expect(smart?.end == Date(timeIntervalSince1970: 2))
+    #expect(parse(#"{"type":"add","item":{"id":"e3","type":"smartDetectZone","start":1,"device":"cam","smartDetectTypes":[]}}"#) == nil)
+    #expect(parse(#"{"type":"add","item":{"id":"e4","type":"sensorOpened","start":1,"device":"s"}}"#) == nil)
+    #expect(parse(#"{"type":"remove","item":{"id":"e1","type":"ring","start":1,"device":"cam"}}"#) == nil)
+    #expect(parse("not json") == nil)
+}

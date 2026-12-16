@@ -119,7 +119,7 @@ enum Installer {
         configuration.createsNewApplicationInstance = true
         configuration.arguments = [SingleInstance.afterInstallArgument]
         NSWorkspace.shared.openApplication(at: destination, configuration: configuration) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.async { (NSApp.delegate as? AppDelegate)?.quit(nil) ?? NSApp.terminate(nil) }
         }
         return true
     }

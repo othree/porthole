@@ -24,6 +24,15 @@ final class SettingsModel: ObservableObject {
     /// The saved settings of each window, for the options that take effect at once.
     @Published private(set) var configs: [UUID: WindowConfig] = [:]
     @Published private(set) var ytdlpBusy = false
+    // Protect: the account as typed, and the camera picker.
+    @Published var protectHost = ProtectClient.shared.account.host
+    @Published var protectKey = ProtectClient.shared.account.apiKey
+    @Published var protectStatus = ""
+    /// The window the camera picker fills in, while it is open.
+    @Published var protectPickerFor: UUID?
+    @Published var protectCameras: [ProtectCamera] = []
+    @Published var protectPickerNote: String?
+    @Published var protectBusy = false
     /// Applies a change to a window's saved settings and to the window itself. Set by the app.
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
     var hotKeysChanged: () -> Void = {}
@@ -187,6 +196,7 @@ final class SettingsModel: ObservableObject {
     /// The items as they are stored, to tell whether there is anything to save.
     private var savedItems: [Item] = []
     private var observer: NSObjectProtocol?
+    private var protectObserver: NSObjectProtocol?
 
     /// Whether the name, address or double-click action of any window differs from what is stored.
     var hasUnsavedChanges: Bool { items != savedItems }
@@ -194,6 +204,9 @@ final class SettingsModel: ObservableObject {
     deinit {
         if let observer {
             NotificationCenter.default.removeObserver(observer)
+        }
+        if let protectObserver {
+            NotificationCenter.default.removeObserver(protectObserver)
         }
     }
 
@@ -208,6 +221,10 @@ final class SettingsModel: ObservableObject {
         observer = NotificationCenter.default.addObserver(forName: SettingsStore.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.refreshConfigs()
         }
+        protectObserver = NotificationCenter.default.addObserver(forName: ProtectClient.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshProtectStatus()
+        }
+        refreshProtectStatus()
     }
 
     /// Discards unsaved edits and shows what is stored.
@@ -491,7 +508,8 @@ struct SettingsView: View {
             }
             .padding(12)
         }
-        .frame(width: 680, height: 560)
+        // PORTHOLE_SETTINGS_HEIGHT makes it taller in test builds, to see whole pages in a screenshot.
+        .frame(width: 680, height: TestHooks.value("PORTHOLE_SETTINGS_HEIGHT").flatMap(Double.init) ?? 560)
     }
 
     /// What the sidebar can have selected.
@@ -662,6 +680,22 @@ struct SettingsView: View {
         }
     }
 
+    /// A small on-off button. Chosen ones are filled in, in a colour that stays when the window is not in front.
+    private func chip(_ title: String, on: Bool, width: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .frame(width: width, height: 22)
+                .foregroundStyle(on ? Color.white : Color.secondary)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(on ? Color.blue : Color.gray.opacity(0.2))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     /// A time of day, as minutes since midnight, for a time picker that wants a date.
     static func timeBinding(_ minutes: Int, set: @escaping (Int) -> Void) -> Binding<Date> {
         Binding(
@@ -781,6 +815,31 @@ struct SettingsView: View {
                 暫時隱藏的視窗不會記住，重新啟動 app 後會回來。
                 """)
             }
+            Section {
+                TextField("主機", text: $model.protectHost, prompt: Text("192.168.1.1"))
+                SecureField("API 金鑰", text: $model.protectKey, prompt: Text("在主控台建立"))
+                LabeledContent("狀態") {
+                    HStack(spacing: 10) {
+                        Text(model.protectStatus)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.trailing)
+                        if model.protectAccountChanged {
+                            Button("儲存並連線") { model.saveProtectAccount() }
+                        } else if model.protectReady {
+                            Button("重新連線") { ProtectClient.shared.restart(); model.refreshProtectStatus() }
+                        }
+                    }
+                }
+            } header: {
+                Text("UniFi Protect")
+            } footer: {
+                footnote("""
+                在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。
+                設定後，可以在視窗的「來源」頁直接挑攝影機，也能讓視窗在門鈴響、偵測到人或車時放大或閃框。
+                金鑰和串流網址一樣，存在只有你能讀的檔案裡。
+                """)
+            }
             Section("啟動") {
                 if model.canLaunchAtLogin {
                     Toggle("登入時啟動", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
@@ -843,8 +902,13 @@ struct SettingsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
             addressSummary(lines)
-            Button("選擇清單檔案…") { model.chooseListFile(for: id) }
-                .controlSize(.small)
+            HStack(spacing: 8) {
+                Button("選擇清單檔案…") { model.chooseListFile(for: id) }
+                Button("從 Protect 加入攝影機…") { model.openProtectPicker(for: id) }
+                    .disabled(!model.protectReady)
+                    .help(model.protectReady ? "列出 Protect 的攝影機，挑一台自動填好網址" : "先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰")
+            }
+            .controlSize(.small)
             caption("""
             攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
@@ -854,6 +918,50 @@ struct SettingsView: View {
             caption("名稱和網址要按「儲存並連線」才會生效。")
                 .padding(.top, 4)
         }
+        .sheet(isPresented: Binding(
+            get: { model.protectPickerFor == id },
+            set: { if !$0 { model.protectPickerFor = nil } }
+        )) {
+            protectPicker
+        }
+    }
+
+    private var protectPicker: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("從 Protect 加入攝影機")
+                .font(.headline)
+            List(model.protectCameras) { camera in
+                HStack(spacing: 8) {
+                    Image(systemName: "video")
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 22)
+                    Text(camera.title)
+                    if !camera.isConnected {
+                        Text("離線")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("加入") { model.pick(camera) }
+                        .disabled(model.protectBusy)
+                }
+                .padding(.vertical, 2)
+            }
+            .frame(height: 240)
+            if let note = model.protectPickerNote {
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            caption("會填入這台攝影機的高、中、低畫質網址，依視窗大小自動挑選。還沒開的畫質會順便在 Protect 裡打開。")
+            HStack {
+                Spacer()
+                Button("取消") { model.protectPickerFor = nil }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
     }
 
     @ViewBuilder
@@ -901,19 +1009,7 @@ struct SettingsView: View {
                                 ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { day in
                                     let on = schedule.days.contains(day)
                                     let toggle = { set { if on { $0.days.remove(day) } else { $0.days.insert(day) } } }
-                                    // Chosen days are filled in, in a colour that stays when the window is not in front.
-                                    Button(action: toggle) {
-                                        Text(ShowSchedule.dayNames[day - 1])
-                                            .frame(width: 26, height: 22)
-                                            .foregroundStyle(on ? Color.white : Color.secondary)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 6)
-                                                    .fill(on ? Color.blue : Color.gray.opacity(0.2))
-                                            )
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(on ? .isSelected : [])
+                                    chip(ShowSchedule.dayNames[day - 1], on: on, width: 26, action: toggle)
                                 }
                             }
                         }
@@ -924,6 +1020,43 @@ struct SettingsView: View {
                         caption(schedule.days.isEmpty
                             ? "沒有選任何一天，視窗不會出現。"
                             : "\(schedule.summary)顯示，其他時間隱藏並停止播放。結束早於開始時，會跨過午夜到隔天。")
+                    }
+                }
+                Section("Protect 事件") {
+                    if !model.protectReady {
+                        caption("先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰，攝影機偵測到東西時這個視窗就能放大或閃框。")
+                    } else {
+                        Toggle("偵測到時提醒", isOn: Binding(
+                            get: { config.protectReaction != nil },
+                            set: { on in model.updateWindow(id) { $0.protectReaction = on ? ProtectReaction() : nil }; model.refreshConfigs() }
+                        ))
+                        if let reaction = config.protectReaction {
+                            let set: (@escaping (inout ProtectReaction) -> Void) -> Void = { change in
+                                model.updateWindow(id) { config in
+                                    guard var value = config.protectReaction else { return }
+                                    change(&value)
+                                    config.protectReaction = value
+                                }
+                                model.refreshConfigs()
+                            }
+                            LabeledContent("事件") {
+                                HStack(spacing: 4) {
+                                    ForEach(ProtectEventKind.allCases, id: \.self) { kind in
+                                        let on = reaction.kinds.contains(kind)
+                                        chip(kind.title, on: on, width: 38) {
+                                            set { if on { $0.kinds.remove(kind) } else { $0.kinds.insert(kind) } }
+                                        }
+                                    }
+                                }
+                            }
+                            Picker("動作", selection: Binding(get: { reaction.action }, set: { value in set { $0.action = value } })) {
+                                ForEach(ProtectReaction.Action.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            Picker("持續", selection: Binding(get: { reaction.seconds }, set: { value in set { $0.seconds = value } })) {
+                                ForEach(Set([10, 15, 30, 60, reaction.seconds]).sorted(), id: \.self) { Text("\($0) 秒").tag($0) }
+                            }
+                            caption(model.protectMatch(for: id, reaction: reaction))
+                        }
                     }
                 }
                 Section("聲音（YouTube）") {

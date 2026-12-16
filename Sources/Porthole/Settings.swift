@@ -92,6 +92,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var selectedStream: String?
     /// Shown only at these times; nil is always.
     var schedule: ShowSchedule?
+    /// What to do when the window's Protect camera sees something; nil does nothing.
+    var protectReaction: ProtectReaction?
 
     /// The volume to actually play at.
     var effectiveVolume: Double { muted ? 0 : volume }
@@ -124,6 +126,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         selectedStream = try values.decodeIfPresent(String.self, forKey: .selectedStream)
         autoName = try values.decodeIfPresent(String.self, forKey: .autoName)
         schedule = try? values.decodeIfPresent(ShowSchedule.self, forKey: .schedule)
+        protectReaction = try? values.decodeIfPresent(ProtectReaction.self, forKey: .protectReaction)
         if volume == 0 {
             volume = 0.5
         }
@@ -304,12 +307,19 @@ enum AddressFile {
     }
 
     static func write(_ addresses: [String: String]) {
+        guard let data = try? JSONEncoder().encode(addresses) else { return }
+        PrivateFile.write(data, to: url)
+    }
+}
+
+/// A file in the app folder that only this user can read.
+enum PrivateFile {
+    static func write(_ data: Data, to url: URL) {
         let files = FileManager.default
         let folder = url.deletingLastPathComponent()
         try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard let data = try? JSONEncoder().encode(addresses) else { return }
         // Created private from the start, then replaced in one step.
-        let temporary = folder.appendingPathComponent(".streams-\(UUID().uuidString)")
+        let temporary = folder.appendingPathComponent(".\(url.deletingPathExtension().lastPathComponent)-\(UUID().uuidString)")
         guard files.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
         if (try? files.replaceItemAt(url, withItemAt: temporary)) == nil {
             try? files.removeItem(at: temporary)

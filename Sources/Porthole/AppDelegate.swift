@@ -77,6 +77,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateLater
     }
 
+    /// Quits, closing any sheet first: AppKit will not quit while a window has one open.
+    @objc func quit(_ sender: Any?) {
+        settingsModel?.protectPickerFor = nil
+        for window in NSApp.windows {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        }
+        // Not from a block on the main queue: quitting waits for the windows' pictures, which
+        // arrive on the main queue, and it could not get to them while a block of it is running.
+        RunLoop.main.perform { NSApp.terminate(sender) }
+    }
+
     private var trafficSampled = ProcessInfo.processInfo.systemUptime
     private var internetTraffic = Traffic()
     private var localTraffic = Traffic()
@@ -125,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             source.setEventHandler {
                 // Not from inside this handler: quitting waits on the main queue for the
                 // windows' pictures, and this handler is running on it.
-                RunLoop.main.perform { NSApp.terminate(nil) }
+                RunLoop.main.perform { [weak self] in self?.quit(nil) }
             }
             source.resume()
             quitSignals.append(source)
@@ -134,6 +145,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncWindows()
         YTDLP.shared.updateIfDue()
         NetworkWatch.shared.start()
+        // Protect: events from the console reach the windows that show those cameras.
+        NotificationCenter.default.addObserver(forName: ProtectClient.eventArrived, object: nil, queue: .main) { [weak self] note in
+            guard let event = note.object as? ProtectEvent else { return }
+            self?.players.values.forEach { $0.react(to: event) }
+        }
+        NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
+            ProtectClient.shared.networkCameBack()
+        }
+        ProtectClient.shared.restart()
         applyHotKeys()
         // Windows come and go with their schedules. Checked often, so a change shows within the minute.
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
@@ -213,6 +233,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 settingsModel?.tab = page == "display" ? .display : page == "doubleclick" ? .doubleClick : .source
                 if let action = TestHooks.value("PORTHOLE_RECORD").flatMap(HotKeyAction.init) {
                     settingsModel?.startRecording(action)
+                }
+                // PORTHOLE_PICK=open opens the Protect camera picker for the first window; a camera id also picks it.
+                if let pick = TestHooks.value("PORTHOLE_PICK"), let model = settingsModel, let first = settings.windows.first?.id {
+                    model.openProtectPicker(for: first)
+                    if pick != "open" {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            if let camera = model.protectCameras.first(where: { $0.id == pick }) { model.pick(camera) }
+                        }
+                    }
                 }
             }
             // PORTHOLE_SNAPSHOT=path draws the settings window into a picture, which works with the screen off.
@@ -595,7 +624,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(ActionItem("除錯訊息") { [self] in openDebugWindow() })
         menu.addItem(.separator())
-        menu.addItem(ActionItem("結束 Porthole", key: "q") { NSApp.terminate(nil) })
+        menu.addItem(ActionItem("結束 Porthole", key: "q") { [weak self] in self?.quit(nil) })
     }
 
     /// The commands that act on one window.
@@ -920,7 +949,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let app = NSMenuItem()
         app.submenu = NSMenu()
-        app.submenu?.addItem(withTitle: "結束 Porthole", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.submenu?.addItem(withTitle: "結束 Porthole", action: #selector(AppDelegate.quit(_:)), keyEquivalent: "q")
         main.addItem(app)
 
         let edit = NSMenuItem()

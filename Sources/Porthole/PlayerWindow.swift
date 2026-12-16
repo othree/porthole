@@ -132,6 +132,9 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var concealments: Set<Concealment> = []
     /// Puts the window back after `zoom(to:for:)`.
     var zoomEnd: DispatchWorkItem?
+    /// The pulsing frame drawn when the window's camera sees something, and when it goes.
+    var flashLayer: CALayer?
+    var flashEnd: DispatchWorkItem?
     var stallTimer: Timer?
     /// On the uptime clock: since when the system player has waited for data.
     var stalledSince: TimeInterval?
@@ -286,6 +289,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// Takes the window off the screen and stops what it plays.
     func putAway() {
         endZoom(animated: false)
+        endFlash()
         panel.orderOut(nil)
         sourceGeneration += 1
         listTimer?.invalidate()

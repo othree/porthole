@@ -205,9 +205,15 @@ extension PlayerWindowController {
     /// Shows the window larger for a while, as holding the mouse on it does.
     func zoom(to size: HoldZoom, for seconds: TimeInterval) {
         guard panel.isVisible, let cells = size.cells else { return }
-        if frameBeforeZoom != nil { endZoom(animated: false) }
-        log("[\(config.name)] 放大到 \(size.title)，\(Int(seconds)) 秒後復原")
-        enlarge(to: cells)
+        if frameBeforeZoom != nil {
+            // Held with the mouse: it goes back when let go.
+            guard zoomEnd != nil else { return }
+            // Already enlarged by a command or an event: it stays, and goes back later.
+            log("[\(config.name)] 繼續放大，\(Int(seconds)) 秒後復原")
+        } else {
+            log("[\(config.name)] 放大到 \(size.title)，\(Int(seconds)) 秒後復原")
+            enlarge(to: cells)
+        }
         zoomEnd?.cancel()
         let end = DispatchWorkItem { [weak self] in self?.endZoom() }
         zoomEnd = end

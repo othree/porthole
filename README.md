@@ -17,6 +17,7 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 - **Quiet by default**: windows start muted and pause themselves when they cannot be seen; while the screen is off, locked or showing the screen saver, every window without sound pauses. YouTube is played at a resolution no larger than the window needs, and a camera with several streams is played from the smallest one that is enough.
 - **Hold to enlarge**: hold the mouse button on a window and it grows for a closer look (4×2, 6×3, 8×4 or off, per window), going back when the button is let go.
 - **Quick to start**: each window's last picture is kept on quitting and shown while the next launch connects; a YouTube stream address, once looked up, is reused until it expires.
+- **UniFi Protect**: with an API key, pick cameras from the console, and have a window enlarge or flash when its camera sees a doorbell ring, a person or a vehicle.
 - **Menu bar app**: no Dock icon. The menu shows each window's state, total traffic split into local network and internet, and the app's CPU, GPU and memory use.
 
 ## Requirements
@@ -112,6 +113,15 @@ The commands can only show, hide, pause and enlarge; they cannot change addresse
 
 Windows that cannot be seen (on another desktop, or fully covered) pause after 3 seconds and resume when they come back, unless their sound is on. Windows appear on all desktops by default, which keeps them visible; turn that off per window to have them pause when you switch desktops.
 
+### UniFi Protect
+
+With an API key from your UniFi console, Porthole can talk to Protect directly:
+
+- **Pick a camera.** On a window's Source page, *Add from Protect…* lists the cameras and fills in the camera's high, medium and low stream addresses, turning on any that are off.
+- **React to events.** On the Display page, a window can enlarge (to its hold-to-enlarge size, or 6×3) or flash a red frame when its camera reports a doorbell ring, a person, a vehicle, an animal, a package or motion. The window is matched to its camera by its stream address, so windows set up by hand work too.
+
+To set it up, create an API key on the console under *Settings › Control Plane › Integrations* (an administrator account is needed; the key is shown only once), then enter the console's address and the key on the General page. Events arrive over the console's WebSocket subscription and reconnect on their own when the network comes back.
+
 ### Double-click actions
 
 A window can open something of your choice on double-click: an app, an address or file in a chosen app, or an app with launch arguments. For Chrome, Edge, Brave, Vivaldi and Chromium a profile can be chosen. macOS does not let one app read another's data, so the profile list is read from the browser's `Local State` file once, after you pick that file in an open panel; the profile's folder name can also be typed in.
@@ -131,7 +141,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 ## Privacy and security
 
 - **Camera streams are not encrypted.** The app uses plain RTSP, so video crosses the network in the clear. Use it on a network you trust.
-- **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. Everything else is in the app's ordinary preferences. The log files (`logs/`) mention window names, video titles and camera hosts, but not full addresses, and stay on this Mac.
+- **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. The Protect API key is kept the same way, in `protect.json` beside it; it opens every camera on the console. Porthole accepts the console's self-signed certificate, for the console's address only. Everything else is in the app's ordinary preferences. The log files (`logs/`) mention window names, video titles and camera hosts, but not full addresses, and stay on this Mac.
 - **Network connections** the app makes on its own: to your cameras; to YouTube and its video servers; to `github.com` for yt-dlp and its updates; and to YouTube's oEmbed endpoint and image server for titles and cover images. There is no telemetry.
 
 ## Limitations
