@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import StreamSource
 
 /// A picture shown in a window, filling it or fitting inside it. Animated GIFs play.
@@ -53,7 +54,9 @@ final class StillImageView: NSView {
 
 /// How often a picture from the web is fetched again. A picture on this Mac is read again whenever its file changes.
 enum ImageRefresh: String, Codable, CaseIterable {
-    case never, minute, fiveMinutes, quarterHour, hour
+    /// Kept on this Mac once fetched, and fetched only when there is no copy.
+    case never
+    case minute, fiveMinutes, quarterHour, hour
 
     var interval: TimeInterval? {
         switch self {
@@ -67,7 +70,7 @@ enum ImageRefresh: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .never: "不更新"
+        case .never: "不更新（沒有存檔時才下載）"
         case .minute: "每分鐘"
         case .fiveMinutes: "每 5 分鐘"
         case .quarterHour: "每 15 分鐘"
@@ -76,9 +79,110 @@ enum ImageRefresh: String, Codable, CaseIterable {
     }
 }
 
+/// Pictures from the web, kept on this Mac so they show at once and need not be fetched again.
+enum ImageCache {
+    private static let folder = AppFolder.url.appendingPathComponent("images")
+    /// Web addresses found not to be pictures, so they are not asked again while the app runs.
+    static var notPictures: Set<URL> = []
+
+    private static func file(for url: URL) -> URL {
+        let digest = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(digest)
+    }
+
+    /// The kept copy and when it was fetched.
+    static func read(_ url: URL) -> (data: Data, fetched: Date)? {
+        let file = file(for: url)
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        let fetched = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+        return (data, fetched ?? .distantPast)
+    }
+
+    static func has(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: file(for: url).path)
+    }
+
+    static func write(_ data: Data, for url: URL) {
+        // Only this account may read them, as with the addresses: a picture may come from a camera.
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let file = file(for: url)
+        try? data.write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+
+    /// Copies not fetched for 90 days go, so pictures no longer used do not pile up.
+    static func clean() {
+        let limit = Date().addingTimeInterval(-90 * 24 * 3600)
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files {
+            let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            if let date, date < limit { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+}
+
+/// Asks a web address what it is, stopping as soon as the answer comes unless it is a picture,
+/// whose data is then kept. An endless stream or a large page is not downloaded.
+private final class PictureProbe: NSObject, URLSessionDataDelegate {
+    private var data = Data()
+    private var isPicture = false
+    private let done: (Data?) -> Void
+
+    init(done: @escaping (Data?) -> Void) {
+        self.done = done
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        isPicture = (200..<300).contains(status) && (response.mimeType ?? "").lowercased().hasPrefix("image/")
+        completionHandler(isPicture ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        self.data.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        done(isPicture && error == nil ? data : nil)
+    }
+
+    /// Calls back with the picture's data, or nil when the address is not a picture or could not be reached.
+    static func probe(_ url: URL, done: @escaping (Data?) -> Void) {
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        let task = URLSession.shared.dataTask(with: request)
+        task.delegate = PictureProbe(done: done)
+        task.resume()
+    }
+}
+
 extension PlayerWindowController {
-    /// Shows a picture, from this Mac or the web, and keeps it up to date.
-    func showImage(_ url: URL) {
+    /// A web address that is not known to be a picture by its name: shown as a picture
+    /// when the server says it is one, and as a web page otherwise.
+    func showWebAddress(_ url: URL) {
+        if ImageCache.has(url) { return showImage(url) }
+        if ImageCache.notPictures.contains(url) { return showWebPage(url) }
+        let generation = sourceGeneration
+        PictureProbe.probe(url) { [weak self] data in
+            DispatchQueue.main.async {
+                guard let self, generation == self.sourceGeneration else { return }
+                if let data, NSImage(data: data) != nil {
+                    ImageCache.write(data, for: url)
+                    self.showImage(url, fetched: data)
+                } else {
+                    // Unreachable is not "not a picture": it is asked again next time.
+                    if data == nil, NetworkWatch.shared.isOnline { ImageCache.notPictures.insert(url) }
+                    self.showWebPage(url)
+                }
+            }
+        }
+    }
+
+    /// Shows a picture, from this Mac or the web, and keeps it up to date. `fetched` is the picture's
+    /// data when it has just been downloaded.
+    func showImage(_ url: URL, fetched: Data? = nil) {
         youtubeMode = nil
         videoView.setSoundAvailable(false)
         stream.stop()
@@ -87,9 +191,22 @@ extension PlayerWindowController {
         let view = stillImage ?? StillImageView(fill: config.fillMode == .fill)
         stillImage = view
         videoView.setWebView(view)
-        if view.image == nil { videoView.showMessage("載入圖片…") }
         log("[\(config.name)] 顯示圖片 \(url.isFileURL ? url.lastPathComponent : url.host ?? "")")
-        loadImage(url)
+        let force = imageForceFetch
+        imageForceFetch = false
+        if let fetched, let image = NSImage(data: fetched) {
+            view.image = image
+            imageLoadedAt = ProcessInfo.processInfo.systemUptime
+            videoView.showMessage(nil)
+        } else if !url.isFileURL, !force, let kept = ImageCache.read(url), let image = NSImage(data: kept.data) {
+            // The kept copy shows at once; it counts as fetched when it was.
+            view.image = image
+            imageLoadedAt = ProcessInfo.processInfo.systemUptime - max(Date().timeIntervalSince(kept.fetched), 0)
+            videoView.showMessage(nil)
+        } else {
+            if view.image == nil { videoView.showMessage("載入圖片…") }
+            loadImage(url)
+        }
         imageTimer?.invalidate()
         // A file is looked at often, as that is cheap; a picture on the web as often as the window's setting says.
         imageTimer = Timer.scheduledTimer(withTimeInterval: url.isFileURL ? 5 : 30, repeats: true) { [weak self] _ in
@@ -106,16 +223,23 @@ extension PlayerWindowController {
         stillImage = nil
     }
 
+    private var shownPicture: URL? {
+        switch current.source {
+        case .image(let url): url
+        case .web(let url): stillImage != nil ? url : nil
+        default: nil
+        }
+    }
+
     private func refreshImageIfDue(_ url: URL) {
-        guard case .image(let shown) = current.source, shown == url,
-              panel.isVisible, darkReasons.isEmpty else { return }
+        guard shownPicture == url, panel.isVisible, darkReasons.isEmpty else { return }
         if url.isFileURL {
             if Self.modificationDate(url) != imageStamp { loadImage(url) }
             return
         }
         let since = imageLoadedAt.map { ProcessInfo.processInfo.systemUptime - $0 } ?? .infinity
         // A picture that failed is tried every minute; otherwise as often as set.
-        let interval = webLoadFailed ? 60 : (config.imageRefresh.interval ?? .infinity)
+        let interval = webLoadFailed ? 60 : (config.imageUpdate.interval ?? .infinity)
         if since >= interval { loadImage(url) }
     }
 
@@ -130,6 +254,7 @@ extension PlayerWindowController {
                     view.image = image
                     self.webLoadFailed = false
                     self.videoView.showMessage(nil)
+                    if !url.isFileURL { ImageCache.write(data, for: url) }
                     return
                 }
                 self.webLoadFailed = true

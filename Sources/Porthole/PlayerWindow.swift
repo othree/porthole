@@ -138,6 +138,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// When the picture's file was last changed, as read; when the picture was last asked for.
     var imageStamp: Date?
     var imageLoadedAt: TimeInterval?
+    /// Set by reconnecting: the picture is downloaded again even when a copy is kept.
+    var imageForceFetch = false
     /// Whether the sound was on at the last change, to tell when it comes on.
     var soundWasOn = false
     /// Posted, with the window, when its sound is turned on.
@@ -341,6 +343,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         webRetryDelay = 30
         webRetry?.cancel()
         skipped = 0
+        imageForceFetch = true
         // Fetch the channels' lists again, and look the stream up afresh.
         listsAreStale = true
         forgetRememberedStream()

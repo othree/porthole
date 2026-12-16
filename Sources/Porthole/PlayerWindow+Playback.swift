@@ -122,10 +122,7 @@ extension PlayerWindowController {
                 }
             }
         case .web(let url):
-            log("[\(name)] 顯示網頁 \(url.host ?? "")")
-            youtubeMode = nil
-            videoView.setSoundAvailable(false)
-            showWeb().load(URLRequest(url: url))
+            showWebAddress(url)
         case .image(let url):
             showImage(url)
         case .invalid:
@@ -343,6 +340,13 @@ extension PlayerWindowController {
             // YouTube refuses to play in a page that does not identify itself with a web address.
             baseURL: URL(string: "https://porthole.local/")
         )
+    }
+
+    func showWebPage(_ url: URL) {
+        log("[\(config.name)] 顯示網頁 \(url.host ?? "")")
+        youtubeMode = nil
+        videoView.setSoundAvailable(false)
+        showWeb().load(URLRequest(url: url))
     }
 
     func showWeb() -> WKWebView {

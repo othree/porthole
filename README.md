@@ -66,9 +66,9 @@ The sidebar lists **一般** (General) and each window. A window has three pages
 | A YouTube channel (`youtube.com/@handle`, `/channel/UC…`) | Every live stream the channel has on air; one plays, the picker offers the rest. Needs yt-dlp. |
 | Several lines, one address each | A list. Any of the above can be mixed, channels included. Text after an address is its name. |
 | A path to a `.txt` or `.md` file | The same list, read from the file. Markdown bullets and `[name](url)` links are understood; headings are skipped. |
-| An address ending in a picture's file type (`.jpg`, `.png`, `.gif`, `.heic`, `.webp`…) | The picture. Animated GIFs play. It is fetched again every 5 minutes by default, set per window on the Display page. |
+| An address ending in a picture's file type (`.jpg`, `.png`, `.gif`, `.heic`, `.webp`…) | The picture. Animated GIFs play. Once downloaded it is kept on this Mac and not downloaded again, unless the window's Display page asks for an update every minute to every hour; reconnecting always downloads it again. |
 | A path to a picture on this Mac (`/…`, `~/…` or `file://…`) | The picture, read again whenever the file changes. |
-| Any other `https://` address | The page, shown as it is. |
+| Any other `https://` address | The page, shown as it is; or the picture, when the server says it sends one (a camera's snapshot address, say). |
 
 In a channel or list window, the next stream starts when the current one ends, wrapping round to the first. Broadcasts that are over are skipped. Channel listings are refreshed every 10 minutes and kept between launches.
 
@@ -154,6 +154,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 
 - **Camera streams are not encrypted.** The app uses plain RTSP, so video crosses the network in the clear. Use it on a network you trust.
 - **Stream addresses** are kept in `~/Library/Application Support/Porthole/streams.json`, readable only by your user account. A camera address is all it takes to watch the camera, so treat that file accordingly. The Protect API key is kept the same way, in `protect.json` beside it; it opens every camera on the console. Porthole accepts the console's self-signed certificate, for the console's address only. Everything else is in the app's ordinary preferences. The log files (`logs/`) mention window names, video titles and camera hosts, but not full addresses, and stay on this Mac.
+- **Downloaded pictures** are kept in `~/Library/Application Support/Porthole/images/`, readable only by your user account. Copies not downloaded again for 90 days are removed.
 - **Network connections** the app makes on its own: to your cameras; to YouTube and its video servers; to `github.com` for yt-dlp and its updates; and to YouTube's oEmbed endpoint and image server for titles and cover images. There is no telemetry.
 
 ## Limitations
