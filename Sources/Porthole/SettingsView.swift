@@ -641,10 +641,12 @@ struct SettingsView: View {
                 recording ? model.stopRecording() : model.startRecording(action)
             } label: {
                 Text(recording ? "按下快捷鍵…" : shortcut?.text ?? "未設定")
-                    .monospaced()
+                    .kerning(recording || shortcut == nil ? 0 : 1.5)
                     .foregroundStyle(recording ? Color.accentColor : shortcut == nil ? .secondary : .primary)
-                    .frame(minWidth: 90)
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 96)
             }
+            .controlSize(.large)
             // Always there, unseen when there is nothing to clear, so the buttons line up.
             let clearable = shortcut != nil && !recording
             Button {
