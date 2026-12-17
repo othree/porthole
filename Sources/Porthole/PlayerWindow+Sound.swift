@@ -62,6 +62,13 @@ extension PlayerWindowController {
         }
     }
 
+    /// Sound starts or comes back with playing, not only with unmuting: a window whose sound was
+    /// turned on while it was paused or still loading claims it as it plays, so the others go quiet.
+    func claimSound() {
+        guard !config.muted else { return }
+        NotificationCenter.default.post(name: Self.soundTurnedOn, object: self)
+    }
+
     /// Applies the saved volume to whatever is playing, and shows it on the window's control.
     func applyVolume() {
         let config = config

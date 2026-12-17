@@ -350,6 +350,7 @@ extension PlayerWindowController {
     /// just as if the end had been watched.
     func resume() {
         let name = config.name
+        if hasSound { claimSound() }
         let pausedFor = -(pausedAt ?? Date()).timeIntervalSinceNow
         pausedAt = nil
 

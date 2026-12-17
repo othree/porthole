@@ -174,6 +174,7 @@ extension PlayerWindowController {
                 case .readyToPlay:
                     let size = item.presentationSize
                     log(L("[%@] 開始播放 %@×%@", name, Int(size.width), Int(size.height)))
+                    self.claimSound()
                     self.nativeFailures = 0
                     self.skipped = 0
                     // It plays: from here on a failure is the stream's own.
@@ -342,6 +343,7 @@ extension PlayerWindowController {
         log(L("[%@] 用 YouTube 內嵌播放器播放", config.name))
         youtubeMode = .embedded
         applyVolume()
+        claimSound()
         showWeb().loadHTMLString(
             Self.youtubePage(embed: embed, fill: config.fillMode == .fill),
             // YouTube refuses to play in a page that does not identify itself with a web address.

@@ -178,8 +178,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Turning one window's sound on mutes the others, so two broadcasts do not play over each other.
         NotificationCenter.default.addObserver(forName: PlayerWindowController.soundTurnedOn, object: nil, queue: .main) { [weak self] note in
+            // A paused broadcast has let its player go, but it will have sound again when it plays.
             guard let self, self.settings.oneSoundAtATime, let source = note.object as? PlayerWindowController,
-                  source.hasSound else { return }
+                  source.hasSound || source.isYouTube else { return }
             for player in self.players.values where player !== source && !player.config.muted {
                 self.settings.update(player.id) { $0.muted = true }
                 player.soundSettingsChanged()
