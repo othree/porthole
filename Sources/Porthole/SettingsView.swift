@@ -843,8 +843,11 @@ struct SettingsView: View {
         let members = model.items.filter { model.groupID(of: $0.id) == group }
         ForEach(members) { item in
             sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                // The whole row, not only its words, takes a dragged window.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                // The list's own way to drag a row: unlike onDrag, it leaves a click to select the row.
+                // The list's own way to drag a row: unlike onDrag, it leaves a click to select the row,
+                // and the system draws the row as it follows the pointer, sharp on any screen.
                 .itemProvider {
                     model.dragging = item.id
                     return WindowRef.provider(item.id)
@@ -866,6 +869,14 @@ struct SettingsView: View {
         }
     }
 
+    /// A group's title, which also takes a window dragged onto it.
+    private func groupHeader(_ title: String, group: UUID?) -> some View {
+        Text(title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: nil, model: model))
+    }
+
     /// Behind the whole of the group a dragged window would move into: the rows' own
     /// backgrounds, which touch, so the group shows as one block.
     private func dropHighlight(_ group: UUID?) -> AnyView? {
@@ -882,12 +893,16 @@ struct SettingsView: View {
             List(selection: page) {
                 sidebarRow(L("一般"), symbol: "gearshape", tag: .general)
                     .tag(Page.general)
-                Section(L("視窗")) {
+                Section {
                     windowRows(group: nil)
+                } header: {
+                    groupHeader(L("視窗"), group: nil)
                 }
                 ForEach(model.groups) { group in
-                    Section(group.name.isEmpty ? L("未命名群組") : group.name) {
+                    Section {
                         windowRows(group: group.id)
+                    } header: {
+                        groupHeader(group.name.isEmpty ? L("未命名群組") : group.name, group: group.id)
                     }
                 }
             }
