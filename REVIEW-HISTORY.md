@@ -1,0 +1,100 @@
+# Porthole 程式碼審查紀錄
+
+已處理完的審查意見，新的在前。進行中的審查見 [REVIEW.md](REVIEW.md)。
+
+---
+
+## 第 5 輪（全部已於 `dd18c68` 修正）
+
+驗證：`swift test` 全部通過（新增 `droppingKeepsFolderNamesAndLeavesAFolderAlone`）、`python3 Scripts/l10n.py check` 無問題；第 2 項以兩個 YouTube 視窗實測 `porthole://mute` 對讓出聲音的視窗會靜音，不會搶回聲音。
+
+本輪審查涵蓋 `a5b9543` 之後的 14 個 commit：**圖片輪播（資料夾與清單）**、**清除快取與解除安裝**、**拖放連結／檔案新增視窗**、**單一發聲改為暫時讓出聲音**、**視窗群組（每組只播一個／只有一個發聲與側邊欄拖曳分組）**，以及第 4 輪安全修正的整合狀態（`python3 Scripts/l10n.py check`：606 keys, 0 problems）。
+
+#### 高優先（行為失效／狀態錯誤）
+
+##### 1. 視窗移出或移入群組時，若 `heard` 未變，讓出聲音狀態不會套用到視窗
+- **位置**：[SoundFocus.swift](Sources/Porthole/SoundFocus.swift#L141-L155)、[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1066-L1084)
+- **問題**：`SoundFocus.refresh()` 只在 `next != heard` 時才呼叫 `all.forEach { $0.soundFocusChanged() }`，且 `AppDelegate.updateWindow` 沒有處理 `old.group != new.group`。這會導致兩種永久不同步（即使每秒計時器也無法修復，因為 `next` 一直等於 `heard`）：
+  - **移出**：群組 1（`oneSound = true`）有 A（發聲）與 B（已讓出聲音、實際靜音）。將 B 移到 `oneSound = false` 的群組 2（或移至無群組且一般選項關閉單一發聲），`next` 仍是 `[G1: A]`，B 不會收到 `soundFocusChanged()`，持續無聲且喇叭圖示維持淡化。
+  - **移入**：B 原本在 `oneSound = false` 的群組中發聲，將 B 移入已有 A 發聲（且順序在 B 前面）的 `oneSound = true` 群組 1，`next` 仍是 `[G1: A]`，B 不會被靜音，導致同群組內 A 與 B 同時發聲。
+- **修法**：在 `SoundFocus` 一併記錄上次讓出聲音的視窗集合（例如 `private var yielded: Set<UUID> = []`），計算 `nextYielded` 後只要 `next != heard || nextYielded != yielded` 就通知受影響視窗（或全部視窗）呼叫 `soundFocusChanged()`。
+
+##### 2. `porthole://mute` 對已讓出聲音的視窗執行時，反而會搶回聲音而非靜音
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1034-L1035)、[PlayerWindow+Sound.swift](Sources/Porthole/PlayerWindow+Sound.swift#L20-L30)
+- **問題**：
+  ```swift
+  case .mute:
+      targets.filter { !$0.config.muted }.forEach { $0.toggleMute() }
+  ```
+  當目標視窗未靜音但已讓出聲音（`hasYieldedSound == true`）時，`toggleMute()` 會走「要回聲音」（`SoundFocus.shared.take(self)`）而不是把 `muted` 設為 `true`。因此 `porthole://mute/<名稱>` 會讓該視窗突然出聲；執行 `porthole://mute/all` 時，若先處理到已讓出的視窗，甚至可能讓兩個視窗互相搶聲音而沒靜音。
+- **修法**：比照選單第 867–871 行的做法，直接設定 `settings.update(id) { $0.muted = true }` 再呼叫 `soundSettingsChanged()`（或在 `PlayerWindowController` 提供明確的 `setMuted(_:)`）。
+
+##### 3. 「全部暫停」與 `porthole://pause` 會把排程暫停中的視窗誤啟動播放
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L805-L807)、[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L893-L908)、[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1013-L1015)、[PlayerWindow+Pause.swift](Sources/Porthole/PlayerWindow+Pause.swift#L36-L45)
+- **問題**：`playingWindows` 與 `porthole://pause` 只過濾 `!userPaused`，未排除 `schedulePaused`。當視窗處於排程暫停中（`schedulePaused == true && !userPaused`）時，按下「全部暫停」或執行 `porthole://pause/<名稱>` 會呼叫 `togglePause()`，命中第 36 行「播放時段外，手動繼續播放」，反而讓該視窗開始播放。另外選單第 806 行也只看 `player.userPaused`，排程暫停中會顯示「暫停」而非「播放」。
+- **修法**：`playingWindows` 與 `case .pause` 補上 `!$0.schedulePaused`；選單第 806 行改用 `player.userPaused || player.schedulePaused ? L("播放") : L("暫停")`。
+
+##### 4. Protect 主控台憑證變更後，設定頁看不到「儲存並連線」按鈕，無法接受新憑證
+- **位置**：[Protect.swift](Sources/Porthole/Protect.swift#L217-L220)、[Protect.swift](Sources/Porthole/Protect.swift#L509-L511)、[SettingsModel+Protect.swift](Sources/Porthole/SettingsModel+Protect.swift#L5-L7)、[SettingsView.swift](Sources/Porthole/SettingsView.swift#L1176-L1180)
+- **問題**：主控台憑證變更時，`ProtectClient` 會顯示錯誤訊息「…再按『儲存並連線』接受新的憑證」，但 `SettingsView` 只在 `model.protectAccountChanged` 為 `true` 時顯示「儲存並連線」，否則顯示「重新連線」（呼叫 `restart()`，不會清除 `certificateMismatch` 與舊指紋）。由於主機與金鑰本身沒有變動，`protectAccountChanged` 恆為 `false`，使用者無法透過介面接受新憑證。
+- **修法**：將 `ProtectClient.certificateMismatch` 改為 `private(set)`，並在 `SettingsModel.protectAccountChanged`（或按鈕顯示條件）納入 `ProtectClient.shared.certificateMismatch`。
+
+---
+
+#### 中優先（時序／生命週期／邊界行為）
+
+##### 5. 啟動時 `SoundFocus` 回呼在 `syncWindows()` 之後才設定，開機第一秒不會套用群組與單一發聲規則
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L165)、[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L181-L186)
+- **問題**：`syncWindows()` 與視窗啟動時會呼叫 `SoundFocus.shared.refresh()`，但此時 `SoundFocus.shared.windows`、`enabled`、`groups` 尚未註冊（仍是預設空值），要等到 1 秒後的計時器才首次生效，導致開機瞬間同群組多個視窗會先一起連線與出聲。
+- **修法**：將第 181–186 行的 `SoundFocus.shared` 設定移到第 165 行 `syncWindows()` 之前。
+
+##### 6. 更改「輪播間隔」不會重設現有的計時器
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1066-L1084)、[Slideshow.swift](Sources/Porthole/Slideshow.swift#L42-L49)
+- **問題**：在「顯示」頁將輪播間隔從較長（例如 1 小時）改為較短（例如 5 秒）時，`updateWindow` 沒有檢查 `old.slideInterval != new.slideInterval`，必須等到舊計時器到期後新間隔才會生效。
+- **修法**：在 `updateWindow` 補上 `if old.slideInterval != new.slideInterval { player.scheduleSlide() }`。
+
+##### 7. `putAway()` 未停止 `slideTimer`
+- **位置**：[PlayerWindow.swift](Sources/Porthole/PlayerWindow.swift#L328-L345)
+- **問題**：隱藏或暫時收起輪播視窗時，`putAway()` 清掉了 `imageTimer`、`listTimer`、`infoTimer`，但漏了 `slideTimer`，視窗隱藏期間計時器仍會持續觸發並重排。
+- **修法**：在 `putAway()` 補上 `slideTimer?.invalidate(); slideTimer = nil`。
+
+##### 8. 拖放項目到已填資料夾或清單檔案的網址欄會組成無效清單；資料夾名稱含 `.` 會被截斷
+- **位置**：[Dropping.swift](Sources/Porthole/Dropping.swift#L32-L33)、[Dropping.swift](Sources/Porthole/Dropping.swift#L43-L76)、[Dropping.swift](Sources/Porthole/Dropping.swift#L89-L98)
+- **問題**：
+  - 當網址欄原本只有一行資料夾路徑或 `.txt`/`.md` 清單檔案路徑時，再拖放圖片或連結進去，`listForm()` 只會轉換單張圖片路徑，原本的資料夾／清單檔案路徑會原樣留在第一行，與新加入的第二行組成無效清單。
+  - 單獨拖放名稱含有 `.` 的資料夾（例如 `photos.2026`）時，`name(of:)` 呼叫 `deletingPathExtension()` 會把 `.2026` 當成副檔名切掉。
+- **修法**：`appending` 偵測到既有單行是 `.file`（資料夾或清單檔案）時可拒絕附加並回報；`name(of:)` 針對資料夾直接回傳 `url.lastPathComponent`。
+
+##### 9. `MediaKeys` 未排除排程暫停中的視窗
+- **處理說明**：改用既有的 `isPaused`（`userPaused || autoPaused || schedulePaused`）。自動暫停的視窗都沒有聲音，本來就不會拿到多媒體鍵，結果與建議相同。
+- **位置**：[MediaKeys.swift](Sources/Porthole/MediaKeys.swift#L49-L57)
+- **問題**：`MediaKeys.update()` 只檢查 `userPaused` 而未檢查 `schedulePaused`。若視窗處於排程暫停中且 `hasSound && !isSilent`，`MediaKeys` 會把該視窗回報為 `.playing` 並佔用系統多媒體鍵。
+- **修法**：將 `MediaKeys` 中的 `userPaused` 判斷改為 `userPaused || schedulePaused`。
+
+---
+
+#### 小細節與整理
+
+- **新增群組可能產生重複預設名稱**（[SettingsView.swift](Sources/Porthole/SettingsView.swift#L141-L147)）：`addGroup()` 以 `store.groups.count + 1` 命名，刪除「群組 1」後再新增會出現兩個「群組 2」；可比照 `SettingsStore.unusedName` 避開既有群組名稱。
+- **編輯群組名稱時每次按鍵都觸發 `SoundFocus.shared.refresh()`**（[SettingsView.swift](Sources/Porthole/SettingsView.swift#L163-L173)）：只有 `onePlaying`、`oneSound` 異動才需要呼叫 `groupsChanged()`。
+- **`Preferences.soundOrder` 缺少長度上限**（[SoundFocus.swift](Sources/Porthole/SoundFocus.swift#L62-L66)）：`playOrder` 已限制 `prefix(100)`，`soundOrder` 可比照加上上限，避免長期增刪視窗累積無效 UUID。
+- **無副檔名的網路圖片清單不會自動輪播**（[Slideshow.swift](Sources/Porthole/Slideshow.swift#L36-L39)）：`isSlideshow` 只檢查 `case .image = current.source`，若清單裡是經 `PictureProbe` 辨識的無副檔名圖片網址（`.web` 且 `stillImage != nil`），不會啟動輪播；可比照 `StillImage.swift#L259` 的 `shownPicture` 判斷。
+- **無障礙小細節**：[SettingsView.swift](Sources/Porthole/SettingsView.swift#L1115) 刪除群組按鈕在群組未命名時會唸成「刪除群組「」」，建議改用 `group.name.isEmpty ? L("未命名群組") : group.name`；[SettingsView.swift](Sources/Porthole/SettingsView.swift#L1586) 雙擊開啟的 app 圖示可補 `.accessibilityHidden(true)`。
+
+---
+
+#### 安全性、隱私與多語系檢查
+
+- **解除安裝與清除快取**（[Uninstaller.swift](Sources/Porthole/Uninstaller.swift)）：以 `Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName` 區分正式版與開發版資料，shell 參數有適當引號無注入風險；`prepareForUninstall()` 與 `LogFile.stop()` 順序正確，不會在刪檔後寫回記錄檔。
+- **隱私**：新功能（拖放、輪播、群組、解除安裝）均未記錄完整串流網址或 API 金鑰（`Dropped.label` 僅保留檔名或 host）。
+- **多語系**：`python3 Scripts/l10n.py check` 通過（606 keys, 0 problems）。
+
+---
+
+## 第 4 輪（已於 `7e4339c`、`55e4481`、`a5b9543` 修正）
+
+第 4 輪的功能、無障礙、安全性與可靠性項目皆已於 `7e4339c`、`55e4481`、`a5b9543` 修正完成：
+
+- **功能修正**：`L(_:_:)` 改檢查 `!args.isEmpty` 並由 `l10n.py` 檢查孤立 `%`、排程「暫停播放」模式以 `playedOutsideTimes` 避免 15 秒內被重新暫停、`PictureProbe` 改三態結果並限制 50 MB 上限與 `PrivateFile` 寫入、滑鼠手勢在隱藏／關閉／鎖屏時統一由 `cancelMouse()` 清理、排程暫停按鈕圖示修正、圖片視窗選單列狀態、`porthole://unmute` 過濾無聲音視窗
+- **無障礙**：`AddressEditor` VoiceOver 標籤、`StreamPicker` 選取狀態／鍵盤焦點框／隱藏佔位圖示、視窗靜音與暫停按鈕明確動作標籤且淡出後設 `isHidden = true`、選單列 `waveform` 遵守 Reduce Motion、`protectPicker` 圖示隱藏與快捷鍵清除鈕對比提升
+- **安全性與可靠性**：Protect 強制 HTTPS 與憑證 TOFU 釘選（僅 UI 恢復路徑見下方第 4 項）、`Poster` 改用 `PrivateFile` 並於啟動收緊舊檔權限、`RTSPClient` 標頭過濾 `\r\n`／握手逾時檢查 `state != .playing`／清理未回應的 `OPTIONS`、`Depacketizer` 單幀 16 MB 上限、`Installer.offer()` 改用 `replaceItemAt`
