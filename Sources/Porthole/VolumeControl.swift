@@ -85,6 +85,7 @@ final class VolumeOverlay: NSView {
     func update(volume: Double, muted: Bool) {
         button.image = VolumeIcon.image(volume: volume, muted: muted)
         button.toolTip = muted ? L("取消靜音") : L("靜音")
+        button.setAccessibilityLabel(muted ? L("取消靜音") : L("靜音"))
         // Do not fight the user's drag.
         if NSEvent.pressedMouseButtons == 0 || !isExpanded {
             slider.doubleValue = muted ? 0 : volume
@@ -235,6 +236,7 @@ final class VolumeMenuItem: NSMenuItem {
     private func show(volume: Double, muted: Bool, moveSlider: Bool) {
         button.image = VolumeIcon.image(volume: volume, muted: muted)
         button.toolTip = muted ? L("取消靜音") : L("靜音")
+        button.setAccessibilityLabel(muted ? L("取消靜音") : L("靜音"))
         percent.stringValue = muted ? L("靜音##state") : "\(Int((volume * 100).rounded()))%"
         if moveSlider {
             slider.doubleValue = muted ? 0 : volume

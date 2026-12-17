@@ -15,6 +15,8 @@ final class StreamPickerModel: ObservableObject {
 /// A grid of the streams a window can switch to, each with its cover image.
 struct StreamPickerView: View {
     @ObservedObject var model: StreamPickerModel
+    /// The card keyboard focus is on, ringed, since the plain button style draws no focus ring.
+    @FocusState private var focused: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +33,14 @@ struct StreamPickerView: View {
                             StreamCard(choice: choice, isCurrent: choice.key == model.current)
                         }
                         .buttonStyle(.plain)
+                        .focused($focused, equals: choice.key)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(Color.accentColor, lineWidth: 3)
+                                .padding(-3)
+                                .opacity(focused == choice.key ? 1 : 0)
+                        )
+                        .accessibilityAddTraits(choice.key == model.current ? .isSelected : [])
                         .contextMenu {
                             if let url = choice.url {
                                 Button(choice.isCamera ? L("用預設 app 開啟串流") : L("在瀏覽器開啟")) {
@@ -124,6 +134,7 @@ private struct StreamCard: View {
         ZStack {
             Color.primary.opacity(0.08)
             Image(systemName: symbol)
+                .accessibilityHidden(true)
                 .font(.system(size: 28))
                 .foregroundStyle(.secondary)
         }

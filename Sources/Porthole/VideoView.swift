@@ -92,6 +92,7 @@ final class VideoView: NSView {
         pauseBacking.layer?.borderWidth = 0.5
         pauseBacking.layer?.borderColor = NSColor.white.withAlphaComponent(0.2).cgColor
         pauseBacking.alphaValue = 0
+        pauseBacking.isHidden = true
         pauseBacking.translatesAutoresizingMaskIntoConstraints = false
         pauseBacking.addSubview(pauseButton)
         addSubview(pauseBacking)
@@ -108,6 +109,7 @@ final class VideoView: NSView {
         setPause(available: false, paused: false)
 
         volumeControl.alphaValue = 0
+        volumeControl.isHidden = true
         addSubview(volumeControl)
         NSLayoutConstraint.activate([
             volumeControl.topAnchor.constraint(equalTo: topAnchor, constant: 9),
@@ -195,6 +197,8 @@ final class VideoView: NSView {
             systemSymbolName: paused ? "play.fill" : "pause.fill", accessibilityDescription: paused ? L("播放") : L("暫停")
         )?.withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         pauseButton.toolTip = paused ? L("播放（跳到最新）") : L("暫停")
+        // Said by VoiceOver as what pressing does.
+        pauseButton.setAccessibilityLabel(paused ? L("播放") : L("暫停"))
         updateVolumeControl()
     }
 
@@ -219,14 +223,22 @@ final class VideoView: NSView {
 
     private func updateVolumeControl() {
         let visible = soundAvailable && mouseInside
+        let pauseVisible = pauseAvailable && (mouseInside || isPaused)
         if !visible {
             volumeControl.collapse()
         }
-        NSAnimationContext.runAnimationGroup { context in
+        // Faded-out controls are hidden too, so VoiceOver does not find them.
+        if visible { volumeControl.isHidden = false }
+        if pauseVisible { pauseBacking.isHidden = false }
+        NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.15
             volumeControl.animator().alphaValue = visible ? 1 : 0
-            pauseBacking.animator().alphaValue = pauseAvailable && (mouseInside || isPaused) ? 1 : 0
-        }
+            pauseBacking.animator().alphaValue = pauseVisible ? 1 : 0
+        }, completionHandler: { [weak self] in
+            guard let self else { return }
+            if self.volumeControl.alphaValue == 0 { self.volumeControl.isHidden = true }
+            if self.pauseBacking.alphaValue == 0 { self.pauseBacking.isHidden = true }
+        })
     }
 
     override func updateTrackingAreas() {

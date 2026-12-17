@@ -15,6 +15,7 @@ struct AddressEditor: NSViewRepresentable {
         // The older text system: its layout manager says where each line is, for the numbers.
         let textView = NSTextView(usingTextLayoutManager: false)
         textView.delegate = context.coordinator
+        textView.setAccessibilityLabel(L("網址"))
         textView.string = text
         textView.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         textView.textColor = .textColor

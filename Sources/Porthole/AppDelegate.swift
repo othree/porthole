@@ -459,7 +459,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
         if badge.0 == "play.fill" {
             let steps = 4
-            let level = Double(badgeFrame % (steps + 1)) / Double(steps)
+            // With Reduce Motion on, the waveform stands still, fully lit.
+            let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let level = still ? 1 : Double(badgeFrame % (steps + 1)) / Double(steps)
             item.image = NSImage(systemSymbolName: "waveform", variableValue: level, accessibilityDescription: badge.1)?
                 .withSymbolConfiguration(configuration)
         } else {

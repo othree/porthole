@@ -706,7 +706,7 @@ struct SettingsView: View {
                 model.setShortcut(nil, for: action)
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
             .help(L("清除這個快捷鍵"))
@@ -988,6 +988,7 @@ struct SettingsView: View {
             List(model.protectCameras) { camera in
                 HStack(spacing: 8) {
                     Image(systemName: "video")
+                        .accessibilityHidden(true)
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 22)
                     Text(camera.title)
