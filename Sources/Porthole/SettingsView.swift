@@ -80,6 +80,8 @@ struct GroupDrop: DropDelegate {
     }
 
     func dropEntered(info: DropInfo) {
+        // The drag has started, so its picture of the row is taken: the row can lose its box now.
+        model.dragLifted = nil
         model.dropTarget = moves ? SettingsModel.DropTarget(group: group, row: row) : nil
     }
 
@@ -90,7 +92,8 @@ struct GroupDrop: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: moves ? .move : .cancel)
+        if model.dragLifted != nil { model.dragLifted = nil }
+        return DropProposal(operation: moves ? .move : .cancel)
     }
 
     func performDrop(info: DropInfo) -> Bool {
@@ -108,6 +111,9 @@ final class SettingsModel: ObservableObject {
     @Published var dropTargeted = false
     /// The window being dragged in the sidebar.
     var dragging: UUID?
+    /// The row given a background for a moment as its drag starts, so the picture of it that
+    /// follows the pointer has one.
+    @Published var dragLifted: UUID?
     struct DropTarget: Equatable {
         var group: UUID?
         var row: UUID?
@@ -441,11 +447,16 @@ final class SettingsModel: ObservableObject {
     private var savedItems: [Item] = []
     private var observer: NSObjectProtocol?
     private var protectObserver: NSObjectProtocol?
+    private var mouseMonitor: Any?
+    /// The row pressed in the sidebar, which shows its drag box only once the mouse moves:
+    /// the list asks for what a row would carry as soon as it is pressed, click or drag.
+    var pressedRow: UUID?
 
     /// Whether the name, address or double-click action of any window differs from what is stored.
     var hasUnsavedChanges: Bool { items != savedItems }
 
     deinit {
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let observer {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -461,6 +472,22 @@ final class SettingsModel: ObservableObject {
         self.store = store
         self.onApply = onApply
         reload()
+        // A press that moves is a drag: the box goes on the row then, before the drag starts
+        // and the system takes its picture of the row. A press let go was a click, with no box.
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            guard let self else { return event }
+            if event.type == .leftMouseDragged, let id = pressedRow {
+                pressedRow = nil
+                dragLifted = id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    if self?.dragLifted == id { self?.dragLifted = nil }
+                }
+            } else if event.type == .leftMouseUp {
+                pressedRow = nil
+                dragLifted = nil
+            }
+            return event
+        }
         // The menus change the same settings; keep this window in step.
         observer = NotificationCenter.default.addObserver(forName: SettingsStore.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.refreshConfigs()
@@ -834,6 +861,9 @@ struct SettingsView: View {
                 .lineLimit(1)
         }
         .padding(.vertical, 2)
+        // Room before the symbol, kept at rest too, so the box a dragged row shows has a margin
+        // there: the picture of the row is cut where this room starts.
+        .padding(.leading, 6)
     }
 
     /// The windows in a group, or in none, in the sidebar. A window dragged onto one of them, or onto
@@ -842,7 +872,26 @@ struct SettingsView: View {
     private func windowRows(group: UUID?) -> some View {
         let members = model.items.filter { model.groupID(of: $0.id) == group }
         ForEach(members) { item in
+            let lifted = model.dragLifted == item.id
             sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                // A box around the row while its drag starts, so the picture the system takes of the
+                // row has one. It is drawn outwards from the row and takes no room of its own: room
+                // that came and went with the box made the row jump under the pointer.
+                // The picture is cut at the edges of the row's cell, so the box has to stay inside:
+                // the cell is taller than the row by more than the box needs, the symbol's column
+                // already leaves some air at the left, where the cell starts, and the room kept
+                // free at the right below holds the box there when a long name fills the row.
+                .background {
+                    if lifted {
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color(nsColor: .controlBackgroundColor))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color(nsColor: .separatorColor)))
+                            .padding(.trailing, -6)
+                            .padding(.vertical, -3)
+                    }
+                }
+                // Always there, lifted or not, so nothing moves when the box shows.
+                .padding(.trailing, 6)
                 // The whole row, not only its words, takes a dragged window.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -850,6 +899,7 @@ struct SettingsView: View {
                 // and the system draws the row as it follows the pointer, sharp on any screen.
                 .itemProvider {
                     model.dragging = item.id
+                    model.pressedRow = item.id
                     return WindowRef.provider(item.id)
                 }
                 .listRowBackground(dropHighlight(group))
@@ -859,6 +909,7 @@ struct SettingsView: View {
         if members.isEmpty, !model.groups.isEmpty {
             Text(L("把視窗拖到這裡"))
                 .font(.callout)
+                .padding(.leading, 6)
                 .foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
