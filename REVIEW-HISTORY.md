@@ -4,6 +4,41 @@
 
 ---
 
+## 第 6 輪（全部已於 `ec61042` 修正）
+
+驗證：`swift test` 全部通過、`python3 Scripts/l10n.py check`：608 keys, 0 problems。第 1 項（切回「跟隨系統」立即生效）與第 3 項（空群組標題與佔位框之間的高亮）需要實際操作，尚未以滑鼠實測。同一 commit 也把空群組的佔位列改成較大的虛線框。
+
+本輪審查涵蓋 `e9d2903..519c8dc`（v0.2.1）：**語言切換與精簡選單**、**效能優化覆核**、**側邊欄拖曳分組重構**、**設定視窗記住位置**（`python3 Scripts/l10n.py check`：607 keys, 0 problems）。未發現高優先崩潰或安全性問題，以下為中優先與小細節整理。
+
+#### 中優先（狀態／效能細節）
+
+##### 1. 語言切回「跟隨系統」不會立即生效
+- **位置**：[Localization.swift](Sources/Porthole/Localization.swift#L48-L70)
+- **問題**：若 app 啟動時曾指定語言（例如 English，`AppleLanguages` 為 `["en"]`），`Bundle.main` 在整個行程期間會鎖定在 `en.lproj`。之後在設定頁把語言切回「跟隨系統」時，`AppLanguage.bundle(for: .system)` 回傳 `.main`，導致選單和設定頁仍維持舊語言，直到重新啟動才恢復，與下方說明「選單和設定立刻換成新的語言」不符。
+- **修法**：`.system` 時透過 `CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)` 取得系統偏好語言，再用 `Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences:)` 找出對應的 `.lproj` bundle。
+
+##### 2. `mouseMonitor` 在全 app 每次放開左鍵都觸發 `SettingsModel.objectWillChange`
+- **位置**：[SettingsView.swift](Sources/Porthole/SettingsView.swift#L477-L490)
+- **問題**：`dragLifted` 是 `@Published`，每次賦值都會無條件發送 `objectWillChange`（即使原本已是 `nil`）。設定視窗開過一次後 `mouseMonitor` 會常駐整個 app 生命週期，之後在任何視窗（包含影片視窗與音量滑桿）放開左鍵，`dragLifted = nil` 都會觸發 `SettingsView` 重繪。
+- **修法**：加上 `if dragLifted != nil { dragLifted = nil }`，並在 `pressedRow == nil && dragLifted == nil` 時提前 `return event`。
+
+##### 3. 拖曳視窗從空群組標題移到「把視窗拖到這裡」時，群組高亮會消失
+- **位置**：[SettingsView.swift](Sources/Porthole/SettingsView.swift#L88-L92)、[SettingsView.swift](Sources/Porthole/SettingsView.swift#L918)、[SettingsView.swift](Sources/Porthole/SettingsView.swift#L928)
+- **問題**：`groupHeader` 和空群組佔位列都使用 `row: nil`。拖曳指標從空群組標題移入佔位列時，佔位列的 `dropEntered` 先設 `dropTarget(group: G, row: nil)`，接著標題的 `dropExited` 比對 `row == nil && group == G` 成立而將 `dropTarget` 清為 `nil`，導致高亮消失。
+- **修法**：將 `DropTarget.row` 改為三態 enum（例如 `.row(UUID)`、`.header`、`.empty`），區分標題列與空群組佔位列。
+
+---
+
+#### 小細節與整理
+
+- **切換語言按「重新啟動」未檢查未儲存修改**（[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L103-L110)）：若其他視窗頁面有未儲存的名稱或網址修改，在一般頁按「重新啟動」會直接結束並丟棄修改，可在 `hasUnsavedChanges` 時先提醒。
+- **`showWebAddress` 在主執行緒多解碼一次圖片**（[StillImage.swift](Sources/Porthole/StillImage.swift#L228)）：`where NSImage(data: data) != nil` 會在主執行緒完整解碼一次，接著 `showImage` 又在背景縮圖解碼；可改用 `CGImageSourceCreateWithData` 檢查 `CGImageSourceGetCount > 0`（或直接交由背景解碼判斷）。
+- **`ResourceUsage` 仍查詢已不再顯示的 `systemGPU`**（[ResourceUsage.swift](Sources/Porthole/ResourceUsage.swift#L89-L94)）：`2b88c03` 移除整機 GPU 顯示後，`PerformanceStatistics` 查詢與 `systemGPU` 欄位已無使用處，可順手精簡。
+- **註解位置錯置**（[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L92)）：`/// Quits, closing any sheet first...` 留在 `redrawSettings()` 上方，應移回 `quit(_:)` 上方。
+- **切換語言後的初始資源字樣**（[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L48)）：`resourceTitle` 啟動時固定成 `L("CPU：測量中…")`，若切換語言後立刻開選單，前 0.7 秒會短暫顯示舊語言字樣（可改為 `String?`，未採樣時才取 `L("CPU：測量中…")`）。
+
+---
+
 ## 第 5 輪（全部已於 `dd18c68` 修正）
 
 驗證：`swift test` 全部通過（新增 `droppingKeepsFolderNamesAndLeavesAFolderAlone`）、`python3 Scripts/l10n.py check` 無問題；第 2 項以兩個 YouTube 視窗實測 `porthole://mute` 對讓出聲音的視窗會靜音，不會搶回聲音。
