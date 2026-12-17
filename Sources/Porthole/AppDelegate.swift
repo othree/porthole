@@ -1132,6 +1132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
+            // Where it was last left, across launches; macOS moves it onto a screen still there.
+            window.setFrameAutosaveName("Settings")
             settingsModel = model
             settingsWindow = window
             // A recording left open when the window goes would hold the shortcuts off.
