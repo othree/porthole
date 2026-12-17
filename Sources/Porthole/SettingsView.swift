@@ -7,17 +7,50 @@ import UniformTypeIdentifiers
 
 /// The settings window edits a copy of the windows; nothing changes until "儲存並連線".
 /// A window dragged within the settings' sidebar, to put it in another group.
-struct WindowRef: Codable, Transferable {
-    var id: UUID
+enum WindowRef {
     static let type = UTType(exportedAs: "local.porthole.window-ref", conformingTo: .data)
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: type)
+
+    static func provider(_ id: UUID) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
+            done(Data(id.uuidString.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+}
+
+/// Where a dragged window lands in the sidebar: its group, or none. Dropping it where it already
+/// is does nothing, and the pointer says so rather than offering to add.
+struct GroupDrop: DropDelegate {
+    let group: UUID?
+    let model: SettingsModel
+
+    private var moves: Bool {
+        guard let id = model.dragging else { return false }
+        return model.groupID(of: id) != group
+    }
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [WindowRef.type])
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: moves ? .move : .cancel)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { model.dragging = nil }
+        guard moves, let id = model.dragging else { return false }
+        return model.move(id, to: group)
     }
 }
 
 final class SettingsModel: ObservableObject {
     /// Whether something is being dragged over the list of windows.
     @Published var dropTargeted = false
+    /// The window being dragged in the sidebar.
+    var dragging: UUID?
     struct Item: Identifiable, Equatable {
         var id: UUID
         var name: String
@@ -729,12 +762,13 @@ struct SettingsView: View {
         ForEach(members) { item in
             sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
                 .contentShape(Rectangle())
-                .draggable(WindowRef(id: item.id)) {
+                .onDrag {
+                    model.dragging = item.id
+                    return WindowRef.provider(item.id)
+                } preview: {
                     Label(item.name.isEmpty ? L("未命名") : item.name, systemImage: model.symbol(for: item))
                 }
-                .dropDestination(for: WindowRef.self) { refs, _ in
-                    refs.reduce(false) { model.move($1.id, to: group) || $0 }
-                }
+                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, model: model))
                 .tag(Page.window(item.id))
         }
         if members.isEmpty, !model.groups.isEmpty {
@@ -744,9 +778,7 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
                 .contentShape(Rectangle())
-                .dropDestination(for: WindowRef.self) { refs, _ in
-                    refs.reduce(false) { model.move($1.id, to: group) || $0 }
-                }
+                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, model: model))
                 .selectionDisabled()
         }
     }
