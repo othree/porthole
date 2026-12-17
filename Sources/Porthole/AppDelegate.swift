@@ -241,6 +241,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
+        // PORTHOLE_MENU=seconds opens the menu bar menu then, for 6 seconds, for screenshots.
+        if let seconds = TestHooks.value("PORTHOLE_MENU").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                guard let self, let menu = self.statusItem.menu else { return }
+                let close = Timer(timeInterval: 6, repeats: false) { _ in menu.cancelTracking() }
+                RunLoop.main.add(close, forMode: .common)
+                self.statusItem.button?.performClick(nil)
+            }
+        }
         // PORTHOLE_UNINSTALL=seconds uninstalls without asking, for testing; PORTHOLE_CLEAR_CACHES=seconds clears the caches.
         if let seconds = TestHooks.value("PORTHOLE_UNINSTALL").flatMap(Double.init) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in

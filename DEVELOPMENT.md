@@ -119,6 +119,7 @@ These work in debug builds only, for testing without clicking (several also work
 | `PORTHOLE_OFFLINE=from,to` | Acts as if there were no network between those seconds. |
 | `PORTHOLE_NETCHANGE=seconds` | Acts as if the network changed then. |
 | `PORTHOLE_CRASH_AT=seconds` | Crashes on purpose, to test what the next launch says. |
+| `PORTHOLE_MENU=seconds` | Opens the menu bar menu then, for 6 seconds, for screenshots. |
 | `PORTHOLE_SHOW_VOLUME=1\|expanded` | Shows the volume control as if the pointer were over the window; `expanded` opens its slider. |
 | `--traffic` | Logs the traffic figure. |
 | `--install-yt-dlp` | Installs yt-dlp at once. |
