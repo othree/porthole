@@ -66,6 +66,8 @@ struct AddDrop: DropDelegate {
 /// is does nothing, and the pointer says so rather than offering to add.
 struct GroupDrop: DropDelegate {
     let group: UUID?
+    /// The row the drop is on, or nil for an empty group's placeholder.
+    let row: UUID?
     let model: SettingsModel
 
     private var moves: Bool {
@@ -77,12 +79,25 @@ struct GroupDrop: DropDelegate {
         info.hasItemsConforming(to: [WindowRef.type])
     }
 
+    func dropEntered(info: DropInfo) {
+        model.dropTarget = moves ? SettingsModel.DropTarget(group: group, row: row) : nil
+    }
+
+    /// Only the row that set the highlight clears it: moving to the next row of the same
+    /// group may tell that row it was entered before telling this one it was left.
+    func dropExited(info: DropInfo) {
+        if model.dropTarget?.row == row, model.dropTarget?.group == group { model.dropTarget = nil }
+    }
+
     func dropUpdated(info: DropInfo) -> DropProposal? {
         DropProposal(operation: moves ? .move : .cancel)
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { model.dragging = nil }
+        defer {
+            model.dragging = nil
+            model.dropTarget = nil
+        }
         guard moves, let id = model.dragging else { return false }
         return model.move(id, to: group)
     }
@@ -93,6 +108,12 @@ final class SettingsModel: ObservableObject {
     @Published var dropTargeted = false
     /// The window being dragged in the sidebar.
     var dragging: UUID?
+    struct DropTarget: Equatable {
+        var group: UUID?
+        var row: UUID?
+    }
+    /// Where a window dragged in the sidebar would land; its group is highlighted.
+    @Published var dropTarget: DropTarget?
     struct Item: Identifiable, Equatable {
         var id: UUID
         var name: String
@@ -823,13 +844,13 @@ struct SettingsView: View {
         ForEach(members) { item in
             sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
                 .contentShape(Rectangle())
-                .onDrag {
+                // The list's own way to drag a row: unlike onDrag, it leaves a click to select the row.
+                .itemProvider {
                     model.dragging = item.id
                     return WindowRef.provider(item.id)
-                } preview: {
-                    Label(item.name.isEmpty ? L("未命名") : item.name, systemImage: model.symbol(for: item))
                 }
-                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, model: model))
+                .listRowBackground(dropHighlight(group))
+                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: item.id, model: model))
                 .tag(Page.window(item.id))
         }
         if members.isEmpty, !model.groups.isEmpty {
@@ -839,9 +860,21 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
                 .contentShape(Rectangle())
-                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, model: model))
+                .listRowBackground(dropHighlight(group))
+                .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: nil, model: model))
                 .selectionDisabled()
         }
+    }
+
+    /// Behind the whole of the group a dragged window would move into: the rows' own
+    /// backgrounds, which touch, so the group shows as one block.
+    private func dropHighlight(_ group: UUID?) -> AnyView? {
+        guard let target = model.dropTarget, target.group == group else { return nil }
+        return AnyView(
+            Rectangle()
+                .fill(Color.accentColor.opacity(0.2))
+                .padding(.horizontal, 10)
+        )
     }
 
     private var sidebar: some View {
