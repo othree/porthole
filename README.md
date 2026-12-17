@@ -22,10 +22,14 @@ Small, widget-like video windows for the macOS desktop. Each window plays one th
 
 ## Install
 
-Porthole needs macOS 15 or later. There is no prebuilt download yet; build it with Xcode (Swift 6 or later) installed:
+Porthole needs macOS 15 or later, on Apple silicon or Intel.
+
+**Download**: get `Porthole-<version>.zip` from the [latest release](https://github.com/othree/porthole/releases/latest), unzip it and move `Porthole.app` to `/Applications`. The app is not notarized by Apple, so the first time macOS refuses to open it. Open *System Settings › Privacy & Security*, scroll down to the message about Porthole and click **Open Anyway**. It opens normally after that.
+
+**Or build it** with Xcode (Swift 6 or later) installed:
 
 ```sh
-git clone <this repository>
+git clone https://github.com/othree/porthole.git
 cd porthole
 Scripts/build-app.sh --install    # builds Porthole.app, puts it in /Applications and opens it
 ```
@@ -156,7 +160,7 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 - Of real cameras, only UniFi Protect ones have been tried.
 - Camera audio is not played.
 - YouTube and web windows do not take clicks (the whole window is a drag handle), so you cannot sign in or operate a page inside one.
-- No prebuilt, notarized release.
+- Releases are not notarized by Apple; see [Install](#install) for opening one the first time.
 - Camera windows are not hidden by themselves while you share your screen. Since macOS 15, ScreenCaptureKit, which screen sharing uses, ignores a window's request not to be shared, and there is no public way to tell that the screen is being shared; press ⌃⌥⌘C before sharing.
 
 ## When something goes wrong

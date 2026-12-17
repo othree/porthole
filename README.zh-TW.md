@@ -22,10 +22,14 @@
 
 ## 安裝
 
-需要 macOS 15 以上。目前沒有現成的下載檔，要在裝了 Xcode（含 Swift 6 以上）的 Mac 上自己編譯：
+需要 macOS 15 以上，Apple 晶片和 Intel 都可以。
+
+**下載**：從[最新的發行版](https://github.com/othree/porthole/releases/latest)下載 `Porthole-<版本>.zip`，解壓縮後把 `Porthole.app` 搬到「應用程式」。app 沒有經過 Apple 公證，第一次打開時 macOS 會拒絕。打開「系統設定 › 隱私權與安全性」，捲到下方關於 Porthole 的訊息，按「強制打開」。之後就能正常開啟。
+
+**自己編譯**：在裝了 Xcode（含 Swift 6 以上）的 Mac 上：
 
 ```sh
-git clone <這個 repository>
+git clone https://github.com/othree/porthole.git
 cd porthole
 Scripts/build-app.sh --install    # 編譯 Porthole.app，放到「應用程式」並開啟
 ```
@@ -156,7 +160,7 @@ YouTube 視窗找不到 yt-dlp 時，app 會從 yt-dlp 的 GitHub releases 下�
 - 攝影機只在 UniFi Protect 上試用過，其他廠牌沒試過。
 - 攝影機沒有聲音。
 - YouTube 和網頁視窗不接收點擊（整個視窗都是拖曳把手），所以不能在裡面登入或操作頁面。
-- 沒有編譯好、經過公證的發行版。
+- 發行版沒有經過 Apple 公證，第一次打開的方式見[安裝](#安裝)。
 - 分享螢幕時不會自動隱藏攝影機。macOS 15 之後，分享螢幕用的 ScreenCaptureKit 不再理會視窗的「不分享」設定，也沒有公開的方法知道螢幕正在被分享，所以請在分享前按 ⌃⌥⌘C。
 
 ## 出問題時

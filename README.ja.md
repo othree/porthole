@@ -22,10 +22,14 @@ macOS のデスクトップに置く、ウィジェットのような小さな�
 
 ## インストール
 
-macOS 15 以降が必要です。ビルド済みのダウンロードはまだないため、Xcode（Swift 6 以降）をインストールした Mac でビルドしてください：
+macOS 15 以降（Apple シリコンまたは Intel）が必要です。
+
+**ダウンロード**：[最新のリリース](https://github.com/othree/porthole/releases/latest)から `Porthole-<バージョン>.zip` をダウンロードして展開し、`Porthole.app` を `/Applications` に移動します。App は Apple の公証を受けていないため、初回は macOS が開くのを拒否します。「システム設定 › プライバシーとセキュリティ」を開き、下の方にある Porthole についてのメッセージで「このまま開く」をクリックしてください。以降は通常どおり開けます。
+
+**自分でビルドする**場合は、Xcode（Swift 6 以降）をインストールした Mac で：
 
 ```sh
-git clone <このリポジトリ>
+git clone https://github.com/othree/porthole.git
 cd porthole
 Scripts/build-app.sh --install    # Porthole.app をビルドし、/Applications に置いて開く
 ```
@@ -156,7 +160,7 @@ yt-dlp でストリームを調べる方法は YouTube が公式にサポート�
 - 実際のカメラで試したのは UniFi Protect のものだけです。
 - カメラの音声は再生しません。
 - YouTube と Web のウインドウはクリックを受け付けません（ウインドウ全体がドラッグ用の領域です）。そのため、中でサインインしたりページを操作したりはできません。
-- ビルド済みの公証済みリリースはありません。
+- リリースは Apple の公証を受けていません。初回の開き方は[インストール](#インストール)を参照してください。
 - 画面共有中にカメラのウインドウが自動で隠れることはありません。macOS 15 以降、画面共有が使う ScreenCaptureKit はウインドウの「共有しない」指定を無視し、画面が共有されていることを知る公開された方法もありません。共有の前に ⌃⌥⌘C を押してください。
 
 ## 問題が起きたとき

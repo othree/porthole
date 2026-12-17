@@ -19,6 +19,7 @@ swift test                        # unit tests
 Scripts/build-app.sh              # release build, signed ad hoc: build/Porthole.app
 Scripts/build-app.sh --run        # build, quit the running copy, update /Applications if installed there, and open it
 Scripts/build-app.sh --install    # build, put the app in /Applications and open it
+Scripts/build-app.sh --universal  # build for Apple silicon and Intel, as for a release
 ```
 
 A debug build run outside the app bundle keeps its data in `~/Library/Application Support/Porthole-dev` and its preferences in the `Porthole` defaults domain, apart from the installed app (`local.porthole.app`). To start a debug run from nothing:
@@ -124,6 +125,17 @@ Preferences for a debug run can be written directly. The window list is JSON in 
 defaults write Porthole windows -data $(printf '[{"id":"6F0C2B1E-1111-4C3A-9A51-0D3C6B7A1E01","name":"Test","muted":true}]' | xxd -p | tr -d '\n')
 PORTHOLE_URL=rtsp://127.0.0.1:8554/test .build/debug/Porthole --log-stdout
 ```
+
+## Releases
+
+```sh
+Scripts/build-app.sh --universal                  # Apple silicon and Intel, signed ad hoc
+ditto -c -k --keepParent build/Porthole.app build/Porthole-0.1.0.zip
+git tag -a v0.1.0 -m "Porthole 0.1.0" && git push origin v0.1.0
+gh release create v0.1.0 build/Porthole-0.1.0.zip --title "Porthole 0.1.0" --notes-file notes.md
+```
+
+Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist` first. Use `ditto`, not `zip`, so the bundle's signature and attributes survive. The app is signed ad hoc and not notarized, which needs a paid Apple Developer ID; the README tells people how to open it the first time.
 
 ## Icons
 
