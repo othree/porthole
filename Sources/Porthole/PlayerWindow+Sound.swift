@@ -18,6 +18,7 @@ extension PlayerWindowController {
     @discardableResult
     func toggleMute() -> (volume: Double, muted: Bool) {
         settings.update(id) { $0.muted.toggle() }
+        if !config.muted { log(L("[%@] 開了聲音", config.name)) }
         soundSettingsChanged()
         return (config.volume, config.muted)
     }
@@ -26,6 +27,7 @@ extension PlayerWindowController {
     /// volume for the next unmute; anything above unmutes. Returns the new state.
     @discardableResult
     func setVolume(_ value: Double) -> (volume: Double, muted: Bool) {
+        let wasMuted = config.muted
         settings.update(id) {
             if value < 0.03 {
                 $0.muted = true
@@ -34,6 +36,8 @@ extension PlayerWindowController {
                 $0.muted = false
             }
         }
+        // Which way the sound came on, for when it was not meant to.
+        if wasMuted, !config.muted { log(L("[%@] 調音量時開了聲音", config.name)) }
         soundSettingsChanged()
         return (config.volume, config.muted)
     }

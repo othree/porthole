@@ -321,6 +321,9 @@ final class VideoView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func scrollWheel(with event: NSEvent) {
+        // The glide after a flick on the trackpad is not the person turning the volume: it goes on
+        // after the fingers have left, and would turn the sound on in a window they only clicked.
+        guard event.momentumPhase.isEmpty else { return }
         // A trackpad reports many small steps, a wheel a few big ones.
         let step = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 400 : event.scrollingDeltaY / 20
         // Scrolling down turns the volume up, as asked for by the person who uses it.

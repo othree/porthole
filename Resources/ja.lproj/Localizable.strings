@@ -21,268 +21,268 @@
 /* Sources/Porthole/AppDelegate.swift:126 */
 "已經在執行中，改為顯示設定視窗" = "すでに実行中のため、設定ウインドウを表示";
 
-/* Sources/Porthole/AppDelegate.swift:186 */
+/* Sources/Porthole/AppDelegate.swift:187 */
 "[%@] 「%@」開了聲音，改成靜音" = "[%@] 「%@」のサウンドがオンになったため消音";
 
-/* Sources/Porthole/AppDelegate.swift:261 */
+/* Sources/Porthole/AppDelegate.swift:262 */
 "（測試）放開長按，放開前視窗 %@×%@，聽聲音中：%@" = "（テスト）長押しを解除、解除前のウインドウ %@×%@、サウンド聴取中：%@";
 
-/* Sources/Porthole/AppDelegate.swift:288 */
+/* Sources/Porthole/AppDelegate.swift:289 */
 "外網" = "インターネット";
 
-/* Sources/Porthole/AppDelegate.swift:289 */
+/* Sources/Porthole/AppDelegate.swift:290 */
 "內網" = "ローカル";
 
-/* Sources/Porthole/AppDelegate.swift:315 */
+/* Sources/Porthole/AppDelegate.swift:316 */
 "故意當掉（測試）" = "意図的にクラッシュ（テスト）";
 
-/* Sources/Porthole/AppDelegate.swift:356 */
+/* Sources/Porthole/AppDelegate.swift:357 */
 "設定視窗的圖存到 %@" = "設定ウインドウの画像を %@ に保存";
 
-/* Sources/Porthole/AppDelegate.swift:372 */
+/* Sources/Porthole/AppDelegate.swift:373 */
 "視窗的圖存到 %@（%@ 秒）" = "ウインドウの画像を %@ に保存（%@ 秒）";
 
-/* Sources/Porthole/AppDelegate.swift:427 */
+/* Sources/Porthole/AppDelegate.swift:428 */
 "[%@] %@（%@）" = "[%@] %@（%@）";
 
-/* Sources/Porthole/AppDelegate.swift:442 */
+/* Sources/Porthole/AppDelegate.swift:443 */
 "拖放的這些無法顯示：%@" = "ドロップされた項目のうち表示できないもの：%@";
 
-/* Sources/Porthole/AppDelegate.swift:442 */
+/* Sources/Porthole/AppDelegate.swift:443 */
 "、" = "、";
 
-/* Sources/Porthole/AppDelegate.swift:451 */
+/* Sources/Porthole/AppDelegate.swift:452 */
 "從選單列圖示新增視窗「%@」" = "メニューバーのアイコンからウインドウ「%@」を追加";
 
-/* Sources/Porthole/AppDelegate.swift:460 */
+/* Sources/Porthole/AppDelegate.swift:461 */
 "移除「%@」？" = "「%@」を削除しますか？";
 
-/* Sources/Porthole/AppDelegate.swift:461 */
+/* Sources/Porthole/AppDelegate.swift:462 */
 "這個視窗和它的網址會被刪除。" = "このウインドウとその URL が削除されます。";
 
-/* Sources/Porthole/AppDelegate.swift:462 */
+/* Sources/Porthole/AppDelegate.swift:463 */
 "移除" = "削除";
 
-/* Sources/Porthole/AppDelegate.swift:463 */
+/* Sources/Porthole/AppDelegate.swift:464 */
 "取消" = "キャンセル";
 
-/* Sources/Porthole/AppDelegate.swift:466 */
+/* Sources/Porthole/AppDelegate.swift:467 */
 "移除視窗「%@」" = "ウインドウ「%@」を削除";
 
-/* Sources/Porthole/AppDelegate.swift:495 */
+/* Sources/Porthole/AppDelegate.swift:496 */
 "清掉 %@ 個用不到的串流標題" = "不要になったストリームのタイトルを %@ 個削除";
 
-/* Sources/Porthole/AppDelegate.swift:503 */
+/* Sources/Porthole/AppDelegate.swift:504 */
 "Porthole 上次沒有正常結束" = "Porthole は前回正常に終了しませんでした";
 
-/* Sources/Porthole/AppDelegate.swift:504 */
+/* Sources/Porthole/AppDelegate.swift:505 */
 "。" = "。";
 
-/* Sources/Porthole/AppDelegate.swift:505 */
+/* Sources/Porthole/AppDelegate.swift:506 */
 "沒有找到 macOS 的當機報告。結束前的記錄留在記錄檔裡。" = "macOS のクラッシュレポートは見つかりませんでした。終了前のログはログファイルに残っています。";
 
-/* Sources/Porthole/AppDelegate.swift:506 */
+/* Sources/Porthole/AppDelegate.swift:507 */
 "macOS 留下了當機報告，結束前的記錄也留在記錄檔裡。回報問題時附上這兩個檔案會很有幫助。" = "macOS のクラッシュレポートがあり、終了前のログもログファイルに残っています。問題を報告するときにこの 2 つのファイルを添付していただけると助かります。";
 
-/* Sources/Porthole/AppDelegate.swift:507 */
+/* Sources/Porthole/AppDelegate.swift:508 */
 "顯示當機報告" = "クラッシュレポートを表示";
 
-/* Sources/Porthole/AppDelegate.swift:508 */
+/* Sources/Porthole/AppDelegate.swift:509 */
 "顯示記錄檔" = "ログファイルを表示";
 
-/* Sources/Porthole/AppDelegate.swift:509 */
+/* Sources/Porthole/AppDelegate.swift:510 */
 "關閉" = "閉じる";
 
-/* Sources/Porthole/AppDelegate.swift:528 */
+/* Sources/Porthole/AppDelegate.swift:529 */
 "已隱藏" = "非表示";
 
-/* Sources/Porthole/AppDelegate.swift:590 */
+/* Sources/Porthole/AppDelegate.swift:591 */
 "%@：沒有播放中的串流" = "%@：再生中のストリームなし";
 
-/* Sources/Porthole/AppDelegate.swift:596 */
+/* Sources/Porthole/AppDelegate.swift:597 */
 "%@：%.2f Mbps（%d 個串流）· 24 小時約 %@" = "%@：%.2f Mbps（ストリーム %d 個）· 24 時間で約 %@";
 
-/* Sources/Porthole/AppDelegate.swift:641 */
+/* Sources/Porthole/AppDelegate.swift:642 */
 "整機 %.0f%%" = "全体 %.0f%%";
 
-/* Sources/Porthole/AppDelegate.swift:644 */
+/* Sources/Porthole/AppDelegate.swift:645 */
 " · GPU %@（%@）" = " · GPU %@（%@）";
 
-/* Sources/Porthole/AppDelegate.swift:646 */
+/* Sources/Porthole/AppDelegate.swift:647 */
 " · GPU（%@）" = " · GPU（%@）";
 
-/* Sources/Porthole/AppDelegate.swift:652 */
+/* Sources/Porthole/AppDelegate.swift:653 */
 "資源：CPU %.1f%%（整機 %d 核心的 %.1f%%）%@ · 記憶體 %.0f MB" = "リソース：CPU %.1f%%（全体 %d コア中 %.1f%%）%@ · メモリ %.0f MB";
 
-/* Sources/Porthole/AppDelegate.swift:696 */
+/* Sources/Porthole/AppDelegate.swift:697 */
 "全部暫停" = "すべて一時停止";
 
-/* Sources/Porthole/AppDelegate.swift:702 */
+/* Sources/Porthole/AppDelegate.swift:703 */
 "全部恢復播放（%@ 個）" = "すべて再開（%@ 個）";
 
-/* Sources/Porthole/AppDelegate.swift:707 */
+/* Sources/Porthole/AppDelegate.swift:708 */
 "暫時隱藏全部視窗##menu" = "すべてのウインドウを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:710 */
+/* Sources/Porthole/AppDelegate.swift:711 */
 "暫時隱藏攝影機##menu" = "カメラを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:714 */
+/* Sources/Porthole/AppDelegate.swift:715 */
 "新增視窗…" = "ウインドウを追加…";
 
-/* Sources/Porthole/AppDelegate.swift:718 */
+/* Sources/Porthole/AppDelegate.swift:719 */
 "拖曳時貼齊格線##menu" = "ドラッグ時にグリッドに吸着";
 
-/* Sources/Porthole/AppDelegate.swift:721 */
+/* Sources/Porthole/AppDelegate.swift:722 */
 "看不到時自動暫停（有聲音的除外）" = "見えないときは自動的に一時停止（サウンドがオンのものを除く）";
 
-/* Sources/Porthole/AppDelegate.swift:724 */
+/* Sources/Porthole/AppDelegate.swift:725 */
 "別的 app 全螢幕時，置頂視窗退到後面##menu" = "ほかの App がフルスクリーンのとき、最前面ウインドウを背面に移動";
 
-/* Sources/Porthole/AppDelegate.swift:732 */
+/* Sources/Porthole/AppDelegate.swift:733 */
 "登入時啟動##menu" = "ログイン時に起動";
 
-/* Sources/Porthole/AppDelegate.swift:740 */
+/* Sources/Porthole/AppDelegate.swift:741 */
 "登入時啟動設定失敗：%@" = "「ログイン時に起動」の設定に失敗しました：%@";
 
-/* Sources/Porthole/AppDelegate.swift:745 */
+/* Sources/Porthole/AppDelegate.swift:746 */
 "移到「應用程式」資料夾…" = "「アプリケーション」フォルダに移動…";
 
-/* Sources/Porthole/AppDelegate.swift:748 */
+/* Sources/Porthole/AppDelegate.swift:749 */
 "安裝 yt-dlp（YouTube 用系統播放器）" = "yt-dlp をインストール（YouTube をシステムプレーヤーで再生）";
 
-/* Sources/Porthole/AppDelegate.swift:751 */
+/* Sources/Porthole/AppDelegate.swift:752 */
 "yt-dlp 安裝失敗" = "yt-dlp をインストールできませんでした";
 
-/* Sources/Porthole/AppDelegate.swift:756 */
+/* Sources/Porthole/AppDelegate.swift:757 */
 "立即更新 yt-dlp" = "yt-dlp を今すぐアップデート";
 
-/* Sources/Porthole/AppDelegate.swift:759 */
+/* Sources/Porthole/AppDelegate.swift:760 */
 "yt-dlp 沒有更新" = "yt-dlp はアップデートされませんでした";
 
-/* Sources/Porthole/AppDelegate.swift:759 */
+/* Sources/Porthole/AppDelegate.swift:760 */
 "詳細原因請看「除錯訊息」。" = "詳しい理由は「デバッグログ」を参照してください。";
 
-/* Sources/Porthole/AppDelegate.swift:765 */
+/* Sources/Porthole/AppDelegate.swift:766 */
 "設定…" = "設定…";
 
-/* Sources/Porthole/AppDelegate.swift:767 */
+/* Sources/Porthole/AppDelegate.swift:768 */
 "⚠︎ 上次異常結束…" = "⚠︎ 前回の異常終了…";
 
-/* Sources/Porthole/AppDelegate.swift:769 */
+/* Sources/Porthole/AppDelegate.swift:770 */
 "除錯訊息" = "デバッグログ";
 
-/* Sources/Porthole/AppDelegate.swift:771 */
+/* Sources/Porthole/AppDelegate.swift:772 */
 "結束 Porthole" = "Porthole を終了";
 
-/* Sources/Porthole/AppDelegate.swift:781 */
+/* Sources/Porthole/AppDelegate.swift:782 */
 "隱藏視窗" = "ウインドウを隠す";
 
-/* Sources/Porthole/AppDelegate.swift:783 */
+/* Sources/Porthole/AppDelegate.swift:784 */
 "顯示視窗##menu" = "ウインドウを表示";
 
-/* Sources/Porthole/AppDelegate.swift:786 */
+/* Sources/Porthole/AppDelegate.swift:787 */
 "播放" = "再生";
 
-/* Sources/Porthole/AppDelegate.swift:786 */
+/* Sources/Porthole/AppDelegate.swift:787 */
 "暫停" = "一時停止";
 
-/* Sources/Porthole/AppDelegate.swift:788 */
+/* Sources/Porthole/AppDelegate.swift:789 */
 "重新連線" = "再接続";
 
-/* Sources/Porthole/AppDelegate.swift:789 */
+/* Sources/Porthole/AppDelegate.swift:790 */
 "[%@] 手動重新連線" = "[%@] 手動で再接続";
 
-/* Sources/Porthole/AppDelegate.swift:793 */
+/* Sources/Porthole/AppDelegate.swift:794 */
 "選擇串流…" = "ストリームを選択…";
 
-/* Sources/Porthole/AppDelegate.swift:794 */
+/* Sources/Porthole/AppDelegate.swift:795 */
 "切換串流" = "ストリームを切り替え";
 
-/* Sources/Porthole/AppDelegate.swift:799 */
+/* Sources/Porthole/AppDelegate.swift:800 */
 "顯示在所有桌面##menu" = "すべてのデスクトップに表示";
 
-/* Sources/Porthole/AppDelegate.swift:803 */
+/* Sources/Porthole/AppDelegate.swift:804 */
 "視窗層級##menu" = "ウインドウのレベル";
 
-/* Sources/Porthole/AppDelegate.swift:813 */
+/* Sources/Porthole/AppDelegate.swift:814 */
 "尺寸" = "サイズ";
 
-/* Sources/Porthole/AppDelegate.swift:818 */
+/* Sources/Porthole/AppDelegate.swift:819 */
 "%@ × %@（%@ × %@ px）" = "%@ × %@（%@ × %@ px）";
 
-/* Sources/Porthole/AppDelegate.swift:826 */
+/* Sources/Porthole/AppDelegate.swift:827 */
 "畫面##menu" = "表示方法";
 
-/* Sources/Porthole/AppDelegate.swift:844 */
+/* Sources/Porthole/AppDelegate.swift:845 */
 "靜音" = "消音";
 
-/* Sources/Porthole/AppDelegate.swift:848 */
+/* Sources/Porthole/AppDelegate.swift:849 */
 "顯示串流資訊##menu" = "ストリーム情報を表示";
 
-/* Sources/Porthole/AppDelegate.swift:852 */
+/* Sources/Porthole/AppDelegate.swift:853 */
 "放大尺寸##menu" = "拡大サイズ";
 
-/* Sources/Porthole/AppDelegate.swift:860 */
+/* Sources/Porthole/AppDelegate.swift:861 */
 "設定此視窗…" = "このウインドウを設定…";
 
-/* Sources/Porthole/AppDelegate.swift:861 */
+/* Sources/Porthole/AppDelegate.swift:862 */
 "移除此視窗…" = "このウインドウを削除…";
 
-/* Sources/Porthole/AppDelegate.swift:880 */
+/* Sources/Porthole/AppDelegate.swift:881 */
 "全部暫停：%@ 個視窗" = "すべて一時停止：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:887 */
+/* Sources/Porthole/AppDelegate.swift:888 */
 "全部恢復播放：%@ 個視窗" = "すべて再開：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:899 */
+/* Sources/Porthole/AppDelegate.swift:900 */
 "暫時隱藏全部視窗" = "すべてのウインドウを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:899 */
+/* Sources/Porthole/AppDelegate.swift:900 */
 "顯示暫時隱藏的視窗" = "一時的に隠したウインドウを表示";
 
-/* Sources/Porthole/AppDelegate.swift:905 */
+/* Sources/Porthole/AppDelegate.swift:906 */
 "暫時隱藏攝影機" = "カメラを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:905 */
+/* Sources/Porthole/AppDelegate.swift:906 */
 "顯示暫時隱藏的攝影機" = "一時的に隠したカメラを表示";
 
-/* Sources/Porthole/AppDelegate.swift:965 */
+/* Sources/Porthole/AppDelegate.swift:966 */
 "看不懂的指令：%@" = "解釈できないコマンド：%@";
 
-/* Sources/Porthole/AppDelegate.swift:973 */
+/* Sources/Porthole/AppDelegate.swift:974 */
 "指令 %@：沒有叫「%@」的視窗" = "コマンド %@：「%@」という名前のウインドウはありません";
 
-/* Sources/Porthole/AppDelegate.swift:977 */
+/* Sources/Porthole/AppDelegate.swift:978 */
 "指令 %@：%@" = "コマンド %@：%@";
 
-/* Sources/Porthole/AppDelegate.swift:995 */
+/* Sources/Porthole/AppDelegate.swift:996 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] 画面に表示されていないため拡大しない";
 
-/* Sources/Porthole/AppDelegate.swift:1067 */
+/* Sources/Porthole/AppDelegate.swift:1068 */
 "Porthole 設定" = "Porthole 設定";
 
-/* Sources/Porthole/AppDelegate.swift:1114 */
+/* Sources/Porthole/AppDelegate.swift:1115 */
 "編輯" = "編集";
 
-/* Sources/Porthole/AppDelegate.swift:1115 */
+/* Sources/Porthole/AppDelegate.swift:1116 */
 "還原" = "取り消す";
 
-/* Sources/Porthole/AppDelegate.swift:1116 */
+/* Sources/Porthole/AppDelegate.swift:1117 */
 "重做" = "やり直す";
 
-/* Sources/Porthole/AppDelegate.swift:1118 */
+/* Sources/Porthole/AppDelegate.swift:1119 */
 "剪下" = "カット";
 
-/* Sources/Porthole/AppDelegate.swift:1119 */
+/* Sources/Porthole/AppDelegate.swift:1120 */
 "拷貝" = "コピー";
 
-/* Sources/Porthole/AppDelegate.swift:1120 */
+/* Sources/Porthole/AppDelegate.swift:1121 */
 "貼上" = "ペースト";
 
-/* Sources/Porthole/AppDelegate.swift:1121 */
+/* Sources/Porthole/AppDelegate.swift:1122 */
 "全選" = "すべてを選択";
 
-/* Sources/Porthole/AppDelegate.swift:1125 */
+/* Sources/Porthole/AppDelegate.swift:1126 */
 "視窗##singular" = "ウインドウ";
 
 /* Sources/Porthole/DebugLog.swift:66 */
@@ -495,16 +495,16 @@
 /* Sources/Porthole/PlayerWindow+Pause.swift:331 */
 "[%@] 看不到視窗（在別的桌面或被蓋住），暫停" = "[%@] ウインドウが見えない（別のデスクトップにあるか隠れている）、一時停止";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:366 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:367 */
 "[%@] 繼續播放" = "[%@] 再開";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:378 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:379 */
 "[%@] 繼續播放，暫停了 %@ 秒，重新載入串流" = "[%@] 再開、%@ 秒間一時停止していたためストリームを再読み込み";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:390 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:391 */
 "[%@] 已跳到最新的位置（落後直播 %.0f 秒）" = "[%@] 最新の位置にジャンプ（ライブから %.0f 秒遅れ）";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:399 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:400 */
 "[%@] 繼續播放後沒有畫面，重新查詢串流" = "[%@] 再開後に映像がないため、ストリームを再取得";
 
 /* Sources/Porthole/PlayerWindow+Playback.swift:41 */
@@ -543,49 +543,49 @@
 /* Sources/Porthole/PlayerWindow+Playback.swift:176 */
 "[%@] 開始播放 %@×%@" = "[%@] 再生開始 %@×%@";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:183 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:184 */
 "未知錯誤" = "不明なエラー";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:194 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:195 */
 "播放中斷" = "再生が中断されました";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:234 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:235 */
 "[%@] 視窗大小改變，解析度上限改為 %@p" = "[%@] ウインドウサイズが変わったため、解像度の上限を %@p に変更";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:260 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:261 */
 "%@：" = "%@：";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:260 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:261 */
 "YouTube（系統播放器）· " = "YouTube（システムプレーヤー）· ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:260 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:261 */
 "播放中 · " = "再生中 · ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:274 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:275 */
 "[%@] 播放結束，換下一個" = "[%@] 再生終了、次へ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:277 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:278 */
 "[%@] 播放結束，從頭重播" = "[%@] 再生終了、最初から再生";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:281 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:282 */
 "[%@] 直播結束，重新看清單" = "[%@] ライブ配信終了、リストを再確認";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:284 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:285 */
 "[%@] 直播結束" = "[%@] ライブ配信終了";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:302 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:303 */
 "[%@] 上次查到的串流不能用了（%@），重新查詢" = "[%@] 前回取得したストリームが使えません（%@）、再取得";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:306 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:307 */
 "[%@] 系統播放器失敗：%@。重新查詢串流" = "[%@] システムプレーヤーが失敗：%@。ストリームを再取得";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:337 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:338 */
 "[%@] 這個網址無法內嵌，直接顯示 YouTube 頁面" = "[%@] この URL は埋め込めないため、YouTube のページを直接表示";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:342 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:343 */
 "[%@] 用 YouTube 內嵌播放器播放" = "[%@] YouTube 埋め込みプレーヤーで再生";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:353 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:355 */
 "[%@] 顯示網頁 %@" = "[%@] Webページを表示 %@";
 
 /* Sources/Porthole/PlayerWindow+Protect.swift:44 */
@@ -629,6 +629,12 @@
 
 /* Sources/Porthole/PlayerWindow+Recovery.swift:227 */
 "[%@] 網頁的行程結束了，重新載入" = "[%@] Webページのプロセスが終了したため、再読み込み";
+
+/* Sources/Porthole/PlayerWindow+Sound.swift:21 */
+"[%@] 開了聲音" = "[%@] サウンドをオン";
+
+/* Sources/Porthole/PlayerWindow+Sound.swift:40 */
+"[%@] 調音量時開了聲音" = "[%@] 音量の変更でサウンドがオンに";
 
 /* Sources/Porthole/PlayerWindow+Status.swift:42 */
 "播放時段外，暫停中" = "再生時間帯外のため一時停止中";
