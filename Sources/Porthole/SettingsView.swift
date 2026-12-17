@@ -987,6 +987,8 @@ struct SettingsView: View {
                         HStack {
                             TextField("", text: model.groupBinding(group.id, \.name), prompt: Text(L("群組名稱")))
                                 .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .help(L("點一下改名稱"))
                                 .accessibilityLabel(L("群組名稱"))
                             Button { model.removeGroup(group.id) } label: {
                                 Image(systemName: "trash")
