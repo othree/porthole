@@ -183,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return self.settings.windows.compactMap { self.players[$0.id] }
         }
         SoundFocus.shared.enabled = { [weak self] in self?.settings.oneSoundAtATime ?? true }
+        SoundFocus.shared.groups = { [weak self] in self?.settings.groups ?? [] }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkChanged()
         }
@@ -195,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // --sound-log writes who is heard whenever it changes, for testing.
             if TestHooks.flag("--sound-log"), let self {
                 let state = self.settings.windows.compactMap { self.players[$0.id] }.map { player in
-                    let sound = player.config.muted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard == player.id ? "HEARD" : "on"
+                    let sound = player.config.muted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard(beside: player) == player.id ? "HEARD" : "on"
                     return "\(player.config.name)=\(player.userPaused ? "paused" : "playing")/\(sound)"
                 }.joined(separator: " ")
                 if state != self.lastSoundLog { log("(test) " + state); self.lastSoundLog = state }
@@ -860,7 +861,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 onToggleMute: { player.toggleMute() },
                 onVolume: { player.setVolume($0) }
             ))
-            if player.hasYieldedSound, let heard = SoundFocus.shared.heard, let other = settings.window(heard) {
+            if player.hasYieldedSound, let heard = SoundFocus.shared.heard(beside: player), let other = settings.window(heard) {
                 menu.addItem(ActionItem(L("改聽這個視窗（聲音目前給「%@」）", other.name)) { SoundFocus.shared.take(player) })
             }
             menu.addItem(ActionItem(L("靜音"), checked: window.muted) {
@@ -1098,6 +1099,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.updateWindow = { [weak self] id, change in self?.updateWindow(id, change) }
             model.hotKeysChanged = { [weak self] in self?.applyHotKeys() }
             model.fullScreenOptionChanged = { [weak self] in self?.applyFullScreenOption() }
+            model.groupsChanged = { SoundFocus.shared.refresh() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = L("Porthole 設定")
             window.styleMask = [.titled, .closable]

@@ -30,6 +30,18 @@ enum Preferences {
 
     // MARK: General options
 
+    /// Groups of windows, each with its own rules on playing and sound.
+    static var groups: [WindowGroup] {
+        get { store.data(forKey: "groups").flatMap { try? JSONDecoder().decode([WindowGroup].self, from: $0) } ?? [] }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: "groups") }
+    }
+
+    /// The windows in the order they were last played by hand, most recent first.
+    static var playOrder: [UUID] {
+        get { (store.stringArray(forKey: "playOrder") ?? []).compactMap(UUID.init) }
+        set { store.set(newValue.map(\.uuidString), forKey: "playOrder") }
+    }
+
     static var pauseWhenHidden: Bool {
         get { store.object(forKey: "pauseWhenHidden") as? Bool ?? true }
         set { store.set(newValue, forKey: "pauseWhenHidden") }

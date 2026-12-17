@@ -134,6 +134,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var schedule: ShowSchedule?
     /// What to do when the window's Protect camera sees something; nil does nothing.
     var protectReaction: ProtectReaction?
+    /// The group the window is in, with its rules on playing and sound; nil is none.
+    var group: UUID?
 
     /// The volume to actually play at.
     var effectiveVolume: Double { muted ? 0 : volume }
@@ -173,6 +175,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         // Settings from before there was a mute switch used a volume of zero for silence.
         muted = try values.decodeIfPresent(Bool.self, forKey: .muted) ?? (volume == 0)
         selectedStream = try values.decodeIfPresent(String.self, forKey: .selectedStream)
+        group = (try? values.decodeIfPresent(UUID.self, forKey: .group)) ?? nil
         autoName = try values.decodeIfPresent(String.self, forKey: .autoName)
         schedule = try? values.decodeIfPresent(ShowSchedule.self, forKey: .schedule)
         protectReaction = try? values.decodeIfPresent(ProtectReaction.self, forKey: .protectReaction)
@@ -337,6 +340,16 @@ final class SettingsStore {
     var oneSoundAtATime: Bool {
         get { Preferences.oneSoundAtATime }
         set { Preferences.oneSoundAtATime = newValue }
+    }
+
+    var groups: [WindowGroup] {
+        get { Preferences.groups }
+        set { Preferences.groups = newValue }
+    }
+
+    /// The group the window is in, if it is in one that still exists.
+    func group(of config: WindowConfig) -> WindowGroup? {
+        config.group.flatMap { id in groups.first { $0.id == id } }
     }
 
     var yieldToFullScreen: Bool {

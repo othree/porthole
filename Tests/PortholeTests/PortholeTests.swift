@@ -370,3 +370,24 @@ private let calendar: Calendar = {
     let d = UUID()
     #expect(SoundFocus.choose([(d, true), (a, true)], order: [a]) == a)
 }
+
+@Test func groupsKeepTheirOwnSoundAndPlayingRules() {
+    let a = UUID(), b = UUID(), c = UUID(), d = UUID(), e = UUID()
+    let music = UUID(), cams = UUID()
+    // A and B in Music, C and D in Cameras, E in none. All playing with sound on.
+    let windows: [(id: UUID, group: UUID?, canBeHeard: Bool)] = [(a, music, true), (b, music, true), (c, cams, true), (d, cams, true), (e, nil, true)]
+    // Music hears one, Cameras do not limit sound, and windows in no group follow the general option.
+    let heard = SoundFocus.heard(windows, order: [b, d], oneSound: { $0 == music || $0 == nil })
+    #expect(heard[music] == b)
+    #expect(heard[cams] == nil)
+    #expect(heard[nil] == e)
+    // Only one playing in Music: A, played after B, plays on; nothing in no group is paused.
+    let playing: [(id: UUID, group: UUID?, playing: Bool)] = [(a, music, true), (b, music, true), (c, cams, true), (d, cams, true), (e, nil, true)]
+    let stopping = SoundFocus.toPause(playing, order: [a, b], onePlaying: { $0 == music })
+    #expect(stopping.map(\.0) == [b])
+    #expect(stopping.first?.winner == a)
+    // Nobody played by hand yet: the first in the settings plays on.
+    #expect(SoundFocus.toPause(playing, order: [], onePlaying: { $0 == music }).map(\.0) == [b])
+    // One already paused: nothing to do.
+    #expect(SoundFocus.toPause([(a, music, true), (b, music, false)], order: [], onePlaying: { _ in true }).isEmpty)
+}

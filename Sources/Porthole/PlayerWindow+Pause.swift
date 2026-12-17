@@ -19,7 +19,8 @@ extension PlayerWindowController {
     }
 
     /// Pauses, or plays again from the newest point of the stream. Played again by the person,
-    /// rather than all at once, a window with its sound on becomes the one heard.
+    /// rather than all at once, a window with its sound on becomes the one heard, and in a group
+    /// where only one plays, the others pause.
     func togglePause(byUser: Bool = true) {
         let wasPaused = userPaused || schedulePaused
         defer {
@@ -30,6 +31,8 @@ extension PlayerWindowController {
             }
         }
         guard panel.isVisible, canPause else { return }
+        // Before playing starts, as starting already works out who plays in the window's group.
+        if wasPaused, byUser { SoundFocus.shared.started(self) }
         if schedulePaused, !userPaused {
             // Played by hand outside the times: it plays on until the next time they end.
             log(L("[%@] 播放時段外，手動繼續播放", config.name))

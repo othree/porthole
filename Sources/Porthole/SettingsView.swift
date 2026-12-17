@@ -41,6 +41,58 @@ final class SettingsModel: ObservableObject {
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
     var hotKeysChanged: () -> Void = {}
     var fullScreenOptionChanged: () -> Void = {}
+    /// Groups, or a window's group, changed: who plays and who is heard is worked out again.
+    var groupsChanged: () -> Void = {}
+
+    // MARK: - Groups
+
+    var groups: [WindowGroup] { store.groups }
+
+    /// The group the window is in, if it still exists.
+    func groupID(of id: UUID) -> UUID? {
+        configs[id].flatMap { store.group(of: $0)?.id }
+    }
+
+    func addGroup() {
+        objectWillChange.send()
+        store.groups.append(WindowGroup(name: L("群組 %@", store.groups.count + 1)))
+        groupsChanged()
+    }
+
+    /// Removes the group; its windows are then in none.
+    func removeGroup(_ id: UUID) {
+        objectWillChange.send()
+        store.groups.removeAll { $0.id == id }
+        for config in store.windows where config.group == id {
+            updateWindow(config.id) { $0.group = nil }
+        }
+        refreshConfigs()
+        groupsChanged()
+    }
+
+    func groupBinding<Value>(_ id: UUID, _ keyPath: WritableKeyPath<WindowGroup, Value>) -> Binding<Value> {
+        Binding(
+            get: { [self] in (store.groups.first { $0.id == id } ?? WindowGroup(id: id, name: ""))[keyPath: keyPath] },
+            set: { [self] value in
+                objectWillChange.send()
+                guard let index = store.groups.firstIndex(where: { $0.id == id }) else { return }
+                store.groups[index][keyPath: keyPath] = value
+                groupsChanged()
+            }
+        )
+    }
+
+    /// The window's group, for the picker on its Display page.
+    func windowGroupBinding(_ id: UUID) -> Binding<UUID?> {
+        Binding(
+            get: { [self] in groupID(of: id) },
+            set: { [self] value in
+                updateWindow(id) { $0.group = value }
+                refreshConfigs()
+                groupsChanged()
+            }
+        )
+    }
 
     // MARK: - Options that take effect at once
 
@@ -647,10 +699,24 @@ struct SettingsView: View {
             List(selection: page) {
                 sidebarRow(L("一般"), symbol: "gearshape", tag: .general)
                     .tag(Page.general)
-                Section(L("視窗")) {
-                    ForEach(model.items) { item in
-                        sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
-                            .tag(Page.window(item.id))
+                let ungrouped = model.items.filter { model.groupID(of: $0.id) == nil }
+                if !ungrouped.isEmpty || model.groups.isEmpty {
+                    Section(L("視窗")) {
+                        ForEach(ungrouped) { item in
+                            sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                                .tag(Page.window(item.id))
+                        }
+                    }
+                }
+                ForEach(model.groups) { group in
+                    let members = model.items.filter { model.groupID(of: $0.id) == group.id }
+                    if !members.isEmpty {
+                        Section(group.name.isEmpty ? L("未命名群組") : group.name) {
+                            ForEach(members) { item in
+                                sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                                    .tag(Page.window(item.id))
+                            }
+                        }
                     }
                 }
             }
@@ -901,7 +967,7 @@ struct SettingsView: View {
             Section {
                 Toggle(L("拖曳時貼齊格線"), isOn: model.generalBinding(\.snapEnabled))
                 Toggle(L("看不到時自動暫停"), isOn: model.generalBinding(\.pauseWhenHidden))
-                Toggle(L("同時只讓一個視窗有聲音"), isOn: model.generalBinding(\.oneSoundAtATime))
+                Toggle(L("同時只讓一個視窗有聲音"), isOn: model.generalBinding(\.oneSoundAtATime) { model.groupsChanged() })
                 Toggle(L("別的 app 全螢幕時，置頂視窗退到後面"), isOn: model.generalBinding(\.yieldToFullScreen) {
                     model.fullScreenOptionChanged()
                 })
@@ -912,7 +978,45 @@ struct SettingsView: View {
                 視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
                 聲音開著的視窗不會被暫停。
                 全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
-                同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。
+                同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。群組裡的視窗改用群組的設定。
+                """))
+            }
+            Section {
+                ForEach(model.groups) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            TextField("", text: model.groupBinding(group.id, \.name), prompt: Text(L("群組名稱")))
+                                .labelsHidden()
+                                .accessibilityLabel(L("群組名稱"))
+                            Button { model.removeGroup(group.id) } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(L("刪除群組，裡面的視窗不會被刪除"))
+                            .accessibilityLabel(L("刪除群組「%@」", group.name))
+                        }
+                        HStack(spacing: 16) {
+                            Toggle(L("只播放一個"), isOn: model.groupBinding(group.id, \.onePlaying))
+                            Toggle(L("只有一個有聲音"), isOn: model.groupBinding(group.id, \.oneSound))
+                            Spacer()
+                            Text(L("%@ 個視窗", model.items.filter { model.groupID(of: $0.id) == group.id }.count))
+                                .foregroundStyle(.secondary)
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                    .padding(.vertical, 2)
+                }
+                HStack {
+                    Spacer()
+                    Button(L("新增群組")) { model.addGroup() }
+                }
+            } header: {
+                Text(L("群組"))
+            } footer: {
+                footnote(L("""
+                在視窗的「顯示」頁選擇它的群組。每個群組各自計算，不同群組可以同時各有一個在播放、各有一個有聲音。
+                只播放一個：播放群組裡的一個視窗時，其他的會暫停，要自己按播放才會再播。
+                只有一個有聲音：和上面的規則一樣，但只在群組裡計算。
                 """))
             }
             Section {
@@ -1122,6 +1226,12 @@ struct SettingsView: View {
             Form {
                 Section {
                     Toggle(L("顯示視窗"), isOn: model.binding(id, \.hidden, inverted: true))
+                    Picker(L("群組"), selection: model.windowGroupBinding(id)) {
+                        Text(L("無")).tag(UUID?.none)
+                        ForEach(model.groups) { group in
+                            Text(group.name.isEmpty ? L("未命名群組") : group.name).tag(UUID?.some(group.id))
+                        }
+                    }
                     Picker(L("尺寸"), selection: model.binding(id, \.widgetSize)) {
                         ForEach(WidgetSize.allCases, id: \.self) { size in
                             let points = GridSpec().size(size)
