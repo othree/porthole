@@ -151,7 +151,7 @@ YouTube 視窗找不到 yt-dlp 時，app 會從 yt-dlp 的 GitHub releases 下�
 ## 隱私與安全
 
 - **攝影機串流沒有加密。** app 用的是一般的 RTSP，影像在網路上是明文，請只在信任的網路上使用。
-- **串流網址**存在 `~/Library/Application Support/Porthole/streams.json`，只有你的帳號能讀。有攝影機的網址就能看攝影機，請比照處理這個檔案。Protect 的 API 金鑰也用同樣方式存在旁邊的 `protect.json`，它能打開主控台上的所有攝影機。Porthole 會接受主控台的自簽憑證，但只限主控台那個位址。其他設定在 app 一般的偏好設定裡。記錄檔（`logs/`）會寫到視窗名稱、影片標題和攝影機的主機位址，但不含完整網址，也只留在這台 Mac 上。
+- **串流網址**存在 `~/Library/Application Support/Porthole/streams.json`，只有你的帳號能讀。有攝影機的網址就能看攝影機，請比照處理這個檔案。Protect 的 API 金鑰也用同樣方式存在旁邊的 `protect.json`，它能打開主控台上的所有攝影機。Porthole 會接受主控台的自簽憑證，但只限主控台那個位址，並且會記住它：之後主控台出示的憑證不一樣時，Porthole 會停止連線、不送出金鑰，直到你再按一次「儲存並連線」。金鑰只會透過 HTTPS 送出。其他設定在 app 一般的偏好設定裡。記錄檔（`logs/`）會寫到視窗名稱、影片標題和攝影機的主機位址，但不含完整網址，也只留在這台 Mac 上。
 - **下載的圖片**存在 `~/Library/Application Support/Porthole/images/`，只有你的帳號能讀。90 天沒重新下載的會自動刪除。
 - app 自己會連的**網路位置**：你的攝影機；YouTube 與它的影片伺服器；`github.com`（yt-dlp 與它的更新）；YouTube 的 oEmbed 與圖片伺服器（標題與封面圖）。沒有任何遙測。
 

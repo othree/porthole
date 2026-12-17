@@ -140,6 +140,24 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
     #expect(frames.first?.nalUnits == [[0x41, 1]])
 }
 
+@Test func frameThatNeverEndsIsDropped() {
+    var depacketizer = Depacketizer(codec: .h264)
+    let chunk = [UInt8](repeating: 7, count: 1_000_000)
+    #expect(depacketizer.push(rtp([0x7c, 0x85] + chunk, marker: false, sequence: 1)).isEmpty)
+    var sequence: UInt16 = 2
+    // One more piece than fits.
+    while Int(sequence - 1) * chunk.count <= Depacketizer.frameLimit {
+        #expect(depacketizer.push(rtp([0x7c, 0x05] + chunk, marker: false, sequence: sequence)).isEmpty)
+        sequence += 1
+    }
+    let lost = depacketizer.takeLoss()
+    #expect(lost)
+    // The end of the dropped frame is not handed on; the next whole frame is.
+    #expect(depacketizer.push(rtp([0x7c, 0x45, 1], marker: true, sequence: sequence)).isEmpty)
+    let next = depacketizer.push(rtp([0x41, 9], marker: true, timestamp: 4000, sequence: sequence + 1))
+    #expect(next.first?.nalUnits == [[0x41, 9]])
+}
+
 @Test func h264IgnoresFragmentWithoutStart() {
     var depacketizer = Depacketizer(codec: .h264)
     #expect(depacketizer.push(rtp([0x7c, 0x45, 4], marker: true, sequence: 1)).isEmpty)

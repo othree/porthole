@@ -149,7 +149,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncWindows()
         YTDLP.shared.updateIfDue()
         NetworkWatch.shared.start()
-        DispatchQueue.global(qos: .background).async { ImageCache.clean() }
+        DispatchQueue.global(qos: .background).async {
+            ImageCache.clean()
+            PrivateFile.tighten(AppFolder.url.appendingPathComponent("posters"))
+        }
         // Protect: events from the console reach the windows that show those cameras.
         NotificationCenter.default.addObserver(forName: ProtectClient.eventArrived, object: nil, queue: .main) { [weak self] note in
             guard let event = note.object as? ProtectEvent else { return }

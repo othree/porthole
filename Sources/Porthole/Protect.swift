@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import StreamSource
 
@@ -8,6 +9,17 @@ struct ProtectAccount: Codable, Equatable {
     /// An address such as 192.168.1.1, with or without https:// and a port.
     var host = ""
     var apiKey = ""
+    /// SHA-256 of the certificate the console showed the first time. The console signs its own,
+    /// so nothing else vouches for it: a different one later may be someone in between.
+    var certificate: String?
+
+    init(host: String = "", apiKey: String = "") {
+        self.host = host
+        self.apiKey = apiKey
+    }
+
+    /// The same console and key; the certificate learned is not part of what the user set.
+    static func == (a: Self, b: Self) -> Bool { a.host == b.host && a.apiKey == b.apiKey }
 
     var isSet: Bool { !host.trimmingCharacters(in: .whitespaces).isEmpty && !apiKey.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -16,6 +28,8 @@ struct ProtectAccount: Codable, Equatable {
         var text = host.trimmingCharacters(in: .whitespacesAndNewlines)
         while text.hasSuffix("/") { text.removeLast() }
         guard !text.isEmpty else { return nil }
+        // Always encrypted: the key goes with every request.
+        if text.lowercased().hasPrefix("http://") { text = "https://" + text.dropFirst("http://".count) }
         if !text.contains("://") { text = "https://" + text }
         guard let url = URL(string: text), url.host != nil else { return nil }
         return url.appendingPathComponent("proxy/protect/integration/v1")
@@ -198,6 +212,12 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         get { accountLock.withLock { storedAccount } }
         set { accountLock.withLock { storedAccount = newValue } }
     }
+    /// The console showed a certificate other than the one remembered. Set from URLSession's queue.
+    private var storedMismatch = false
+    private var certificateMismatch: Bool {
+        get { accountLock.withLock { storedMismatch } }
+        set { accountLock.withLock { storedMismatch = newValue } }
+    }
     /// The cameras as last listed.
     private(set) var cameras: [ProtectCamera] = []
     /// What went wrong last; nil while all is well.
@@ -220,7 +240,9 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     private var pingTimer: Timer?
 
     func setAccount(_ new: ProtectAccount) {
-        guard new != account else { return }
+        // Saving again after the certificate changed is how a new one is accepted.
+        guard new != account || certificateMismatch else { return }
+        certificateMismatch = false
         account = new
         ProtectAccountFile.write(new)
         cameras = []
@@ -324,7 +346,9 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
             await MainActor.run { NotificationCenter.default.post(name: Self.changed, object: nil) }
         } catch {
             await MainActor.run {
-                if generation == self.generation { setProblem(error.localizedDescription) }
+                if generation == self.generation {
+                    setProblem(certificateMismatch ? Self.mismatchText : error.localizedDescription)
+                }
             }
         }
     }
@@ -431,6 +455,13 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         listening = false
         pingTimer?.invalidate()
         pingTimer = nil
+        if certificateMismatch {
+            // Trying again would only send the key toward whoever is answering.
+            refused = true
+            log(L("Protect：主控台的憑證跟上次不同，停止連線"))
+            setProblem(Self.mismatchText)
+            return
+        }
         if unauthorized {
             // Trying again with the same key only fills the console's log.
             refused = true
@@ -475,16 +506,46 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
         DispatchQueue.main.async { self.opened(webSocketTask) }
     }
 
-    /// The console signs its own certificate. It is accepted for the console's address only.
+    static var mismatchText: String {
+        L("主控台的憑證跟上次不同，已停止連線。確定主控台換過憑證（例如重設或更新後），再按「儲存並連線」接受新的憑證。")
+    }
+
+    /// The console signs its own certificate. It is accepted for the console's address only, and
+    /// only while it is the one seen the first time.
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let space = challenge.protectionSpace
-        if space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-           let trust = space.serverTrust,
-           let name = account.serverName, space.host.lowercased() == name.lowercased() {
-            completionHandler(.useCredential, URLCredential(trust: trust))
-        } else {
-            completionHandler(.performDefaultHandling, nil)
+        let current = account
+        guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = space.serverTrust,
+              let name = current.serverName, space.host.lowercased() == name.lowercased() else {
+            return completionHandler(.performDefaultHandling, nil)
         }
+        guard let fingerprint = Self.fingerprint(of: trust) else {
+            return completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+        if let known = current.certificate, known != fingerprint {
+            certificateMismatch = true
+            return completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+        if current.certificate == nil {
+            let learned: ProtectAccount? = accountLock.withLock {
+                guard storedAccount == current, storedAccount.certificate == nil else { return nil }
+                storedAccount.certificate = fingerprint
+                return storedAccount
+            }
+            if let learned {
+                ProtectAccountFile.write(learned)
+                log(L("Protect：記住主控台的憑證"))
+            }
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
+    /// SHA-256 of the server's own certificate, in hex.
+    private static func fingerprint(of trust: SecTrust) -> String? {
+        guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else { return nil }
+        let data = SecCertificateCopyData(leaf) as Data
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

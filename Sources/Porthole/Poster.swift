@@ -28,8 +28,7 @@ enum Poster {
             guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
             CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
             guard CGImageDestinationFinalize(destination) else { return }
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? data.write(to: file, options: .atomic)
+            PrivateFile.write(data as Data, to: file)
         }
         return picture
     }

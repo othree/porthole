@@ -138,8 +138,10 @@ public final class RTSPClient: @unchecked Sendable {
         }
         connection.start(queue: queue)
         queue.asyncAfter(deadline: .now() + Self.connectTimeout) { [weak self] in
-            guard let self, self.connection === connection, connection.state != .ready else { return }
-            self.finish(.failed(.connection(L("連不上 %@:%@", self.host, self.port))))
+            guard let self, self.connection === connection, self.state != .playing else { return }
+            // Connected but the camera never finished answering is as good as not connected.
+            let text = connection.state == .ready ? L("%@:%@ 沒有回應", self.host, self.port) : L("連不上 %@:%@", self.host, self.port)
+            self.finish(.failed(.connection(text)))
         }
     }
 
@@ -315,7 +317,8 @@ public final class RTSPClient: @unchecked Sendable {
             sentWithAuth: authenticator != nil, authRetries: authRetries, completion: completion
         )
         onLog?("→ \(method)")
-        let text = lines.joined(separator: "\r\n") + "\r\n\r\n"
+        // Session ids, nonces and controls come from the server: a line break in one must not start a header.
+        let text = lines.map { $0.filter { $0 != "\r" && $0 != "\n" } }.joined(separator: "\r\n") + "\r\n\r\n"
         connection.send(content: Data(text.utf8), completion: .contentProcessed { [weak self] error in
             guard let self, self.connection === connection, let error else { return }
             self.finish(.failed(.connection(error.localizedDescription)))
@@ -331,6 +334,8 @@ public final class RTSPClient: @unchecked Sendable {
         keepAlive.schedule(deadline: .now() + interval, repeating: interval)
         keepAlive.setEventHandler { [weak self] in
             guard let self, self.state == .playing else { return }
+            // A camera that never answers keep-alives would otherwise collect them forever.
+            self.pending = self.pending.filter { $0.value.method != "OPTIONS" }
             self.send("OPTIONS", url: self.aggregateURL) { _ in }
         }
         keepAlive.resume()

@@ -57,6 +57,9 @@ struct Depacketizer {
         return lost
     }
 
+    /// Larger than any real frame, even 4K intra.
+    static let frameLimit = 16_000_000
+
     init(codec: VideoCodec) {
         self.codec = codec
     }
@@ -95,6 +98,14 @@ struct Depacketizer {
         switch codec {
         case .h264: pushH264(packet.payload)
         case .h265: pushH265(packet.payload)
+        }
+
+        // A stream that never ends its frame would fill memory; drop it and wait for the next whole one.
+        if pending.reduce(fragment?.count ?? 0, { $0 + $1.count }) > Self.frameLimit {
+            pending = []
+            fragment = nil
+            damagedTimestamp = packet.timestamp
+            lost = true
         }
 
         if packet.marker, !pending.isEmpty {

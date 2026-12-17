@@ -93,9 +93,10 @@ enum Installer {
             try files.copyItem(at: source, to: staged)
             do {
                 if replacing {
-                    try files.trashItem(at: destination, resultingItemURL: nil)
+                    _ = try files.replaceItemAt(destination, withItemAt: staged)
+                } else {
+                    try files.moveItem(at: staged, to: destination)
                 }
-                try files.moveItem(at: staged, to: destination)
             } catch {
                 try? files.removeItem(at: staged)
                 throw error

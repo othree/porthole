@@ -367,6 +367,16 @@ enum AddressFile {
 
 /// A file in the app folder that only this user can read.
 enum PrivateFile {
+    /// Makes a folder, and the files in it, readable by this user only: for ones earlier versions wrote openly.
+    static func tighten(_ folder: URL) {
+        let files = FileManager.default
+        guard files.fileExists(atPath: folder.path) else { return }
+        try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] {
+            try? files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: folder.appendingPathComponent(name).path)
+        }
+    }
+
     static func write(_ data: Data, to url: URL) {
         let files = FileManager.default
         let folder = url.deletingLastPathComponent()

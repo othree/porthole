@@ -248,6 +248,13 @@ private let calendar: Calendar = {
         == "https://nvr.local:8443/proxy/protect/integration/v1")
     #expect(ProtectAccount(host: "10.0.0.2", apiKey: "k").serverName == "10.0.0.2")
     #expect(!ProtectAccount(host: "10.0.0.2", apiKey: " ").isSet)
+    // The key is never sent unencrypted.
+    #expect(ProtectAccount(host: "http://10.0.0.2", apiKey: "k").baseURL?.scheme == "https")
+    // The certificate learned is not a change the user made.
+    var pinned = ProtectAccount(host: "10.0.0.2", apiKey: "k")
+    pinned.certificate = "ab"
+    #expect(pinned == ProtectAccount(host: "10.0.0.2", apiKey: "k"))
+    #expect(pinned != ProtectAccount(host: "10.0.0.2", apiKey: "k2"))
 }
 
 @Test func protectStreamTokens() {
