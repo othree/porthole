@@ -76,7 +76,7 @@ Choose what a click, a double-click and a hold do: pause, sound on or off, next 
 
 Only one window is heard at a time: the one you played or unmuted last. The others go quiet, and get their sound back when it stops. Windows you muted yourself stay muted. Your keyboard's play/pause and next keys control the window you hear.
 
-**Groups** (General page) keep their own rules: in a group, only one window plays (the others pause and stay paused), only one is heard, or both. Pick a window's group on its Display page, or drag it between groups in the settings sidebar.
+**Groups** (General page) keep their own rules: in a group, only one window plays (the others pause and stay paused), only one is heard, or both. Pick a window's group on its Display page, where **New Group…** makes one on the spot, or drag it between groups in the settings sidebar.
 
 ### General
 

@@ -62,11 +62,17 @@ final class SettingsModel: ObservableObject {
         configs[id].flatMap { store.group(of: $0)?.id }
     }
 
-    func addGroup() {
+    @discardableResult
+    func addGroup() -> UUID {
         objectWillChange.send()
-        store.groups.append(WindowGroup(name: L("群組 %@", store.groups.count + 1)))
+        let group = WindowGroup(name: L("群組 %@", store.groups.count + 1))
+        store.groups.append(group)
         groupsChanged()
+        return group.id
     }
+
+    /// Picked in a window's group menu: makes a group and puts the window in it.
+    static let newGroupTag = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
     /// Removes the group; its windows are then in none.
     func removeGroup(_ id: UUID) {
@@ -107,6 +113,7 @@ final class SettingsModel: ObservableObject {
         Binding(
             get: { [self] in groupID(of: id) },
             set: { [self] value in
+                let value = value == Self.newGroupTag ? addGroup() : value
                 updateWindow(id) { $0.group = value }
                 refreshConfigs()
                 groupsChanged()
@@ -1271,6 +1278,22 @@ struct SettingsView: View {
                         ForEach(model.groups) { group in
                             Text(group.name.isEmpty ? L("未命名群組") : group.name).tag(UUID?.some(group.id))
                         }
+                        Divider()
+                        Text(L("新增群組…")).tag(UUID?.some(SettingsModel.newGroupTag))
+                    }
+                    if let group = model.groupID(of: id) {
+                        // The group itself, edited here too, so a new one needs no trip to the General page.
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField(L("群組名稱"), text: model.groupBinding(group, \.name), prompt: Text(L("群組名稱")))
+                                .textFieldStyle(.roundedBorder)
+                            HStack(spacing: 16) {
+                                Toggle(L("只播放一個"), isOn: model.groupBinding(group, \.onePlaying))
+                                Toggle(L("只有一個有聲音"), isOn: model.groupBinding(group, \.oneSound))
+                            }
+                            .toggleStyle(.checkbox)
+                            caption(L("群組的設定會套用到群組裡的每個視窗。"))
+                        }
+                        .padding(.leading, 12)
                     }
                     Picker(L("尺寸"), selection: model.binding(id, \.widgetSize)) {
                         ForEach(WidgetSize.allCases, id: \.self) { size in
