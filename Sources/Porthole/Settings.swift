@@ -416,6 +416,11 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Removes every item the app stored, whatever its account.
+    static func removeAll() {
+        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
+    }
+
     /// Stores the value; an empty value removes the item.
     static func write(_ value: String, for account: String) {
         let query: [CFString: Any] = [

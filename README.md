@@ -166,6 +166,12 @@ Looking streams up with yt-dlp is not a method YouTube supports. It can stop wor
 - Releases are not notarized by Apple; see [Install](#install) for opening one the first time.
 - Camera windows are not hidden by themselves while you share your screen. Since macOS 15, ScreenCaptureKit, which screen sharing uses, ignores a window's request not to be shared, and there is no public way to tell that the screen is being shared; press ⌃⌥⌘C before sharing.
 
+## Clearing caches and uninstalling
+
+The *Storage* section of the General settings page shows what the caches take: downloaded web pictures, each window's last picture and web caches. *Clear Caches* removes them; they are downloaded again as needed, and settings, addresses and yt-dlp stay.
+
+*Uninstall Porthole…* removes everything Porthole keeps on this Mac: its folder in `~/Library/Application Support` (settings, stream addresses, the Protect key, pictures, the log and yt-dlp), its caches and web data in `~/Library`, its preferences and keychain items, and opening at login. It then moves the app to the Trash and quits. It asks first, and cannot be undone. Dragging the app to the Trash instead leaves those files behind.
+
 ## When something goes wrong
 
 - **Debug Log** in the menu shows each window's connection steps, codec, resolution, frame rate and bitrate. Its **Log Files** button shows the same log, kept in `~/Library/Application Support/Porthole/logs/`, in Finder.

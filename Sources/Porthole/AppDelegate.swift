@@ -77,6 +77,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateLater
     }
 
+    /// Stops every window and connection, before the app's files are taken away.
+    func prepareForUninstall() {
+        settingsWindow?.close()
+        ProtectClient.shared.stop()
+        for player in players.values { player.close() }
+        players = [:]
+    }
+
     /// Quits, closing any sheet first: AppKit will not quit while a window has one open.
     @objc func quit(_ sender: Any?) {
         settingsModel?.protectPickerFor = nil
@@ -195,6 +203,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]),
                   let url = URL(string: String(part[part.index(after: colon)...])) else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.run(url) }
+        }
+        // PORTHOLE_UNINSTALL=seconds uninstalls without asking, for testing; PORTHOLE_CLEAR_CACHES=seconds clears the caches.
+        if let seconds = TestHooks.value("PORTHOLE_UNINSTALL").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                Uninstaller.confirmAndUninstall { self?.prepareForUninstall() }
+            }
+        }
+        if let seconds = TestHooks.value("PORTHOLE_CLEAR_CACHES").flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+                Uninstaller.clearCaches { log("（測試）清除快取：\(Uninstaller.text($0))") }
+            }
         }
         // PORTHOLE_MOUSE="seconds:click seconds:double seconds:hold" presses the first window's mouse, for testing.
         for part in (TestHooks.value("PORTHOLE_MOUSE") ?? "").split(separator: " ") {

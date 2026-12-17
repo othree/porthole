@@ -33,6 +33,8 @@ final class SettingsModel: ObservableObject {
     @Published var protectCameras: [ProtectCamera] = []
     @Published var protectPickerNote: String?
     @Published var protectBusy = false
+    /// What the caches take on disk, as text; empty until measured.
+    @Published var cacheSize = ""
     /// Applies a change to a window's saved settings and to the window itself. Set by the app.
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
     var hotKeysChanged: () -> Void = {}
@@ -193,6 +195,21 @@ final class SettingsModel: ObservableObject {
     }
 
     var ytdlpInstalled: Bool { YTDLP.shared.locate() != nil }
+
+    func measureCaches() {
+        DispatchQueue.global(qos: .utility).async {
+            let text = Uninstaller.text(Uninstaller.size(of: Uninstaller.cacheFolders))
+            DispatchQueue.main.async { self.cacheSize = text }
+        }
+    }
+
+    func clearCaches() {
+        Uninstaller.clearCaches { [weak self] _ in self?.measureCaches() }
+    }
+
+    func uninstall() {
+        Uninstaller.confirmAndUninstall { (NSApp.delegate as? AppDelegate)?.prepareForUninstall() }
+    }
 
     var ytdlpStatus: String {
         if ytdlpBusy { return L("處理中…") }
@@ -933,6 +950,27 @@ struct SettingsView: View {
                 app 每天自動檢查更新。
                 """))
             }
+            Section {
+                LabeledContent(L("快取")) {
+                    Text(model.cacheSize).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Spacer()
+                    Button(L("清除快取")) { model.clearCaches() }
+                }
+                HStack {
+                    Spacer()
+                    Button(L("解除安裝 Porthole…"), role: .destructive) { model.uninstall() }
+                }
+            } header: {
+                Text(L("儲存空間"))
+            } footer: {
+                footnote(L("""
+                快取是下載過的網路圖片、各視窗最後的畫面和網頁快取，清掉後需要時會重新下載。
+                解除安裝會刪除 Porthole 在這台 Mac 上存的所有東西，再把 app 移到垃圾桶。
+                """))
+            }
+            .onAppear { model.measureCaches() }
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -12,6 +12,8 @@ enum LogFile {
     private static let queue = DispatchQueue(label: "porthole.logfile", qos: .utility)
     nonisolated(unsafe) private static var handle: FileHandle?
     nonisolated(unsafe) private static var size: UInt64 = 0
+    /// Set when the app is being uninstalled: nothing more is written.
+    nonisolated(unsafe) private static var stopped = false
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
@@ -20,12 +22,22 @@ enum LogFile {
 
     static func write(_ message: String, at time: Date) {
         queue.async {
+            guard !stopped else { return }
             if handle == nil { open() }
             guard let handle else { return }
             let data = Data("\(formatter.string(from: time))  \(message)\n".utf8)
             try? handle.write(contentsOf: data)
             size += UInt64(data.count)
             if size > maxSize { rotate() }
+        }
+    }
+
+    /// Writes what is pending and nothing after it.
+    static func stop() {
+        queue.sync {
+            try? handle?.close()
+            handle = nil
+            stopped = true
         }
     }
 

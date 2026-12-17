@@ -108,6 +108,8 @@ These work in debug builds only, for testing without clicking (several also work
 | `--picker` | Opens every window's stream picker. |
 | `PORTHOLE_OPEN="5:porthole://pause/all 9:porthole://resume/all"` | Runs `porthole://` commands at those seconds. |
 | `PORTHOLE_MOUSE="5:click 8:double 12:hold"` | Clicks, double-clicks or holds (for 2 s) the first window. |
+| `PORTHOLE_CLEAR_CACHES=seconds` | Clears the caches after that many seconds. |
+| `PORTHOLE_UNINSTALL=seconds` | Uninstalls without asking after that many seconds. A test build removes only its own files (`Porthole-dev`, and `Porthole` under `~/Library/Caches`, `WebKit`, `HTTPStorages` and `Preferences`), never the installed app's. |
 | `PORTHOLE_HOLD=from,to` | Holds every window between those seconds. |
 | `--pause-test`, `PORTHOLE_PAUSE_AT=a,b` | Pauses every window at `a` seconds and plays again at `b`. |
 | `PORTHOLE_TRUSTED_PAUSE=seconds` | How long a pause may last before a YouTube stream is reloaded (60 by default). |
