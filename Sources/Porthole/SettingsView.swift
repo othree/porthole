@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 
 /// The settings window edits a copy of the windows; nothing changes until "儲存並連線".
 final class SettingsModel: ObservableObject {
+    /// Whether something is being dragged over the list of windows.
+    @Published var dropTargeted = false
     struct Item: Identifiable, Equatable {
         var id: UUID
         var name: String
@@ -300,6 +302,35 @@ final class SettingsModel: ObservableObject {
         tab = .source
         selection = item.id
         message = ""
+    }
+
+    /// A new window holding links or files dropped on the list of windows. It is saved like one added with +.
+    @discardableResult
+    func addDropped(_ urls: [URL]) -> Bool {
+        let result = Dropped.newWindow(urls)
+        let refused = result.refused.isEmpty ? "" : L("這些無法加入：%@", result.refused.joined(separator: L("、")))
+        guard !result.text.isEmpty else {
+            message = refused
+            return false
+        }
+        let name = result.name ?? store.unusedName(among: items.map(\.name))
+        let item = Item(id: UUID(), name: name, url: result.text, doubleClick: DoubleClickAction())
+        items.append(item)
+        showGeneral = false
+        tab = .source
+        selection = item.id
+        message = [L("已加入「%@」，按「儲存並連線」開始顯示", name), refused].filter { !$0.isEmpty }.joined(separator: " ")
+        return true
+    }
+
+    /// A window saved elsewhere, such as one dropped on the menu bar icon, joins the list without undoing edits.
+    func adopt(_ id: UUID) {
+        guard !items.contains(where: { $0.id == id }), let window = store.window(id) else { return }
+        let item = Item(id: id, name: window.name, url: store.url(for: id), doubleClick: window.doubleClick)
+        items.append(item)
+        savedItems.append(item)
+        previousURLs[id] = item.url
+        refreshConfigs()
     }
 
     func removeSelected() {
@@ -624,6 +655,18 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
+            .dropDestination(for: URL.self) { urls, _ in
+                model.addDropped(urls)
+            } isTargeted: { model.dropTargeted = $0 }
+            .overlay {
+                if model.dropTargeted {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                        .padding(4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .help(L("把網址、圖片、資料夾或清單檔案拖到這裡，新增一個視窗"))
             Divider()
             HStack(spacing: 2) {
                 Button { model.add() } label: {

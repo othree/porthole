@@ -19,7 +19,7 @@ let package = Package(
         .testTarget(name: "GridSnapTests", dependencies: ["GridSnap"]),
         .testTarget(name: "RTSPKitTests", dependencies: ["RTSPKit"]),
         .testTarget(name: "StreamSourceTests", dependencies: ["StreamSource"]),
-        .testTarget(name: "PortholeTests", dependencies: ["Porthole"]),
+        .testTarget(name: "PortholeTests", dependencies: ["Porthole", "StreamSource"]),
     ],
     swiftLanguageModes: [.v5]
 )

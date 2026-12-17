@@ -34,6 +34,7 @@ final class ActionItem: NSMenuItem, NSMenuItemValidation {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = SettingsStore.shared
+    private var statusDropTarget: StatusDropTarget?
     private var statusItem: NSStatusItem!
     /// The total of all streams, measured every few seconds and shown at the top of the menu bar menu.
     private var trafficItem: NSMenuItem?
@@ -134,6 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        // Links and files dropped on the icon become a new window.
+        statusDropTarget = StatusDropTarget { [weak self] urls in self?.addWindow(dropped: urls) ?? false }
+        if let window = statusItem.button?.window {
+            window.registerForDraggedTypes([.fileURL, .URL, .string])
+            window.delegate = statusDropTarget
+        }
 
         // Posters are only for paused windows; anything else in the folder is a leftover.
         // Every window may have one: paused windows show theirs until played, the others
@@ -203,6 +210,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]),
                   let url = URL(string: String(part[part.index(after: colon)...])) else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.run(url) }
+        }
+        // PORTHOLE_DROP="seconds:menu|settings:path,path" drops files or addresses as a drag would, for testing.
+        if let drop = TestHooks.value("PORTHOLE_DROP") {
+            let parts = drop.split(separator: ":", maxSplits: 2).map(String.init)
+            if parts.count == 3, let seconds = Double(parts[0]) {
+                let urls = parts[2].split(separator: ",").map { item -> URL in
+                    let text = String(item)
+                    return text.contains("://") ? URL(string: text)! : URL(fileURLWithPath: text)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                    if parts[1] == "settings" {
+                        self?.settingsModel?.addDropped(urls)
+                    } else {
+                        // Through a pasteboard, as a real drag would bring them.
+                        let board = NSPasteboard(name: NSPasteboard.Name("porthole-test-drop"))
+                        board.clearContents()
+                        board.writeObjects(urls as [NSURL])
+                        self?.addWindow(dropped: Dropped.urls(on: board))
+                    }
+                }
+            }
         }
         // PORTHOLE_UNINSTALL=seconds uninstalls without asking, for testing; PORTHOLE_CLEAR_CACHES=seconds clears the caches.
         if let seconds = TestHooks.value("PORTHOLE_UNINSTALL").flatMap(Double.init) {
@@ -404,6 +432,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 player.show()
             }
         }
+    }
+
+    /// A new window, saved and shown at once, for links or files dropped on the menu bar icon.
+    @discardableResult
+    func addWindow(dropped urls: [URL]) -> Bool {
+        let result = Dropped.newWindow(urls)
+        if !result.refused.isEmpty {
+            log(L("拖放的這些無法顯示：%@", result.refused.joined(separator: L("、"))))
+        }
+        guard !result.text.isEmpty else {
+            NSSound.beep()
+            return false
+        }
+        let window = WindowConfig(id: UUID(), name: result.name ?? settings.unusedName())
+        settings.add(window)
+        settings.setURL(result.text, for: window.id)
+        log(L("從選單列圖示新增視窗「%@」", window.name))
+        syncWindows()
+        settingsModel?.adopt(window.id)
+        return true
     }
 
     private func remove(_ id: UUID) {

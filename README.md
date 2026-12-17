@@ -46,6 +46,8 @@ Open **Settings…** from the menu bar icon, or right-click a window and choose 
 
 <img src="docs/settings.png" width="680" alt="The settings window: a list of windows on the left, and the name and address of the selected one">
 
+To add a window without typing, drag links or files onto the **menu bar icon**: the window is saved and shown at once. Dragging them onto the list of windows in Settings adds one there instead, to look over before **Save and Connect**, and dragging them onto the address field adds them as lines of its list. Links can be web pages, YouTube or cameras; files can be pictures, a folder of pictures (a slideshow) or a `.txt` or `.md` list. Several at once become one window with a list. Pictures from the Photos app need to be exported first, since Photos only hands over a copy later.
+
 The sidebar lists **General** and each window. A window has three pages:
 
 | Page | What is on it | Takes effect |

@@ -13,7 +13,7 @@ struct AddressEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         // The older text system: its layout manager says where each line is, for the numbers.
-        let textView = NSTextView(usingTextLayoutManager: false)
+        let textView = DropTextView(usingTextLayoutManager: false)
         textView.delegate = context.coordinator
         textView.setAccessibilityLabel(L("網址"))
         textView.string = text
@@ -167,5 +167,30 @@ final class LineNumberGutter: NSView {
         if text.length == 0 || text.hasSuffix("\n") {
             draw(number, at: lastTop + lineHeight)
         }
+    }
+}
+
+/// The address field's text view. Links and files dropped on it go on lines of their own at the end,
+/// written the way the field reads them, instead of where the pointer is.
+final class DropTextView: NSTextView {
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        super.acceptableDragTypes + [.fileURL, .URL]
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        // Text moved within the field is an ordinary edit.
+        if (sender.draggingSource as? NSTextView) === self { return super.performDragOperation(sender) }
+        let urls = Dropped.urls(on: sender.draggingPasteboard)
+        guard !urls.isEmpty else { return super.performDragOperation(sender) }
+        let result = Dropped.appending(urls, to: string)
+        if !result.refused.isEmpty { NSSound.beep() }
+        guard !result.text.isEmpty else { return false }
+        // As typing would: it can be undone, and the field's owner hears of it.
+        let whole = NSRange(location: 0, length: (string as NSString).length)
+        guard shouldChangeText(in: whole, replacementString: result.text) else { return false }
+        replaceCharacters(in: whole, with: result.text)
+        didChangeText()
+        window?.makeFirstResponder(self)
+        return true
     }
 }

@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
+import StreamSource
 import Testing
 @testable import Porthole
 
@@ -304,4 +305,48 @@ private let calendar: Calendar = {
     #expect(!MouseAction.choices(for: .click).contains(.zoom))
     #expect(!MouseAction.choices(for: .doubleClick).contains(.listen))
     #expect(MouseAction.choices(for: .hold).contains(.listen))
+}
+
+// MARK: - Dropping links and files
+
+@Test func droppedFilesAndLinksBecomeAddresses() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("porthole-drop-\(UUID().uuidString)/假期 照片")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+    let plain = folder.deletingLastPathComponent().appendingPathComponent("map.png")
+    let spaced = folder.appendingPathComponent("beach day.jpg")
+    let other = folder.appendingPathComponent("hill.heic")
+    let movie = folder.appendingPathComponent("clip.mp4")
+    for file in [plain, spaced, other, movie] { try Data([0]).write(to: file) }
+    let youtube = URL(string: "https://www.youtube.com/watch?v=abc123")!
+
+    // One picture: its path, named after it.
+    let one = Dropped.newWindow([plain])
+    #expect(one.text == (plain.standardizedFileURL.path as NSString).abbreviatingWithTildeInPath)
+    #expect(one.name == "map")
+    // A space starts a line's name, so such a path is written as a file:// address.
+    #expect(Dropped.newWindow([spaced]).text.hasPrefix("file://"))
+    // A folder: a slideshow named after it.
+    let slideshow = Dropped.newWindow([folder])
+    #expect(slideshow.name == "假期 照片")
+    #expect(slideshow.refused.isEmpty && !slideshow.text.isEmpty)
+
+    // Several: a list, each picture named after its file, the window after their folder.
+    let several = Dropped.newWindow([spaced, other, movie])
+    let lines = several.text.split(separator: "\n")
+    #expect(lines.count == 2)
+    #expect(lines[0].hasPrefix("file://") && lines[0].hasSuffix(" beach day"))
+    #expect(several.name == "假期 照片")
+    #expect(several.refused == ["clip.mp4"])
+    #expect(StreamPlan.parse(several.text).isValid)
+
+    // A link dropped on a field holding one picture's path: both become lines of a list.
+    let added = Dropped.appending([youtube], to: one.text + "\n")
+    #expect(added.text.split(separator: "\n").count == 2)
+    #expect(added.text.hasPrefix("file://"))
+    #expect(StreamPlan.parse(added.text).isValid)
+
+    // Nothing usable: nothing to add, and only the name of what was refused.
+    let none = Dropped.newWindow([movie])
+    #expect(none.text.isEmpty && none.refused == ["clip.mp4"])
 }
