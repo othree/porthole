@@ -50,6 +50,8 @@ final class SoundFocus {
 
     /// The window heard now in each group, the windows in no group under nil.
     private(set) var heard: [UUID?: UUID] = [:]
+    /// The windows that had yielded their sound when it was last worked out.
+    private var yielded: Set<UUID> = []
     private var order: [UUID] = Preferences.soundOrder
     private var playOrder: [UUID] = Preferences.playOrder
     private var refreshing = false
@@ -62,7 +64,7 @@ final class SoundFocus {
         if order.first != window.id {
             order.removeAll { $0 == window.id }
             order.insert(window.id, at: 0)
-            Preferences.soundOrder = order
+            Preferences.soundOrder = Array(order.prefix(100))
         }
         refresh()
     }
@@ -142,7 +144,15 @@ final class SoundFocus {
                 keyed.map { ($0.window.id, $0.key, $0.window.canBeHeard) },
                 order: order, oneSound: oneSound
             )
-            guard next != heard else { continue }
+            // Also whether each window yields: one moved into or out of a group may change that
+            // while the window heard in each group stays the same.
+            let yieldedNow = Set(keyed.filter { entry in
+                guard oneSound(entry.key), let winner = next[entry.key], winner != entry.window.id else { return false }
+                let window = entry.window
+                return window.wantsSound && !window.userPaused && !window.schedulePaused
+            }.map(\.window.id))
+            guard next != heard || yieldedNow != yielded else { continue }
+            yielded = yieldedNow
             for (key, id) in next where heard[key] != id {
                 guard let window = all.first(where: { $0.id == id }) else { continue }
                 if let before = all.first(where: { $0.id == heard[key] ?? nil }), before.canBeHeard {

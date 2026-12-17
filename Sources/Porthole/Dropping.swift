@@ -55,6 +55,10 @@ enum Dropped {
             if StreamPlan.parse(text).isValid { return Result(text: text, name: nil, refused: []) }
             return Result(text: "", name: nil, refused: [label(url)])
         }
+        // A folder or a list file already there cannot share the field with anything else.
+        if keptLines.count == 1, case .file = StreamPlan.parse(keptLines[0].trimmingCharacters(in: .whitespaces)) {
+            return Result(text: "", name: nil, refused: urls.map(label))
+        }
         var lines: [String] = []
         for url in urls {
             if url.isFileURL, !StreamSource.isImage(url) {
@@ -94,7 +98,8 @@ enum Dropped {
     }
 
     private static func name(of url: URL) -> String {
-        url.deletingPathExtension().lastPathComponent
+        // A folder's name is all of it, dots included.
+        StreamPlan.isFolder(url) ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
     }
 
     private static func label(_ url: URL) -> String {

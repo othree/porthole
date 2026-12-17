@@ -34,8 +34,8 @@ enum SlideInterval: String, Codable, CaseIterable {
 extension PlayerWindowController {
     /// Showing a picture, with more to turn to.
     var isSlideshow: Bool {
-        guard choices.count > 1, case .image = current.source else { return false }
-        return true
+        // A picture from the web without a picture's file type counts once it showed as one.
+        choices.count > 1 && shownPicture != nil
     }
 
     /// Starts the wait for the next picture. Called each time a picture is put up.

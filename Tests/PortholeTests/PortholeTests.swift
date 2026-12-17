@@ -391,3 +391,16 @@ private let calendar: Calendar = {
     // One already paused: nothing to do.
     #expect(SoundFocus.toPause([(a, music, true), (b, music, false)], order: [], onePlaying: { _ in true }).isEmpty)
 }
+
+@Test func droppingKeepsFolderNamesAndLeavesAFolderAlone() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("photos.2026-\(UUID().uuidString.prefix(6))")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    // A folder's name keeps everything after a dot.
+    #expect(Dropped.newWindow([folder]).name == folder.lastPathComponent)
+    // A picture dropped where a folder already is cannot join it.
+    let picture = URL(fileURLWithPath: "/tmp/a.png")
+    let result = Dropped.appending([picture], to: folder.path)
+    #expect(result.text.isEmpty)
+    #expect(result.refused == ["a.png"])
+}

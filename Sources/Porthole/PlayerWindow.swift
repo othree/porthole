@@ -336,6 +336,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         sourceGeneration += 1
         listTimer?.invalidate()
         listTimer = nil
+        slideTimer?.invalidate()
+        slideTimer = nil
         infoTimer?.invalidate()
         infoTimer = nil
         stream.pause()

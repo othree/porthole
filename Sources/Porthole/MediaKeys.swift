@@ -20,8 +20,8 @@ final class MediaKeys {
     init() {
         let center = MPRemoteCommandCenter.shared()
         center.togglePlayPauseCommand.addTarget { [weak self] _ in self?.run { $0.togglePause() } ?? .noActionableNowPlayingItem }
-        center.playCommand.addTarget { [weak self] _ in self?.run { if $0.userPaused { $0.togglePause() } } ?? .noActionableNowPlayingItem }
-        center.pauseCommand.addTarget { [weak self] _ in self?.run { if !$0.userPaused { $0.togglePause() } } ?? .noActionableNowPlayingItem }
+        center.playCommand.addTarget { [weak self] _ in self?.run { if $0.isPaused { $0.togglePause() } } ?? .noActionableNowPlayingItem }
+        center.pauseCommand.addTarget { [weak self] _ in self?.run { if !$0.isPaused { $0.togglePause() } } ?? .noActionableNowPlayingItem }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.run { $0.step(by: 1) } ?? .noActionableNowPlayingItem }
         center.previousTrackCommand.addTarget { [weak self] _ in self?.run { $0.step(by: -1) } ?? .noActionableNowPlayingItem }
         setEnabled(false, steps: false)
@@ -46,22 +46,22 @@ final class MediaKeys {
             window = nil
         }
         // A paused window gives way to another that is playing with sound.
-        if let current = window, current.userPaused,
-           all.contains(where: { $0 !== current && $0.isAudible && !$0.userPaused && $0.isVisible }) {
+        if let current = window, current.isPaused,
+           all.contains(where: { $0 !== current && $0.isAudible && !$0.isPaused && $0.isVisible }) {
             window = nil
         }
         if window == nil {
-            window = all.first { $0.isAudible && !$0.userPaused && $0.isVisible }
+            window = all.first { $0.isAudible && !$0.isPaused && $0.isVisible }
         }
         guard let window else { return release() }
-        let state: MPNowPlayingPlaybackState = window.userPaused ? .paused : .playing
+        let state: MPNowPlayingPlaybackState = window.isPaused ? .paused : .playing
         setEnabled(true, steps: window.choices.count > 1)
         guard announce || window !== before || state != shownState else { return }
         let info: [String: Any] = [
             MPMediaItemPropertyTitle: window.nowPlayingTitle,
             MPMediaItemPropertyArtist: window.config.name.isEmpty ? "Porthole" : window.config.name,
             MPNowPlayingInfoPropertyIsLiveStream: true,
-            MPNowPlayingInfoPropertyPlaybackRate: window.userPaused ? 0.0 : 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: window.isPaused ? 0.0 : 1.0,
         ]
         if shownState == .stopped || window !== before { log(L("[%@] 接收多媒體鍵", window.config.name)) }
         shownState = state

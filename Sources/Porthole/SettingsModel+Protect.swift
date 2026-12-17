@@ -2,8 +2,10 @@ import Foundation
 
 extension SettingsModel {
     var protectReady: Bool { ProtectClient.shared.account.isSet }
+    /// Whether saving would change anything: a new host or key, or a new certificate to accept.
     var protectAccountChanged: Bool {
         ProtectAccount(host: protectHost, apiKey: protectKey) != ProtectClient.shared.account
+            || ProtectClient.shared.certificateMismatch
     }
 
     func refreshProtectStatus() {

@@ -256,7 +256,7 @@ extension PlayerWindowController {
         stillImage = nil
     }
 
-    private var shownPicture: URL? {
+    var shownPicture: URL? {
         switch current.source {
         case .image(let url): url
         case .web(let url): stillImage != nil ? url : nil

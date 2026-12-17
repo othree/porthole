@@ -29,6 +29,14 @@ extension PlayerWindowController {
         return (config.volume, config.muted)
     }
 
+    /// Mutes or unmutes, whatever the speaker shows: a window that yielded its sound is muted too.
+    func setMuted(_ muted: Bool) {
+        guard config.muted != muted else { return }
+        settings.update(id) { $0.muted = muted }
+        if !muted { log(L("[%@] 開了聲音", config.name)) }
+        soundSettingsChanged()
+    }
+
     /// Sets the volume from a slider. Dragging to the bottom mutes and keeps the previous
     /// volume for the next unmute; anything above unmutes. Returns the new state.
     @discardableResult

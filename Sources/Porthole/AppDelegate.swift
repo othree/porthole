@@ -162,6 +162,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             quitSignals.append(source)
         }
         pruneStreamTitles()
+        // One window is heard at a time; the others yield their sound until it stops.
+        // Set before the windows are made, so their first moments follow the rules too.
+        SoundFocus.shared.windows = { [weak self] in
+            guard let self else { return [] }
+            return self.settings.windows.compactMap { self.players[$0.id] }
+        }
+        SoundFocus.shared.enabled = { [weak self] in self?.settings.oneSoundAtATime ?? true }
+        SoundFocus.shared.groups = { [weak self] in self?.settings.groups ?? [] }
         syncWindows()
         YTDLP.shared.updateIfDue()
         NetworkWatch.shared.start()
@@ -177,13 +185,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkCameBack()
         }
-        // One window is heard at a time; the others yield their sound until it stops.
-        SoundFocus.shared.windows = { [weak self] in
-            guard let self else { return [] }
-            return self.settings.windows.compactMap { self.players[$0.id] }
-        }
-        SoundFocus.shared.enabled = { [weak self] in self?.settings.oneSoundAtATime ?? true }
-        SoundFocus.shared.groups = { [weak self] in self?.settings.groups ?? [] }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkChanged()
         }
@@ -803,7 +804,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(ActionItem(L("顯示視窗##menu")) { player.show() })
         }
         if player.isVisible, player.canPause {
-            menu.addItem(ActionItem(player.userPaused ? L("播放") : L("暫停")) { player.togglePause() })
+            menu.addItem(ActionItem(player.userPaused || player.schedulePaused ? L("播放") : L("暫停")) { player.togglePause() })
         }
         menu.addItem(ActionItem(L("重新連線")) {
             log(L("[%@] 手動重新連線", window.name))
@@ -866,8 +867,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             menu.addItem(ActionItem(L("靜音"), checked: window.muted) {
                 // Muting, not asking for the sound back, whatever the state of the speaker.
-                self.settings.update(id) { $0.muted.toggle() }
-                player.soundSettingsChanged()
+                player.setMuted(!window.muted)
             })
             menu.addItem(.separator())
         }
@@ -891,7 +891,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Pausing and putting away every window
 
     private var playingWindows: [UUID: PlayerWindowController] {
-        players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused }
+        players.filter { $0.value.isVisible && $0.value.canPause && !$0.value.userPaused && !$0.value.schedulePaused }
     }
 
     private var heldByPauseAll: Set<UUID> {
@@ -1012,7 +1012,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets.forEach { player in updateWindow(player.id) { $0.hidden.toggle() } }
         case .pause:
             if command.target == .all { return pauseAll() }
-            targets.filter { $0.isVisible && $0.canPause && !$0.userPaused }.forEach { $0.togglePause() }
+            // Not a window paused outside its times: pausing it would play it.
+            targets.filter { $0.isVisible && $0.canPause && !$0.userPaused && !$0.schedulePaused }.forEach { $0.togglePause() }
         case .resume:
             if command.target == .all { return resumeAll() }
             // Played by name, a window becomes the one heard; played all at once, none does.
@@ -1032,7 +1033,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .reconnect:
             targets.forEach { $0.reconnect() }
         case .mute:
-            targets.filter { !$0.config.muted }.forEach { $0.toggleMute() }
+            // Muting, even a window that yielded its sound, which toggling would ask the sound back for.
+            targets.filter { !$0.config.muted }.forEach { $0.setMuted(true) }
         case .unmute:
             // Only windows that can make a sound; the others would just silence the one that does.
             // By name, a window that yielded its sound asks for it back, as its speaker would.
@@ -1081,6 +1083,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if old.showInfo != new.showInfo { player.applyShowInfo() }
         if old.volume != new.volume || old.muted != new.muted { player.soundSettingsChanged() }
         if old.schedule != new.schedule { applySchedules() }
+        if old.slideInterval != new.slideInterval { player.scheduleSlide() }
+        if old.group != new.group { SoundFocus.shared.refresh() }
     }
 
     private func openSettings(selecting id: UUID? = nil) {

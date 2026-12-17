@@ -140,7 +140,9 @@ final class SettingsModel: ObservableObject {
     @discardableResult
     func addGroup() -> UUID {
         objectWillChange.send()
-        let group = WindowGroup(name: L("群組 %@", store.groups.count + 1))
+        let names = Set(store.groups.map(\.name))
+        let number = ((store.groups.count + 1)...).first { !names.contains(L("群組 %@", $0)) } ?? 1
+        let group = WindowGroup(name: L("群組 %@", number))
         store.groups.append(group)
         groupsChanged()
         return group.id
@@ -167,7 +169,8 @@ final class SettingsModel: ObservableObject {
                 objectWillChange.send()
                 guard let index = store.groups.firstIndex(where: { $0.id == id }) else { return }
                 store.groups[index][keyPath: keyPath] = value
-                groupsChanged()
+                // A name changes nothing about who plays or is heard.
+                if keyPath != \WindowGroup.name { groupsChanged() }
             }
         )
     }
@@ -1112,7 +1115,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.borderless)
                             .help(L("刪除群組，裡面的視窗不會被刪除"))
-                            .accessibilityLabel(L("刪除群組「%@」", group.name))
+                            .accessibilityLabel(L("刪除群組「%@」", group.name.isEmpty ? L("未命名群組") : group.name))
                         }
                         HStack(spacing: 16) {
                             Toggle(L("只播放一個"), isOn: model.groupBinding(group.id, \.onePlaying))
@@ -1586,6 +1589,7 @@ struct SettingsView: View {
                     Image(nsImage: icon)
                         .resizable()
                         .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
                 }
                 Text(action.appName ?? L("預設 app"))
                     .foregroundStyle(action.appPath == nil ? .secondary : .primary)

@@ -214,7 +214,7 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     }
     /// The console showed a certificate other than the one remembered. Set from URLSession's queue.
     private var storedMismatch = false
-    private var certificateMismatch: Bool {
+    private(set) var certificateMismatch: Bool {
         get { accountLock.withLock { storedMismatch } }
         set { accountLock.withLock { storedMismatch = newValue } }
     }
