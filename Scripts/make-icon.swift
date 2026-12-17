@@ -51,10 +51,31 @@ for points in [16, 32, 128, 256, 512] {
     try render(pixels: points * 2).write(to: iconset.appendingPathComponent("icon_\(points)x\(points)@2x.png"))
 }
 
-let iconutil = Process()
-iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-iconutil.arguments = ["-c", "icns", iconset.path, "-o", root.appendingPathComponent("Resources/AppIcon.icns").path]
-try iconutil.run()
-iconutil.waitUntilExit()
-print(iconutil.terminationStatus == 0 ? "Wrote Resources/AppIcon.icns" : "iconutil failed")
-exit(iconutil.terminationStatus)
+// pngquant, when installed, shrinks each size to a fraction with no difference to see.
+// iconutil would encode the pictures again, so the file is put together here instead:
+// a header, then each size as a four-letter type, its length and its PNG.
+let pngquant = ["/opt/homebrew/bin/pngquant", "/usr/local/bin/pngquant"].first { FileManager.default.isExecutableFile(atPath: $0) }
+if let pngquant {
+    for file in try FileManager.default.contentsOfDirectory(atPath: iconset.path) where file.hasSuffix(".png") {
+        let path = iconset.appendingPathComponent(file).path
+        let quant = Process()
+        quant.executableURL = URL(fileURLWithPath: pngquant)
+        quant.arguments = ["--quality", "85-98", "--speed", "1", "--strip", "--force", "--output", path, path]
+        try quant.run()
+        quant.waitUntilExit()
+    }
+} else {
+    print("pngquant not found: the icon is written uncompressed (brew install pngquant)")
+}
+let types = [("icp4", "16x16"), ("ic11", "16x16@2x"), ("icp5", "32x32"), ("ic12", "32x32@2x"),
+             ("ic07", "128x128"), ("ic13", "128x128@2x"), ("ic08", "256x256"), ("ic14", "256x256@2x"),
+             ("ic09", "512x512"), ("ic10", "512x512@2x")]
+func bigEndian(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).bigEndian) { Data($0) } }
+var body = Data()
+for (type, size) in types {
+    let png = try Data(contentsOf: iconset.appendingPathComponent("icon_\(size).png"))
+    body += Data(type.utf8) + bigEndian(8 + png.count) + png
+}
+let icns = Data("icns".utf8) + bigEndian(8 + body.count) + body
+try icns.write(to: root.appendingPathComponent("Resources/AppIcon.icns"))
+print("Wrote Resources/AppIcon.icns (\(icns.count / 1024) KB)")
