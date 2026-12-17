@@ -14,7 +14,8 @@ extension PlayerWindowController {
         if userPaused || schedulePaused { return true }
         if player != nil || youtubeMode == .embedded { return true }
         if case .rtsp = current.source { return true }
-        return false
+        // A slideshow pauses on the picture it shows.
+        return isSlideshow
     }
 
     /// Pauses, or plays again from the newest point of the stream.

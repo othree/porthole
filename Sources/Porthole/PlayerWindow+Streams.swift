@@ -101,6 +101,12 @@ extension PlayerWindowController {
     /// Reads the list file. Nil when it cannot be read.
     func readListFile() -> [StreamPlan.Entry]? {
         guard let listFile else { return nil }
+        // A folder is a slideshow of the pictures in it.
+        if StreamPlan.isFolder(listFile) {
+            let pictures = StreamPlan.pictures(inFolder: listFile)
+            if pictures.isEmpty { log(L("[%@] 資料夾裡沒有圖片：%@", config.name, listFile.lastPathComponent)) }
+            return pictures
+        }
         guard let text = try? String(contentsOf: listFile, encoding: .utf8) else {
             log(L("[%@] 讀不到清單檔案 %@", config.name, listFile.lastPathComponent))
             return nil

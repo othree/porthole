@@ -141,6 +141,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// The picture shown, for a picture source, and keeping it up to date.
     var stillImage: StillImageView?
     var imageTimer: Timer?
+    /// When the next picture of a slideshow is due.
+    var slideTimer: Timer?
     /// When the picture's file was last changed, as read; when the picture was last asked for.
     var imageStamp: Date?
     var imageLoadedAt: TimeInterval?

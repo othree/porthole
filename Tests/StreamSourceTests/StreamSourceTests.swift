@@ -368,3 +368,22 @@ func recognizesYouTubeVideoLinks(text: String) {
     #expect(lines.map(\.kind) == [.image, .image, .youtube])
     #expect(lines.first?.name == "地圖")
 }
+
+@Test func folderBecomesItsPicturesInFinderOrder() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("porthole-test-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    for name in ["photo 10.jpg", "photo 2.PNG", ".hidden.jpg", "notes.txt", "a.heic"] {
+        FileManager.default.createFile(atPath: folder.appendingPathComponent(name).path, contents: Data([1]))
+    }
+    try FileManager.default.createDirectory(at: folder.appendingPathComponent("sub.jpg"), withIntermediateDirectories: true)
+
+    #expect(StreamPlan.isFolder(folder))
+    guard case .file(let parsed) = StreamPlan.parse(folder.path) else { Issue.record("not a file plan"); return }
+    #expect(parsed.standardizedFileURL.path == folder.standardizedFileURL.path)
+    #expect(StreamPlan.lines(in: folder.path).map(\.kind) == [.folder])
+    let pictures = StreamPlan.pictures(inFolder: folder)
+    // Numbers sort as Finder does; hidden files, other files and folders are left out.
+    #expect(pictures.map(\.name) == ["a", "photo 2", "photo 10"])
+    #expect(pictures.first?.source == .image(folder.appendingPathComponent("a.heic")))
+}

@@ -48,6 +48,7 @@ final class SettingsModel: ObservableObject {
         case .single(.web): "globe"
         case .single(.image): "photo"
         case .channel: "dot.radiowaves.left.and.right"
+        case .file(let url) where StreamPlan.isFolder(url): "photo.on.rectangle"
         case .list, .file: "list.bullet.rectangle"
         case .single: "rectangle.dashed"
         }
@@ -66,8 +67,18 @@ final class SettingsModel: ObservableObject {
         switch StreamPlan.parse(store.url(for: id)) {
         case .single(let source): return web(source)
         case .list(let entries): return entries.contains { web($0.source) }
-        case .file: return true
+        case .file(let url): return !StreamPlan.isFolder(url)
         case .channel: return false
+        }
+    }
+
+    /// Whether the window can go through several pictures: a folder, or a list with pictures in it.
+    func showsSlideshow(_ id: UUID) -> Bool {
+        switch StreamPlan.parse(store.url(for: id)) {
+        // A list file may hold pictures too.
+        case .file: return true
+        case .list(let entries): return entries.contains { if case .image = $0.source { true } else { false } }
+        case .single, .channel: return false
         }
     }
 
@@ -759,6 +770,7 @@ struct SettingsView: View {
             case .web: L("網頁")
             case .image: L("圖片")
             case .file: L("清單檔案")
+            case .folder: L("圖片資料夾")
             case .invalid: ""
             }
         }
@@ -1044,6 +1056,13 @@ struct SettingsView: View {
                         ForEach(CameraDetail.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .help(L("攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的"))
+                    if model.showsSlideshow(id) {
+                        Picker(L("輪播間隔"), selection: model.binding(id, \.slideInterval)) {
+                            ForEach(SlideInterval.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .help(L("清單或資料夾裡有多張圖片時，每張顯示多久再換下一張。暫停時停在目前這張"))
+                        Toggle(L("隨機順序"), isOn: model.binding(id, \.slideShuffle))
+                    }
                     if model.showsWebImage(id) {
                         Picker(L("網路圖片更新"), selection: model.binding(id, \.imageUpdate)) {
                             ForEach(ImageRefresh.allCases, id: \.self) { Text($0.title).tag($0) }

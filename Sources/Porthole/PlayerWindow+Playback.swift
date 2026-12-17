@@ -15,7 +15,14 @@ extension PlayerWindowController {
         let generation = sourceGeneration
         let name = config.name
         stopNative()
-        stopImage()
+        if case .image = source, stillImage != nil {
+            // From one picture to the next the view stays, so the change can fade.
+            imageTimer?.invalidate()
+            imageStamp = nil
+            imageLoadedAt = nil
+        } else {
+            stopImage()
+        }
         current.source = source
         waitingForNetwork = false
         webLoadFailed = false

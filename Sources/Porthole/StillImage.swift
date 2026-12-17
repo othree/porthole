@@ -12,6 +12,14 @@ final class StillImageView: NSView {
 
     var image: NSImage? {
         didSet {
+            // One picture giving way to another fades, unless motion is to be reduced.
+            if oldValue != nil, image != nil, oldValue !== image,
+               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = 0.6
+                imageView.layer?.add(fade, forKey: "fade")
+            }
             imageView.image = image
             needsLayout = true
         }
@@ -25,6 +33,7 @@ final class StillImageView: NSView {
         layer?.masksToBounds = true
         imageView.imageScaling = .scaleAxesIndependently
         imageView.animates = true
+        imageView.wantsLayer = true
         addSubview(imageView)
     }
 
@@ -233,11 +242,14 @@ extension PlayerWindowController {
         }
         // A kept copy already older than the setting allows is fetched now, not at the first tick.
         if !url.isFileURL { refreshImageIfDue(url) }
+        scheduleSlide()
     }
 
     func stopImage() {
         imageTimer?.invalidate()
         imageTimer = nil
+        slideTimer?.invalidate()
+        slideTimer = nil
         imageStamp = nil
         imageLoadedAt = nil
         if let stillImage, videoView.subviews.contains(stillImage) { videoView.setWebView(nil) }

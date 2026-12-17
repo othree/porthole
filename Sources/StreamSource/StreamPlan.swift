@@ -70,6 +70,8 @@ public enum StreamPlan: Equatable, Sendable {
             /// A camera, with the number of addresses given for it.
             case camera(qualities: Int)
             case youtube, channel, web, image, file, invalid
+            /// A folder: every picture in it, in turn.
+            case folder
         }
 
         /// The line's number in the text, counted from 1, empty lines and comments included.
@@ -97,7 +99,7 @@ public enum StreamPlan: Equatable, Sendable {
             switch parse(only.text) {
             case .single(let source): return [Line(number: only.number, kind: kind(source), name: name)]
             case .channel: return [Line(number: only.number, kind: .channel, name: name)]
-            case .file: return [Line(number: only.number, kind: .file, name: nil)]
+            case .file(let url): return [Line(number: only.number, kind: isFolder(url) ? .folder : .file, name: nil)]
             case .list: return []
             }
         }
@@ -105,6 +107,27 @@ public enum StreamPlan: Equatable, Sendable {
             guard let entry = entry(inLine: line.text) else { return Line(number: line.number, kind: .invalid, name: nil) }
             return Line(number: line.number, kind: entry.channel != nil ? .channel : kind(entry.source), name: entry.name)
         }
+    }
+
+    /// Whether a path names a folder rather than a list file.
+    public static func isFolder(_ url: URL) -> Bool {
+        var directory: ObjCBool = false
+        return url.isFileURL && FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) && directory.boolValue
+    }
+
+    /// The pictures in a folder, not its subfolders, in the order Finder sorts names; hidden files are left out.
+    /// Each is named after its file, without the file type.
+    public static func pictures(inFolder folder: URL) -> [Entry] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names
+            .filter { !$0.hasPrefix(".") && StreamSource.imageExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
+            // A folder named like a picture is still a folder.
+            .filter { !isFolder(folder.appendingPathComponent($0)) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .map { name in
+                let url = folder.appendingPathComponent(name)
+                return Entry(channel: nil, name: (name as NSString).deletingPathExtension, text: url.path, source: .image(url))
+            }
     }
 
     /// The entries in the text of a list file. Plain text has one address per line, optionally

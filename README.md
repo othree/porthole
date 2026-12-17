@@ -66,9 +66,12 @@ The sidebar lists **General** and each window. A window has three pages:
 | A path to a `.txt` or `.md` file | The same list, read from the file. Markdown bullets and `[name](url)` links are understood; headings are skipped. |
 | An address ending in a picture's file type (`.jpg`, `.png`, `.gif`, `.heic`, `.webp`…) | The picture. Animated GIFs play. Once downloaded it is kept on this Mac and not downloaded again, unless the window's Display page asks for an update every minute to every hour; reconnecting always downloads it again. |
 | A path to a picture on this Mac (`/…`, `~/…` or `file://…`) | The picture, read again whenever the file changes. |
+| A path to a folder on this Mac | A slideshow of the pictures in it (not its subfolders), in the order Finder sorts their names. Pictures added or removed are noticed as it goes. |
 | Any other `https://` address | The page, shown as it is; or the picture, when the server says it sends one (a camera's snapshot address, say). |
 
 In a channel or list window, the next stream starts when the current one ends, wrapping round to the first. Broadcasts that are over are skipped. Channel listings are refreshed every 10 minutes and kept between launches.
+
+A list or folder with several pictures is a slideshow: each picture stays for the window's *Slide duration* (5 seconds to 1 hour, 10 seconds by default) and fades into the next, in order or, with *Shuffle*, in no set order. Both are on the Display page. Pausing stays on the current picture; the slideshow also waits while the window cannot be seen.
 
 ## Using it
 

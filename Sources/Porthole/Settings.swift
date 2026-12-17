@@ -108,6 +108,10 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var cameraDetail: CameraDetail = .auto
     /// How often a picture from the web is fetched again; by default only when there is no copy on this Mac.
     var imageUpdate: ImageRefresh = .never
+    /// How long each picture stays when the window goes through several.
+    var slideInterval: SlideInterval = .tenSeconds
+    /// Pictures in no set order, rather than as listed.
+    var slideShuffle = false
     /// The screen the window was last on.
     var lastScreenID: String?
     /// Window position for each screen, keyed by the screen's UUID.
@@ -151,6 +155,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         holdZoom = (try? values.decodeIfPresent(HoldZoom.self, forKey: .holdZoom)) ?? .large
         cameraDetail = (try? values.decodeIfPresent(CameraDetail.self, forKey: .cameraDetail)) ?? .auto
         imageUpdate = (try? values.decodeIfPresent(ImageRefresh.self, forKey: .imageUpdate)) ?? .never
+        slideInterval = (try? values.decodeIfPresent(SlideInterval.self, forKey: .slideInterval)) ?? .tenSeconds
+        slideShuffle = (try? values.decodeIfPresent(Bool.self, forKey: .slideShuffle)) ?? false
         paused = try values.decodeIfPresent(Bool.self, forKey: .paused) ?? false
         allDesktops = try values.decodeIfPresent(Bool.self, forKey: .allDesktops) ?? true
         level = try values.decodeIfPresent(WindowLevelMode.self, forKey: .level) ?? .floating

@@ -43,7 +43,8 @@ extension PlayerWindowController {
         if autoPaused { return ("moon.zzz", darkReasons.isEmpty ? L("看不到視窗，自動暫停中") : L("螢幕看不到，自動暫停中")) }
         if waitingForNetwork { return ("wifi.slash", L("等待網路連線")) }
         if stillImage != nil {
-            return webLoadFailed ? ("exclamationmark.triangle", L("圖片載入失敗，稍後重試")) : ("photo", L("顯示圖片"))
+            if webLoadFailed { return ("exclamationmark.triangle", L("圖片載入失敗，稍後重試")) }
+            return isSlideshow ? ("photo.on.rectangle", L("輪播圖片")) : ("photo", L("顯示圖片"))
         }
         if webLoadFailed { return ("exclamationmark.triangle", L("網頁載入失敗，稍後重試")) }
         if idle { return ("exclamationmark.triangle", L("沒有可播放的串流")) }
