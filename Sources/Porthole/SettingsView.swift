@@ -20,6 +20,48 @@ enum WindowRef {
     }
 }
 
+/// Links, pictures, folders and list files dropped on the sidebar, each becoming a new window.
+/// A window dragged within the sidebar is not one of them: between rows it is not taken at all.
+struct AddDrop: DropDelegate {
+    let model: SettingsModel
+    private static let types: [UTType] = [.fileURL, .url]
+
+    func validateDrop(info: DropInfo) -> Bool {
+        !info.hasItemsConforming(to: [WindowRef.type]) && info.hasItemsConforming(to: Self.types)
+    }
+
+    func dropEntered(info: DropInfo) { model.dropTargeted = true }
+    func dropExited(info: DropInfo) { model.dropTargeted = false }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .copy) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        model.dropTargeted = false
+        let providers = info.itemProviders(for: Self.types)
+        guard !providers.isEmpty else { return false }
+        let found = Found()
+        let loading = DispatchGroup()
+        for (index, provider) in providers.enumerated() {
+            loading.enter()
+            _ = provider.loadObject(ofClass: NSURL.self) { object, _ in
+                if let url = object as? URL { found.add(url, at: index) }
+                loading.leave()
+            }
+        }
+        loading.notify(queue: .main) { [model] in
+            _ = model.addDropped(found.urls)
+        }
+        return true
+    }
+
+    /// The addresses loaded so far, kept in the order they were dropped in.
+    private final class Found: @unchecked Sendable {
+        private let lock = NSLock()
+        private var byIndex: [Int: URL] = [:]
+        func add(_ url: URL, at index: Int) { lock.withLock { byIndex[index] = url } }
+        var urls: [URL] { lock.withLock { byIndex.sorted { $0.key < $1.key }.map(\.value) } }
+    }
+}
+
 /// Where a dragged window lands in the sidebar: its group, or none. Dropping it where it already
 /// is does nothing, and the pointer says so rather than offering to add.
 struct GroupDrop: DropDelegate {
@@ -798,9 +840,7 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .dropDestination(for: URL.self) { urls, _ in
-                model.addDropped(urls)
-            } isTargeted: { model.dropTargeted = $0 }
+            .onDrop(of: [.fileURL, .url, WindowRef.type], delegate: AddDrop(model: model))
             .overlay {
                 if model.dropTargeted {
                     RoundedRectangle(cornerRadius: 6)
