@@ -18,8 +18,17 @@ extension PlayerWindowController {
         return isSlideshow
     }
 
-    /// Pauses, or plays again from the newest point of the stream.
-    func togglePause() {
+    /// Pauses, or plays again from the newest point of the stream. Played again by the person,
+    /// rather than all at once, a window with its sound on becomes the one heard.
+    func togglePause(byUser: Bool = true) {
+        let wasPaused = userPaused || schedulePaused
+        defer {
+            if wasPaused, !userPaused, !schedulePaused, byUser, wantsSound {
+                SoundFocus.shared.take(self)
+            } else {
+                SoundFocus.shared.refresh()
+            }
+        }
         guard panel.isVisible, canPause else { return }
         if schedulePaused, !userPaused {
             // Played by hand outside the times: it plays on until the next time they end.
@@ -265,7 +274,7 @@ extension PlayerWindowController {
         guard !darkReasons.isEmpty else { return false }
         switch source {
         case .empty, .invalid, .image: return false
-        case .youtube: return darkReasons.contains(.asleep) || config.muted
+        case .youtube: return darkReasons.contains(.asleep) || isSilent
         case .rtsp, .web: return true
         }
     }
@@ -303,7 +312,7 @@ extension PlayerWindowController {
     // MARK: Pausing what cannot be seen
 
     /// Whether the window's sound is on: such a window keeps playing when it cannot be seen.
-    var isAudible: Bool { hasSound && !config.muted }
+    var isAudible: Bool { hasSound && !isSilent }
 
     @objc func visibilityChanged() {
         hideCheck?.cancel()
@@ -323,6 +332,7 @@ extension PlayerWindowController {
     }
 
     func pauseIfHidden() {
+        defer { SoundFocus.shared.refresh() }
         // Being under a window that is only held enlarged for a look does not count.
         guard Self.enlargedWindows == 0,
               settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
@@ -350,7 +360,7 @@ extension PlayerWindowController {
     /// just as if the end had been watched.
     func resume() {
         let name = config.name
-        if hasSound { claimSound() }
+        SoundFocus.shared.refresh()
         let pausedFor = -(pausedAt ?? Date()).timeIntervalSinceNow
         pausedAt = nil
 

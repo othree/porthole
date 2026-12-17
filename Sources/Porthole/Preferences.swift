@@ -22,6 +22,12 @@ enum Preferences {
         set { store.set(newValue.map(\.uuidString), forKey: "pausedByAll") }
     }
 
+    /// The windows in the order they last took the sound, most recent first.
+    static var soundOrder: [UUID] {
+        get { (store.stringArray(forKey: "soundOrder") ?? []).compactMap(UUID.init) }
+        set { store.set(newValue.map(\.uuidString), forKey: "soundOrder") }
+    }
+
     // MARK: General options
 
     static var pauseWhenHidden: Bool {
@@ -29,7 +35,7 @@ enum Preferences {
         set { store.set(newValue, forKey: "pauseWhenHidden") }
     }
 
-    /// Turning one window's sound on mutes the others.
+    /// Only one window is heard at a time: the others yield their sound for now.
     static var oneSoundAtATime: Bool {
         get { store.object(forKey: "oneSoundAtATime") as? Bool ?? true }
         set { store.set(newValue, forKey: "oneSoundAtATime") }

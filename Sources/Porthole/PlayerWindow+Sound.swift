@@ -14,9 +14,15 @@ extension PlayerWindowController {
         player != nil || youtubeMode == .embedded
     }
 
-    /// Mutes or unmutes. Returns the new state.
+    /// Mutes or unmutes. A window that yielded its sound to another takes it back instead.
+    /// Returns the new state.
     @discardableResult
     func toggleMute() -> (volume: Double, muted: Bool) {
+        if hasYieldedSound {
+            log(L("[%@] 要回聲音", config.name))
+            SoundFocus.shared.take(self)
+            return (config.volume, false)
+        }
         settings.update(id) { $0.muted.toggle() }
         if !config.muted { log(L("[%@] 開了聲音", config.name)) }
         soundSettingsChanged()
@@ -28,6 +34,8 @@ extension PlayerWindowController {
     @discardableResult
     func setVolume(_ value: Double) -> (volume: Double, muted: Bool) {
         let wasMuted = config.muted
+        // Turning up a window that yielded its sound asks for it back.
+        if value >= 0.03, hasYieldedSound { SoundFocus.shared.take(self) }
         settings.update(id) {
             if value < 0.03 {
                 $0.muted = true
@@ -46,7 +54,7 @@ extension PlayerWindowController {
     func scrolled(by amount: Double) {
         guard hasSound, amount != 0 else { return }
         let config = config
-        let now = config.muted ? 0 : config.volume
+        let now = isSilent ? 0 : config.volume
         let next = min(max(now + amount, 0), 1)
         guard next != now else { return }
         setVolume(next)
@@ -54,31 +62,27 @@ extension PlayerWindowController {
     }
 
     /// Call after the saved volume or mute changed, by whatever route: the window's control,
-    /// the scroll wheel, a menu or the settings. Besides applying it, a window that cannot be
-    /// seen starts playing when its sound came on and pauses when it fell silent.
+    /// the scroll wheel, a menu or the settings. Turning the sound on takes it from the window
+    /// heard; besides applying it, a window that cannot be seen starts playing when its sound
+    /// came on and pauses when it fell silent.
     func soundSettingsChanged() {
-        applyVolume()
-        soundChangedWhileHidden()
         let on = !config.muted
         defer { soundWasOn = on }
         if on, !soundWasOn {
-            NotificationCenter.default.post(name: Self.soundTurnedOn, object: self)
+            SoundFocus.shared.take(self)
+        } else {
+            SoundFocus.shared.refresh()
         }
-    }
-
-    /// Sound starts or comes back with playing, not only with unmuting: a window whose sound was
-    /// turned on while it was paused or still loading claims it as it plays, so the others go quiet.
-    func claimSound() {
-        guard !config.muted else { return }
-        NotificationCenter.default.post(name: Self.soundTurnedOn, object: self)
+        applyVolume()
+        soundChangedWhileHidden()
     }
 
     /// Applies the saved volume to whatever is playing, and shows it on the window's control.
     func applyVolume() {
         let config = config
-        let muted = config.muted && !listening
+        let muted = isSilent && !listening
         let volume = muted ? 0 : config.volume
-        videoView.volumeControl.update(volume: config.volume, muted: config.muted)
+        videoView.volumeControl.update(volume: config.volume, muted: config.muted, yielded: hasYieldedSound)
         videoView.setSoundAvailable(hasSound)
         player?.volume = Float(config.volume)
         player?.isMuted = muted

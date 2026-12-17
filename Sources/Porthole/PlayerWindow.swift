@@ -150,8 +150,6 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var imageForceFetch = false
     /// Whether the sound was on at the last change, to tell when it comes on.
     var soundWasOn = false
-    /// Posted, with the window, when its sound is turned on.
-    static let soundTurnedOn = Notification.Name("PortholeSoundTurnedOn")
     /// Why a window that is not hidden is put away for now. Unlike hiding it, this is not saved.
     var concealments: Set<Concealment> = []
     /// Puts the window back after `zoom(to:for:)`.
@@ -328,6 +326,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
 
     /// Takes the window off the screen and stops what it plays.
     func putAway() {
+        defer { SoundFocus.shared.refresh() }
         cancelMouse()
         endFlash()
         webRetry?.cancel()

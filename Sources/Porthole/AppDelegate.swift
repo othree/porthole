@@ -34,6 +34,7 @@ final class ActionItem: NSMenuItem, NSMenuItemValidation {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = SettingsStore.shared
+    private var lastSoundLog = ""
     private var statusDropTarget: StatusDropTarget?
     private var statusItem: NSStatusItem!
     /// The total of all streams, measured every few seconds and shown at the top of the menu bar menu.
@@ -176,24 +177,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkCameBack()
         }
-        // Turning one window's sound on mutes the others, so two broadcasts do not play over each other.
-        NotificationCenter.default.addObserver(forName: PlayerWindowController.soundTurnedOn, object: nil, queue: .main) { [weak self] note in
-            // A paused broadcast has let its player go, but it will have sound again when it plays.
-            guard let self, self.settings.oneSoundAtATime, let source = note.object as? PlayerWindowController,
-                  source.hasSound || source.isYouTube else { return }
-            for player in self.players.values where player !== source && !player.config.muted {
-                self.settings.update(player.id) { $0.muted = true }
-                player.soundSettingsChanged()
-                log(L("[%@] 「%@」開了聲音，改成靜音", player.config.name, source.config.name))
-            }
+        // One window is heard at a time; the others yield their sound until it stops.
+        SoundFocus.shared.windows = { [weak self] in
+            guard let self else { return [] }
+            return self.settings.windows.compactMap { self.players[$0.id] }
         }
+        SoundFocus.shared.enabled = { [weak self] in self?.settings.oneSoundAtATime ?? true }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkChanged()
         }
         ProtectClient.shared.restart()
         // Play/pause, next and previous keys go to the window playing with sound on.
         mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.mediaKeys.update() }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            // What no other change caught, such as a window put away, is caught here.
+            SoundFocus.shared.refresh()
+            // --sound-log writes who is heard whenever it changes, for testing.
+            if TestHooks.flag("--sound-log"), let self {
+                let state = self.settings.windows.compactMap { self.players[$0.id] }.map { player in
+                    let sound = player.config.muted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard == player.id ? "HEARD" : "on"
+                    return "\(player.config.name)=\(player.userPaused ? "paused" : "playing")/\(sound)"
+                }.joined(separator: " ")
+                if state != self.lastSoundLog { log("(test) " + state); self.lastSoundLog = state }
+            }
+            self?.mediaKeys.update()
+        }
         applyHotKeys()
         fullScreen.isNeeded = { [weak self] in
             self?.players.values.contains { $0.config.level == .floating && $0.panel.isVisible } ?? false
@@ -402,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Makes the open windows match the settings: opens new ones, closes removed ones.
     private func syncWindows() {
+        defer { SoundFocus.shared.refresh() }
         let wanted = Set(settings.windows.map(\.id))
         for (id, player) in players where !wanted.contains(id) {
             player.close()
@@ -838,11 +847,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if player.hasSound {
             menu.addItem(.separator())
             menu.addItem(VolumeMenuItem(
-                volume: window.volume, muted: window.muted, leading: titleInset,
+                volume: window.volume, muted: player.isSilent, leading: titleInset,
                 onToggleMute: { player.toggleMute() },
                 onVolume: { player.setVolume($0) }
             ))
-            menu.addItem(ActionItem(L("靜音"), checked: window.muted) { player.toggleMute() })
+            if player.hasYieldedSound, let heard = SoundFocus.shared.heard, let other = settings.window(heard) {
+                menu.addItem(ActionItem(L("改聽這個視窗（聲音目前給「%@」）", other.name)) { SoundFocus.shared.take(player) })
+            }
+            menu.addItem(ActionItem(L("靜音"), checked: window.muted) {
+                // Muting, not asking for the sound back, whatever the state of the speaker.
+                self.settings.update(id) { $0.muted.toggle() }
+                player.soundSettingsChanged()
+            })
             menu.addItem(.separator())
         }
 
@@ -884,7 +900,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func resumeAll() {
         let held = heldByPauseAll
         settings.pausedByAll = []
-        held.forEach { players[$0]?.togglePause() }
+        held.forEach { players[$0]?.togglePause(byUser: false) }
         log(L("全部恢復播放：%@ 個視窗", held.count))
     }
 
@@ -989,7 +1005,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets.filter { $0.isVisible && $0.canPause && !$0.userPaused }.forEach { $0.togglePause() }
         case .resume:
             if command.target == .all { return resumeAll() }
-            targets.filter { $0.userPaused }.forEach { $0.togglePause() }
+            // Played by name, a window becomes the one heard; played all at once, none does.
+            let byName = command.target != .all
+            targets.filter { $0.userPaused }.forEach { $0.togglePause(byUser: byName) }
         case .zoom:
             for player in targets {
                 guard player.isVisible else {
@@ -1007,7 +1025,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets.filter { !$0.config.muted }.forEach { $0.toggleMute() }
         case .unmute:
             // Only windows that can make a sound; the others would just silence the one that does.
-            targets.filter { $0.config.muted && $0.hasSound }.forEach { $0.toggleMute() }
+            // By name, a window that yielded its sound asks for it back, as its speaker would.
+            let muted = targets.filter { ($0.config.muted || (command.target != .all && $0.hasYieldedSound)) && ($0.hasSound || $0.isYouTube) }
+            if command.target == .all {
+                // Every window's sound on: the order they last had it in says which one is heard.
+                SoundFocus.shared.withoutTaking { muted.forEach { $0.toggleMute() } }
+            } else {
+                muted.forEach { $0.toggleMute() }
+            }
         case .cameras:
             switch command.cameraAction {
             case .hide: setCamerasConcealed(true)

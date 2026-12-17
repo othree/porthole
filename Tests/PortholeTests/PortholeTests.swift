@@ -350,3 +350,23 @@ private let calendar: Calendar = {
     let none = Dropped.newWindow([movie])
     #expect(none.text.isEmpty && none.refused == ["clip.mp4"])
 }
+
+// MARK: - One window heard at a time
+
+@Test func theWindowHeardIsTheLatestToTakeTheSoundThatIsPlaying() {
+    let a = UUID(), b = UUID(), c = UUID()
+    // Nobody took the sound yet: the first in the settings that could be heard.
+    #expect(SoundFocus.choose([(a, false), (b, true), (c, true)], order: []) == b)
+    // C took it last, then B, then A.
+    let order = [c, b, a]
+    #expect(SoundFocus.choose([(a, true), (b, true), (c, true)], order: order) == c)
+    // C paused: B, which took it before, gets it back.
+    #expect(SoundFocus.choose([(a, true), (b, true), (c, false)], order: order) == b)
+    // B muted or paused too: then A.
+    #expect(SoundFocus.choose([(a, true), (b, false), (c, false)], order: order) == a)
+    // Nobody playing with sound on: nobody heard.
+    #expect(SoundFocus.choose([(a, false), (b, false), (c, false)], order: order) == nil)
+    // A window that never took the sound comes after those that did.
+    let d = UUID()
+    #expect(SoundFocus.choose([(d, true), (a, true)], order: [a]) == a)
+}

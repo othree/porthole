@@ -154,7 +154,7 @@ extension PlayerWindowController {
         item.preferredMaximumResolution = preferredResolution()
         let player = AVPlayer(playerItem: item)
         player.volume = Float(config.volume)
-        player.isMuted = config.muted
+        player.isMuted = isSilent
         nativeIsLive = live
         watchForStall(player)
         let layer = AVPlayerLayer(player: player)
@@ -174,7 +174,8 @@ extension PlayerWindowController {
                 case .readyToPlay:
                     let size = item.presentationSize
                     log(L("[%@] 開始播放 %@×%@", name, Int(size.width), Int(size.height)))
-                    self.claimSound()
+                    // Now it has sound: it may be the one to hear.
+                    SoundFocus.shared.refresh()
                     self.nativeFailures = 0
                     self.skipped = 0
                     // It plays: from here on a failure is the stream's own.
@@ -342,8 +343,8 @@ extension PlayerWindowController {
         }
         log(L("[%@] 用 YouTube 內嵌播放器播放", config.name))
         youtubeMode = .embedded
+        SoundFocus.shared.refresh()
         applyVolume()
-        claimSound()
         showWeb().loadHTMLString(
             Self.youtubePage(embed: embed, fill: config.fillMode == .fill),
             // YouTube refuses to play in a page that does not identify itself with a web address.

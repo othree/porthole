@@ -81,14 +81,18 @@ final class VolumeOverlay: NSView {
         fatalError("init(coder:) is not used")
     }
 
-    /// Shows the given state. The slider sits at zero while muted.
-    func update(volume: Double, muted: Bool) {
-        button.image = VolumeIcon.image(volume: volume, muted: muted)
-        button.toolTip = muted ? L("取消靜音") : L("靜音")
-        button.setAccessibilityLabel(muted ? L("取消靜音") : L("靜音"))
+    /// Shows the given state. The slider sits at zero while muted. A window that yielded its sound
+    /// to another shows a faint silent speaker, which asks for the sound back.
+    func update(volume: Double, muted: Bool, yielded: Bool = false) {
+        let silent = muted || yielded
+        button.image = VolumeIcon.image(volume: volume, muted: silent)
+        button.alphaValue = yielded ? 0.45 : 1
+        let label = yielded ? L("聲音讓給了別的視窗，按一下要回來") : muted ? L("取消靜音") : L("靜音")
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
         // Do not fight the user's drag.
         if NSEvent.pressedMouseButtons == 0 || !isExpanded {
-            slider.doubleValue = muted ? 0 : volume
+            slider.doubleValue = silent ? 0 : volume
         }
     }
 

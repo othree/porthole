@@ -96,7 +96,7 @@ extension PlayerWindowController {
     /// Whether the keys stay with this window: shown with its sound on. A stream ending and the
     /// next one loading does not let go of them, so starting again is not a new start to announce.
     var holdsMediaKeys: Bool {
-        isVisible && !config.muted
+        isVisible && !isSilent
     }
 
     var nowPlayingTitle: String {
