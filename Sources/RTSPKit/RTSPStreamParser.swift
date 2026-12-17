@@ -21,7 +21,7 @@ struct RTSPResponse {
 enum RTSPInbound {
     case response(RTSPResponse)
     /// An RTP or RTCP packet carried inside the RTSP connection.
-    case interleaved(channel: UInt8, payload: [UInt8])
+    case interleaved(channel: UInt8, payload: ArraySlice<UInt8>)
     /// A request sent by the server. The client ignores these.
     case serverRequest(String)
 }
@@ -54,7 +54,7 @@ struct RTSPStreamParser {
             let length = Int(buffer[offset + 2]) << 8 | Int(buffer[offset + 3])
             guard available >= 4 + length else { return nil }
             let channel = buffer[offset + 1]
-            let payload = Array(buffer[(offset + 4)..<(offset + 4 + length)])
+            let payload = buffer[(offset + 4)..<(offset + 4 + length)]
             offset += 4 + length
             return .interleaved(channel: channel, payload: payload)
         }

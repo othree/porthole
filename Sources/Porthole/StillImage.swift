@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import ImageIO
 import StreamSource
 
 /// A picture shown in a window, filling it or fitting inside it. Animated GIFs play.
@@ -58,6 +59,36 @@ final class StillImageView: NSView {
             x: (bounds.width - shown.width) / 2, y: (bounds.height - shown.height) / 2,
             width: shown.width, height: shown.height
         )
+    }
+
+    /// Decodes a picture for display. Static images whose shorter side is over `maxPixelSize` are downsampled via
+    /// ImageIO so multi-megapixel photos do not hold tens of megabytes of uncompressed RGBA in memory;
+    /// animated images (GIF, APNG, animated WebP) keep their full frames so animation still plays.
+    static func decode(_ data: Data, maxPixelSize: Int) -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        if CGImageSourceGetCount(source) > 1 {
+            return NSImage(data: data)
+        }
+        // The limit is for the picture's shorter side, so a wide or tall picture filling the window
+        // is still sharp; the size asked for is that of its longer side.
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let width = properties?[kCGImagePropertyPixelWidth] as? Int ?? 0
+        let height = properties?[kCGImagePropertyPixelHeight] as? Int ?? 0
+        let longest = max(width, height), shortest = min(width, height)
+        if shortest > 0, shortest <= maxPixelSize {
+            return NSImage(data: data)
+        }
+        let target = shortest > 0 ? Int((Double(longest) * Double(maxPixelSize) / Double(shortest)).rounded(.up)) : maxPixelSize
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: target,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return NSImage(data: data)
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 }
 
@@ -208,6 +239,14 @@ extension PlayerWindowController {
         }
     }
 
+    /// Pixel limit for decoding static images: large enough for a zoomed Retina window while
+    /// keeping multi-megapixel photos from occupying tens of megabytes of uncompressed RGBA.
+    private var maxImagePixels: Int {
+        let scale = (panel.screen ?? currentScreen())?.backingScaleFactor ?? 2
+        let side = max(panel.frame.width, panel.frame.height) * scale * 2
+        return max(Int(side.rounded()), 1600)
+    }
+
     /// Shows a picture, from this Mac or the web, and keeps it up to date. `fetched` is the picture's
     /// data when it has just been downloaded.
     func showImage(_ url: URL, fetched: Data? = nil) {
@@ -222,26 +261,49 @@ extension PlayerWindowController {
         log(L("[%@] 顯示圖片 %@", config.name, url.isFileURL ? url.lastPathComponent : url.host ?? ""))
         let force = imageForceFetch
         imageForceFetch = false
-        if let fetched, let image = NSImage(data: fetched) {
-            view.image = image
-            imageLoadedAt = ProcessInfo.processInfo.systemUptime
-            videoView.showMessage(nil)
-        } else if !url.isFileURL, !force, let kept = ImageCache.read(url), let image = NSImage(data: kept.data) {
-            // The kept copy shows at once; it counts as fetched when it was.
-            view.image = image
-            imageLoadedAt = ProcessInfo.processInfo.systemUptime - max(Date().timeIntervalSince(kept.fetched), 0)
-            videoView.showMessage(nil)
+        let generation = sourceGeneration
+        let maxPixels = maxImagePixels
+        if let fetched {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let decoded = StillImageView.decode(fetched, maxPixelSize: maxPixels)
+                DispatchQueue.main.async {
+                    guard let self, generation == self.sourceGeneration, let view = self.stillImage, let decoded else { return }
+                    view.image = decoded
+                    self.imageLoadedAt = ProcessInfo.processInfo.systemUptime
+                    self.videoView.showMessage(nil)
+                }
+            }
+        } else if !url.isFileURL, !force, ImageCache.has(url) {
+            // Read and decode the cached file off the main thread to avoid hitching during slideshows.
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let kept = ImageCache.read(url)
+                let decoded = kept.flatMap { StillImageView.decode($0.data, maxPixelSize: maxPixels) }
+                DispatchQueue.main.async {
+                    guard let self, generation == self.sourceGeneration, let view = self.stillImage else { return }
+                    if let kept, let decoded {
+                        view.image = decoded
+                        self.imageLoadedAt = ProcessInfo.processInfo.systemUptime - max(Date().timeIntervalSince(kept.fetched), 0)
+                        self.videoView.showMessage(nil)
+                        // A kept copy already older than the setting allows is fetched now, not at the first tick.
+                        self.refreshImageIfDue(url)
+                    } else {
+                        if view.image == nil { self.videoView.showMessage(L("載入圖片…")) }
+                        self.loadImage(url)
+                    }
+                }
+            }
         } else {
             if view.image == nil { videoView.showMessage(L("載入圖片…")) }
             loadImage(url)
         }
         imageTimer?.invalidate()
         // A file is looked at often, as that is cheap; a picture on the web as often as the window's setting says.
-        imageTimer = Timer.scheduledTimer(withTimeInterval: url.isFileURL ? 5 : 30, repeats: true) { [weak self] _ in
+        let interval: TimeInterval = url.isFileURL ? 5 : 30
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.refreshImageIfDue(url)
         }
-        // A kept copy already older than the setting allows is fetched now, not at the first tick.
-        if !url.isFileURL { refreshImageIfDue(url) }
+        timer.tolerance = url.isFileURL ? 1.5 : 5
+        imageTimer = timer
         scheduleSlide()
     }
 
@@ -279,15 +341,20 @@ extension PlayerWindowController {
     private func loadImage(_ url: URL) {
         let generation = sourceGeneration
         let name = config.name
+        let maxPixels = maxImagePixels
         imageLoadedAt = ProcessInfo.processInfo.systemUptime
         let done: (Data?, String?) -> Void = { [weak self] data, problem in
+            // Decode off the main thread so large pictures do not stall UI updates.
+            let decoded = data.flatMap { StillImageView.decode($0, maxPixelSize: maxPixels) }
+            if let data, decoded != nil, !url.isFileURL {
+                ImageCache.write(data, for: url)
+            }
             DispatchQueue.main.async {
                 guard let self, generation == self.sourceGeneration, let view = self.stillImage else { return }
-                if let data, let image = NSImage(data: data) {
-                    view.image = image
+                if let decoded {
+                    view.image = decoded
                     self.webLoadFailed = false
                     self.videoView.showMessage(nil)
-                    if !url.isFileURL { ImageCache.write(data, for: url) }
                     return
                 }
                 self.webLoadFailed = true

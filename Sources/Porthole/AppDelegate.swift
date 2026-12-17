@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The window rows of the open menu bar menu, whose symbols are kept moving and current.
     private var windowItems: [UUID: NSMenuItem] = [:]
     private var badgeTimer: Timer?
+    private var trafficTimer: Timer?
     private var badgeFrame = 0
     private var resourceTitle = L("CPU：測量中…")
     private let resources = ResourceUsage()
@@ -68,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let answer = {
             guard !answered else { return }
             answered = true
+            self.settings.flushPendingSave()
             Poster.finishWriting()
             log(L("結束，留下各視窗最後的畫面"))
             RunRecord.end()
@@ -210,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ProtectClient.shared.restart()
         // Play/pause, next and previous keys go to the window playing with sound on.
         mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        let soundTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             // What no other change caught, such as a window put away, is caught here.
             SoundFocus.shared.refresh()
             // --sound-log writes who is heard whenever it changes, for testing.
@@ -223,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             self?.mediaKeys.update()
         }
+        soundTimer.tolerance = 0.25
         applyHotKeys()
         fullScreen.isNeeded = { [weak self] in
             self?.players.values.contains { $0.config.level == .floating && $0.panel.isVisible } ?? false
@@ -234,7 +237,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         applyFullScreenOption()
         // Windows come and go with their schedules. Checked often, so a change shows within the minute.
-        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
+        let scheduleTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
+        scheduleTimer.tolerance = 3
         // PORTHOLE_OPEN="seconds:address seconds:address" runs porthole:// commands, as `open` would, for testing.
         for part in (TestHooks.value("PORTHOLE_OPEN") ?? "").split(separator: " ") {
             guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]),
@@ -305,11 +309,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // Windows that fell back on the embedded player try the system player again now and then.
-        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        let fallbackTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             self?.players.values.forEach { $0.retryNativeIfLongOnFallback() }
         }
+        fallbackTimer.tolerance = 10
         // Keep yt-dlp current while the app stays open for days.
-        Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in YTDLP.shared.updateIfDue() }
+        let updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in YTDLP.shared.updateIfDue() }
+        updateTimer.tolerance = 600
         if !settings.windows.isEmpty, settings.windows.allSatisfy({ settings.url(for: $0.id).isEmpty }) {
             openSettings()
         }
@@ -317,17 +323,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if TestHooks.flag("--install-yt-dlp") {
             YTDLP.shared.install { _ in }
         }
-        // In the common modes, so the figure keeps updating while the menu is open.
-        let trafficTimer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.sampleTraffic() }
-        RunLoop.main.add(trafficTimer, forMode: .common)
         // `Porthole --traffic` writes the figure to the log, for testing without opening the menu.
         if TestHooks.flag("--traffic") {
-            Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.sampleTraffic() }
+            timer.tolerance = 0.5
+            let logTimer = Timer.scheduledTimer(withTimeInterval: 9, repeats: true) { [weak self] _ in
                 guard let self else { return }
                 log(self.internetTraffic.title(L("外網")))
                 log(self.localTraffic.title(L("內網")))
                 log(self.resourceTitle)
             }
+            logTimer.tolerance = 1
         }
         // `Porthole --pause-test` pauses every window after a while and plays again later, for testing.
         if TestHooks.flag("--pause-test") {
@@ -594,6 +600,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         badgeTimer = timer
+        // Only sample traffic and resource usage while the menu is actually open.
+        let traffic = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.sampleTraffic() }
+        traffic.tolerance = 0.5
+        RunLoop.main.add(traffic, forMode: .common)
+        trafficTimer = traffic
         // Bring the figures up to date, graphics included, now that they are on screen. Twice:
         // a reading taken a moment ago makes the first one a no-op, and the app's own
         // graphics share needs two readings to be a rate.
@@ -608,6 +619,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard menu === statusItem.menu else { return }
         badgeTimer?.invalidate()
         badgeTimer = nil
+        trafficTimer?.invalidate()
+        trafficTimer = nil
         windowItems = [:]
     }
 

@@ -135,21 +135,32 @@ final class LineNumberGutter: NSView {
     // Top to bottom, like the text.
     override var isFlipped: Bool { true }
 
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+    private static let normalAttributes: [NSAttributedString.Key: Any] = [
+        .font: font,
+        .foregroundColor: NSColor.tertiaryLabelColor,
+    ]
+    private static let invalidAttributes: [NSAttributedString.Key: Any] = [
+        .font: font,
+        .foregroundColor: NSColor.systemRed,
+    ]
+
     override func draw(_ dirtyRect: NSRect) {
         guard let textView, let layout = textView.layoutManager else { return }
         let ruleThickness = Self.width
         let text = textView.string as NSString
         let top = convert(NSPoint.zero, from: textView).y + textView.textContainerInset.height
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        let lineHeight = layout.defaultLineHeight(for: textView.font ?? font)
+        let lineHeight = layout.defaultLineHeight(for: textView.font ?? Self.font)
 
         func draw(_ number: Int, at lineTop: CGFloat) {
-            let label = NSAttributedString(string: "\(number)", attributes: [
-                .font: font,
-                .foregroundColor: invalidLines.contains(number) ? NSColor.systemRed : NSColor.tertiaryLabelColor,
-            ])
+            let y = top + lineTop
+            guard y + lineHeight >= dirtyRect.minY, y <= dirtyRect.maxY else { return }
+            let label = NSAttributedString(
+                string: "\(number)",
+                attributes: invalidLines.contains(number) ? Self.invalidAttributes : Self.normalAttributes
+            )
             let size = label.size()
-            label.draw(at: NSPoint(x: ruleThickness - size.width - 6, y: top + lineTop + (lineHeight - size.height) / 2))
+            label.draw(at: NSPoint(x: ruleThickness - size.width - 6, y: y + (lineHeight - size.height) / 2))
         }
 
         var number = 1

@@ -8,19 +8,25 @@ struct RTPPacket {
     var payload: ArraySlice<UInt8>
 
     init?(_ bytes: [UInt8]) {
-        guard bytes.count >= 12, bytes[0] >> 6 == 2 else { return nil }
-        let csrcCount = Int(bytes[0] & 0x0f)
-        let hasExtension = bytes[0] & 0x10 != 0
-        let hasPadding = bytes[0] & 0x20 != 0
-        marker = bytes[1] & 0x80 != 0
-        payloadType = Int(bytes[1] & 0x7f)
-        sequenceNumber = UInt16(bytes[2]) << 8 | UInt16(bytes[3])
-        timestamp = UInt32(bytes[4]) << 24 | UInt32(bytes[5]) << 16 | UInt32(bytes[6]) << 8 | UInt32(bytes[7])
+        self.init(bytes[...])
+    }
+
+    init?(_ bytes: ArraySlice<UInt8>) {
+        guard bytes.count >= 12 else { return nil }
+        let base = bytes.startIndex
+        guard bytes[base] >> 6 == 2 else { return nil }
+        let csrcCount = Int(bytes[base] & 0x0f)
+        let hasExtension = bytes[base] & 0x10 != 0
+        let hasPadding = bytes[base] & 0x20 != 0
+        marker = bytes[base + 1] & 0x80 != 0
+        payloadType = Int(bytes[base + 1] & 0x7f)
+        sequenceNumber = UInt16(bytes[base + 2]) << 8 | UInt16(bytes[base + 3])
+        timestamp = UInt32(bytes[base + 4]) << 24 | UInt32(bytes[base + 5]) << 16 | UInt32(bytes[base + 6]) << 8 | UInt32(bytes[base + 7])
 
         var start = 12 + csrcCount * 4
         if hasExtension {
             guard bytes.count >= start + 4 else { return nil }
-            let words = Int(bytes[start + 2]) << 8 | Int(bytes[start + 3])
+            let words = Int(bytes[base + start + 2]) << 8 | Int(bytes[base + start + 3])
             start += 4 + words * 4
         }
         var end = bytes.count
@@ -28,7 +34,7 @@ struct RTPPacket {
             end -= Int(padding)
         }
         guard start <= end else { return nil }
-        payload = bytes[start..<end]
+        payload = bytes[(base + start)..<(base + end)]
     }
 }
 
@@ -43,6 +49,7 @@ struct AccessUnit {
 struct Depacketizer {
     let codec: VideoCodec
     private var pending: [[UInt8]] = []
+    private var pendingBytes = 0
     private var pendingTimestamp: UInt32?
     private var fragment: [UInt8]?
     private var lastSequence: UInt16?
@@ -66,6 +73,7 @@ struct Depacketizer {
 
     mutating func reset() {
         pending = []
+        pendingBytes = 0
         pendingTimestamp = nil
         fragment = nil
         lastSequence = nil
@@ -80,6 +88,7 @@ struct Depacketizer {
         // numbering means the frame being put together has a hole in it.
         if let last = lastSequence, packet.sequenceNumber != last &+ 1 {
             pending = []
+            pendingBytes = 0
             pendingTimestamp = nil
             fragment = nil
             damagedTimestamp = packet.timestamp
@@ -91,6 +100,7 @@ struct Depacketizer {
         if let timestamp = pendingTimestamp, timestamp != packet.timestamp, !pending.isEmpty {
             completed.append(AccessUnit(timestamp: timestamp, nalUnits: pending))
             pending = []
+            pendingBytes = 0
             fragment = nil
         }
         pendingTimestamp = packet.timestamp
@@ -101,8 +111,9 @@ struct Depacketizer {
         }
 
         // A stream that never ends its frame would fill memory; drop it and wait for the next whole one.
-        if pending.reduce(fragment?.count ?? 0, { $0 + $1.count }) > Self.frameLimit {
+        if pendingBytes + (fragment?.count ?? 0) > Self.frameLimit {
             pending = []
+            pendingBytes = 0
             fragment = nil
             damagedTimestamp = packet.timestamp
             lost = true
@@ -111,6 +122,7 @@ struct Depacketizer {
         if packet.marker, !pending.isEmpty {
             completed.append(AccessUnit(timestamp: packet.timestamp, nalUnits: pending))
             pending = []
+            pendingBytes = 0
             pendingTimestamp = nil
         }
         if let damaged = damagedTimestamp {
@@ -122,12 +134,17 @@ struct Depacketizer {
         return completed
     }
 
+    private mutating func appendUnit(_ unit: [UInt8]) {
+        pendingBytes += unit.count
+        pending.append(unit)
+    }
+
     private mutating func pushH264(_ payload: ArraySlice<UInt8>) {
         guard let first = payload.first else { return }
         let base = payload.startIndex
         switch first & 0x1f {
         case 1...23: // single NAL unit
-            pending.append(Array(payload))
+            appendUnit(Array(payload))
         case 24: // STAP-A: several NAL units, each with a 2-byte size
             appendAggregated(payload.dropFirst(1))
         case 28: // FU-A: one NAL unit split across packets
@@ -141,7 +158,7 @@ struct Depacketizer {
             guard fragment != nil else { return } // missed the start of this unit
             fragment?.append(contentsOf: payload.dropFirst(2))
             if isEnd, let unit = fragment {
-                pending.append(unit)
+                appendUnit(unit)
                 fragment = nil
             }
         default:
@@ -167,13 +184,13 @@ struct Depacketizer {
             guard fragment != nil else { return }
             fragment?.append(contentsOf: payload.dropFirst(3))
             if isEnd, let unit = fragment {
-                pending.append(unit)
+                appendUnit(unit)
                 fragment = nil
             }
         case 50: // PACI, not used by cameras
             break
         default:
-            pending.append(Array(payload))
+            appendUnit(Array(payload))
         }
     }
 
@@ -183,7 +200,7 @@ struct Depacketizer {
             let size = Int(units[index]) << 8 | Int(units[index + 1])
             index += 2
             guard size > 0, index + size <= units.endIndex else { return }
-            pending.append(Array(units[index..<(index + size)]))
+            appendUnit(Array(units[index..<(index + size)]))
             index += size
         }
     }

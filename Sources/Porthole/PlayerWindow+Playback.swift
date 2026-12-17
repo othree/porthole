@@ -249,10 +249,12 @@ extension PlayerWindowController {
         videoView.showInfo(infoText())
         // A paused window has nothing new to report: the line is written once and left.
         guard !isPaused else { return }
-        infoTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.videoView.showInfo(self.infoText())
         }
+        timer.tolerance = 0.4
+        infoTimer = timer
     }
 
     /// The summary without the window's name, which the window does not need to be told.

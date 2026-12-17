@@ -21,7 +21,8 @@ final class DebugLog {
         DispatchQueue.main.async { [self] in
             let line = "\(formatter.string(from: now))  \(message)"
             lines.append(line)
-            if lines.count > Self.limit {
+            // Trim in batches so appending does not shift the whole array on every line.
+            if lines.count > Self.limit + 200 {
                 lines.removeFirst(lines.count - Self.limit)
             }
             onAppend?(line)

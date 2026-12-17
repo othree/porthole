@@ -43,9 +43,12 @@ extension PlayerWindowController {
         slideTimer?.invalidate()
         slideTimer = nil
         guard isSlideshow else { return }
-        slideTimer = Timer.scheduledTimer(withTimeInterval: config.slideInterval.seconds, repeats: false) { [weak self] _ in
+        let interval = config.slideInterval.seconds
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             self?.slideDue()
         }
+        timer.tolerance = min(interval * 0.2, 5)
+        slideTimer = timer
     }
 
     private func slideDue() {
@@ -59,14 +62,26 @@ extension PlayerWindowController {
 
     /// Puts up the next picture: the following one, or with shuffle any other.
     func nextSlide() {
-        // A folder is looked at again each time, so pictures added or removed are noticed.
+        // A folder is scanned off the main thread, so large or network folders do not stall the UI.
         if let folder = listFile, StreamPlan.isFolder(folder) {
-            let pictures = StreamPlan.pictures(inFolder: folder)
-            if pictures != entries, !pictures.isEmpty {
-                entries = pictures
-                rebuildChoices()
+            let generation = listGeneration
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let pictures = StreamPlan.pictures(inFolder: folder)
+                DispatchQueue.main.async {
+                    guard let self, generation == self.listGeneration, self.isSlideshow else { return }
+                    if pictures != self.entries, !pictures.isEmpty {
+                        self.entries = pictures
+                        self.rebuildChoices()
+                    }
+                    self.advanceSlide()
+                }
             }
+            return
         }
+        advanceSlide()
+    }
+
+    private func advanceSlide() {
         let keys = choices.map(\.key)
         let next = config.slideShuffle
             ? keys.filter { $0 != currentKey }.randomElement()

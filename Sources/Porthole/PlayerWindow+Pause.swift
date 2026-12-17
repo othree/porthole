@@ -108,8 +108,10 @@ extension PlayerWindowController {
     func savePoster(completion: @escaping (CGImage?) -> Void = { _ in }) {
         let id = id
         if player == nil, case .rtsp = current.source {
-            let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer()
-            return completion(buffer.flatMap { Poster.save($0, for: id) })
+            guard let buffer = stream.displayLayer.sampleBufferRenderer.displayedPixelBuffer() else {
+                return completion(nil)
+            }
+            return Poster.save(buffer, for: id, completion: completion)
         }
         guard let player, let item = player.currentItem, item.status == .readyToPlay else { return completion(nil) }
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
@@ -126,7 +128,7 @@ extension PlayerWindowController {
             if output.hasNewPixelBuffer(forItemTime: time),
                let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) {
                 item.remove(output)
-                return completion(Poster.save(buffer, for: id))
+                return Poster.save(buffer, for: id, completion: completion)
             }
             guard ProcessInfo.processInfo.systemUptime - started < 0.8 else {
                 item.remove(output)

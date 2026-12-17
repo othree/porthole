@@ -118,15 +118,20 @@ public enum StreamPlan: Equatable, Sendable {
     /// The pictures in a folder, not its subfolders, in the order Finder sorts names; hidden files are left out.
     /// Each is named after its file, without the file type.
     public static func pictures(inFolder folder: URL) -> [Entry] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names
-            .filter { !$0.hasPrefix(".") && StreamSource.imageExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
-            // A folder named like a picture is still a folder.
-            .filter { !isFolder(folder.appendingPathComponent($0)) }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            .map { name in
-                let url = folder.appendingPathComponent(name)
-                return Entry(channel: nil, name: (name as NSString).deletingPathExtension, text: url.path, source: .image(url))
+        // Fetch isDirectory in one directory pass instead of stat'ing every file individually.
+        let items = (try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+        )) ?? []
+        return items
+            .filter { url in
+                StreamSource.imageExtensions.contains(url.pathExtension.lowercased())
+                    && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
+            }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .map { url in
+                let name = url.lastPathComponent
+                let entryURL = folder.appendingPathComponent(name)
+                return Entry(channel: nil, name: (name as NSString).deletingPathExtension, text: entryURL.path, source: .image(entryURL))
             }
     }
 
@@ -138,18 +143,23 @@ public enum StreamPlan: Equatable, Sendable {
             .filter { $0.source != .invalid }
     }
 
+    private static let bulletPattern = try! NSRegularExpression(pattern: #"^([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?"#)
+    private static let markdownLinkPattern = try! NSRegularExpression(pattern: #"\[([^\]]*)\]\(\s*<?([^\s>)]+)>?[^)]*\)"#)
+
     private static func entry(inLine raw: String) -> Entry? {
         var line = raw.trimmingCharacters(in: .whitespaces)
         guard !line.isEmpty, !line.hasPrefix("#") else { return nil }
         // A list bullet or number, and a task box.
-        line = line.replacingOccurrences(of: #"^([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?"#, with: "", options: .regularExpression)
+        let fullRange = NSRange(line.startIndex..., in: line)
+        line = bulletPattern.stringByReplacingMatches(in: line, range: fullRange, withTemplate: "")
 
         // A Markdown link: [name](address)
-        if let link = try? Regex(#"\[([^\]]*)\]\(\s*<?([^\s>)]+)>?[^)]*\)"#),
-           let match = line.firstMatch(of: link),
-           let title = match[1].substring, let target = match[2].substring {
-            let name = title.trimmingCharacters(in: .whitespaces)
-            let address = String(target)
+        let linkRange = NSRange(line.startIndex..., in: line)
+        if let match = markdownLinkPattern.firstMatch(in: line, range: linkRange),
+           let titleRange = Range(match.range(at: 1), in: line),
+           let targetRange = Range(match.range(at: 2), in: line) {
+            let name = line[titleRange].trimmingCharacters(in: .whitespaces)
+            let address = String(line[targetRange])
             return entry(name: name, address: address)
         }
         var words = line.split(whereSeparator: \.isWhitespace).map(String.init)

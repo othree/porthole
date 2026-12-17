@@ -191,9 +191,13 @@ struct WindowConfig: Codable, Identifiable, Equatable {
 final class SettingsStore {
     static let shared = SettingsStore()
     private(set) var windows: [WindowConfig] = []
+    /// Cached in memory so frequent reads (such as `SoundFocus`) do not decode JSON from UserDefaults.
+    private var cachedGroups: [WindowGroup] = []
     private var urls: [String: String]?
+    private var pendingSave: DispatchWorkItem?
 
     init() {
+        cachedGroups = Preferences.groups
         if let data = Preferences.windows,
            let saved = try? JSONDecoder().decode([WindowConfig].self, from: data) {
             windows = saved
@@ -214,10 +218,14 @@ final class SettingsStore {
         windows.first { $0.id == id }
     }
 
-    func update(_ id: UUID, _ change: (inout WindowConfig) -> Void) {
+    func update(_ id: UUID, debounced: Bool = false, _ change: (inout WindowConfig) -> Void) {
         guard let index = windows.firstIndex(where: { $0.id == id }) else { return }
         change(&windows[index])
-        saveWindows()
+        if debounced {
+            scheduleSaveWindows()
+        } else {
+            saveWindows()
+        }
     }
 
     func add(_ window: WindowConfig) {
@@ -241,7 +249,22 @@ final class SettingsStore {
         return L("攝影機 %@", number)
     }
 
+    private func scheduleSaveWindows() {
+        pendingSave?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.saveWindows() }
+        pendingSave = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Writes any debounced window changes to disk immediately, e.g. before quitting.
+    func flushPendingSave() {
+        guard pendingSave != nil else { return }
+        saveWindows()
+    }
+
     private func saveWindows() {
+        pendingSave?.cancel()
+        pendingSave = nil
         Preferences.windows = try? JSONEncoder().encode(windows)
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
@@ -343,8 +366,11 @@ final class SettingsStore {
     }
 
     var groups: [WindowGroup] {
-        get { Preferences.groups }
-        set { Preferences.groups = newValue }
+        get { cachedGroups }
+        set {
+            cachedGroups = newValue
+            Preferences.groups = newValue
+        }
     }
 
     /// The group the window is in, if it is in one that still exists.

@@ -52,6 +52,11 @@ public final class RTPVideoPipeline {
 
     /// Feeds one RTP packet. Returns the frames it completed, ready for the decoder.
     public func push(rtpPacket bytes: [UInt8]) -> [CMSampleBuffer] {
+        push(rtpPacket: bytes[...])
+    }
+
+    /// Feeds one RTP packet slice without copying it out of the stream parser's buffer.
+    func push(rtpPacket bytes: ArraySlice<UInt8>) -> [CMSampleBuffer] {
         guard let packet = RTPPacket(bytes), packet.payloadType == payloadType else { return [] }
         let units = depacketizer.push(packet)
         if depacketizer.takeLoss() {

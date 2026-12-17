@@ -16,13 +16,14 @@ enum Poster {
         folder.appendingPathComponent(id.uuidString + ".jpg")
     }
 
-    /// Keeps the picture for the next launch and returns it for showing now.
-    @discardableResult
-    static func save(_ pixelBuffer: CVPixelBuffer, for id: UUID) -> CGImage? {
-        let image = CIImage(cvPixelBuffer: pixelBuffer)
-        guard let picture = context.createCGImage(image, from: image.extent) else { return nil }
+    /// Keeps the picture for the next launch and hands the decoded image back on the main thread.
+    static func save(_ pixelBuffer: CVPixelBuffer, for id: UUID, completion: @escaping (CGImage?) -> Void = { _ in }) {
         let file = file(for: id)
         queue.async {
+            let image = CIImage(cvPixelBuffer: pixelBuffer)
+            let picture = context.createCGImage(image, from: image.extent)
+            DispatchQueue.main.async { completion(picture) }
+            guard let picture else { return }
             // ImageIO throughout: unlike AppKit's image classes it is at home on any thread.
             let data = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
@@ -30,7 +31,6 @@ enum Poster {
             guard CGImageDestinationFinalize(destination) else { return }
             PrivateFile.write(data as Data, to: file)
         }
-        return picture
     }
 
     static func load(for id: UUID) -> CGImage? {

@@ -44,7 +44,7 @@ extension PlayerWindowController {
         let wasMuted = config.muted
         // Turning up a window that yielded its sound asks for it back.
         if value >= 0.03, hasYieldedSound { SoundFocus.shared.take(self) }
-        settings.update(id) {
+        settings.update(id, debounced: true) {
             if value < 0.03 {
                 $0.muted = true
             } else {

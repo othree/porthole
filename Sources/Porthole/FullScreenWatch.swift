@@ -14,8 +14,10 @@ final class FullScreenWatch {
 
     func start() {
         guard timer == nil else { return }
-        // A page going full screen changes neither the app in front nor the desktop, so it is also checked every second.
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
+        // A page going full screen changes neither the app in front nor the desktop, so it is also checked periodically.
+        let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.check() }
+        timer.tolerance = 0.5
+        self.timer = timer
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -39,8 +41,10 @@ final class FullScreenWatch {
     }
 
     private func update(_ screens: [NSRect]) {
+        let changed = screens != covered
         covered = screens
-        // Every time, so a window made or set on top since the last check is placed too.
+        // Skip work when nothing is covered and nothing changed; when covered, notify so new floating windows step aside too.
+        guard changed || !screens.isEmpty else { return }
         onChange?(screens)
     }
 

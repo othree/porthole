@@ -124,11 +124,15 @@ final class SoundFocus {
             again = false
             rounds += 1
             let all = windows()
-            let groups = groups()
-            let keyed = all.map { (window: $0, key: groupKey(of: $0)) }
+            let currentGroups = groups()
+            let groupByID = Dictionary(uniqueKeysWithValues: currentGroups.map { ($0.id, $0) })
+            let keyed = all.map { window -> (window: PlayerWindowController, key: UUID?) in
+                let key = window.config.group.flatMap { groupByID[$0]?.id }
+                return (window, key)
+            }
 
             // Only one playing: the others pause, which comes back here for the sound.
-            let onePlaying = Set(groups.filter(\.onePlaying).map(\.id))
+            let onePlaying = Set(currentGroups.filter(\.onePlaying).map(\.id))
             let stopping = Self.toPause(
                 keyed.map { ($0.window.id, $0.key, $0.window.isPlayingForGroup) },
                 order: playOrder, onePlaying: { $0.map(onePlaying.contains) ?? false }
@@ -140,9 +144,14 @@ final class SoundFocus {
                 window.togglePause(byUser: false)
             }
 
+            let generalOneSound = enabled()
             let next = Self.heard(
                 keyed.map { ($0.window.id, $0.key, $0.window.canBeHeard) },
-                order: order, oneSound: oneSound
+                order: order,
+                oneSound: { key in
+                    guard let key else { return generalOneSound }
+                    return groupByID[key]?.oneSound ?? false
+                }
             )
             // Also whether each window yields: one moved into or out of a group may change that
             // while the window heard in each group stays the same.

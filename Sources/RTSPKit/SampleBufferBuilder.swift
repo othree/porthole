@@ -74,33 +74,40 @@ final class SampleBufferBuilder {
         }
 
         // The decoder expects each NAL unit prefixed with its length in 4 bytes.
-        var data: [UInt8] = []
-        data.reserveCapacity(slices.reduce(0) { $0 + $1.count + 4 })
-        for nal in slices {
-            let length = UInt32(nal.count)
-            data.append(UInt8(truncatingIfNeeded: length >> 24))
-            data.append(UInt8(truncatingIfNeeded: length >> 16))
-            data.append(UInt8(truncatingIfNeeded: length >> 8))
-            data.append(UInt8(truncatingIfNeeded: length))
-            data.append(contentsOf: nal)
-        }
-
+        // Write directly into the block buffer to avoid an intermediate array allocation and copy.
+        let totalLength = slices.reduce(0) { $0 + $1.count + 4 }
         var blockBuffer: CMBlockBuffer?
         guard CMBlockBufferCreateWithMemoryBlock(
-            allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: data.count,
+            allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: totalLength,
             blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
-            offsetToData: 0, dataLength: data.count, flags: 0, blockBufferOut: &blockBuffer
+            offsetToData: 0, dataLength: totalLength, flags: kCMBlockBufferAssureMemoryNowFlag,
+            blockBufferOut: &blockBuffer
         ) == noErr, let blockBuffer else { return nil }
-        guard CMBlockBufferReplaceDataBytes(
-            with: data, blockBuffer: blockBuffer, offsetIntoDestination: 0, dataLength: data.count
-        ) == noErr else { return nil }
+        var dataPointer: UnsafeMutablePointer<CChar>?
+        guard CMBlockBufferGetDataPointer(
+            blockBuffer, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: nil, dataPointerOut: &dataPointer
+        ) == noErr, let rawPointer = dataPointer else { return nil }
+        var cursor = UnsafeMutableRawPointer(rawPointer)
+        for nal in slices {
+            let length = UInt32(nal.count)
+            cursor.storeBytes(of: length.bigEndian, as: UInt32.self)
+            cursor += 4
+            if !nal.isEmpty {
+                nal.withUnsafeBytes { bytes in
+                    if let base = bytes.baseAddress {
+                        cursor.copyMemory(from: base, byteCount: bytes.count)
+                    }
+                }
+                cursor += nal.count
+            }
+        }
 
         var timing = CMSampleTimingInfo(
             duration: .invalid,
             presentationTimeStamp: presentationTime(for: unit.timestamp),
             decodeTimeStamp: .invalid
         )
-        var size = data.count
+        var size = totalLength
         var sampleBuffer: CMSampleBuffer?
         guard CMSampleBufferCreateReady(
             allocator: kCFAllocatorDefault, dataBuffer: blockBuffer, formatDescription: format,
