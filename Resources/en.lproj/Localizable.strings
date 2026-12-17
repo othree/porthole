@@ -3,292 +3,292 @@
 /* Sources/Porthole/AddressEditor.swift:18 */
 "網址" = "Address";
 
-/* Sources/Porthole/AppDelegate.swift:48 */
+/* Sources/Porthole/AppDelegate.swift:51 */
 "CPU：測量中…" = "CPU: measuring…";
 
-/* Sources/Porthole/AppDelegate.swift:72 */
+/* Sources/Porthole/AppDelegate.swift:76 */
 "結束，留下各視窗最後的畫面" = "Quitting, keeping each window's last picture";
 
-/* Sources/Porthole/AppDelegate.swift:96 */
+/* Sources/Porthole/AppDelegate.swift:99 */
 "Porthole 設定" = "Porthole Settings";
 
-/* Sources/Porthole/AppDelegate.swift:132 */
+/* Sources/Porthole/AppDelegate.swift:136 */
 "開發版" = "development build";
 
-/* Sources/Porthole/AppDelegate.swift:133 */
+/* Sources/Porthole/AppDelegate.swift:137 */
 "Porthole %@ 啟動，%@ 個視窗" = "Porthole %@ started, %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:136 */
+/* Sources/Porthole/AppDelegate.swift:140 */
 "。當機報告：%@" = ". Crash report: %@";
 
-/* Sources/Porthole/AppDelegate.swift:146 */
+/* Sources/Porthole/AppDelegate.swift:150 */
 "已經在執行中，改為顯示設定視窗" = "Already running, showing settings instead";
 
-/* Sources/Porthole/AppDelegate.swift:300 */
+/* Sources/Porthole/AppDelegate.swift:306 */
 "（測試）放開長按，放開前視窗 %@×%@，聽聲音中：%@" = "(test) Hold released, window was %@×%@, listening: %@";
 
-/* Sources/Porthole/AppDelegate.swift:327 */
+/* Sources/Porthole/AppDelegate.swift:334 */
 "外網" = "Internet";
 
-/* Sources/Porthole/AppDelegate.swift:328 */
+/* Sources/Porthole/AppDelegate.swift:335 */
 "內網" = "Local network";
 
-/* Sources/Porthole/AppDelegate.swift:354 */
+/* Sources/Porthole/AppDelegate.swift:362 */
 "故意當掉（測試）" = "Crashing on purpose (test)";
 
-/* Sources/Porthole/AppDelegate.swift:395 */
+/* Sources/Porthole/AppDelegate.swift:403 */
 "設定視窗的圖存到 %@" = "Settings window image saved to %@";
 
-/* Sources/Porthole/AppDelegate.swift:411 */
+/* Sources/Porthole/AppDelegate.swift:419 */
 "視窗的圖存到 %@（%@ 秒）" = "Window images saved to %@ (%@ s)";
 
-/* Sources/Porthole/AppDelegate.swift:467 */
+/* Sources/Porthole/AppDelegate.swift:475 */
 "[%@] %@（%@）" = "[%@] %@ (%@)";
 
-/* Sources/Porthole/AppDelegate.swift:482 */
+/* Sources/Porthole/AppDelegate.swift:490 */
 "拖放的這些無法顯示：%@" = "Dropped items that cannot be shown: %@";
 
-/* Sources/Porthole/AppDelegate.swift:482 */
+/* Sources/Porthole/AppDelegate.swift:490 */
 "、" = ", ";
 
-/* Sources/Porthole/AppDelegate.swift:491 */
+/* Sources/Porthole/AppDelegate.swift:499 */
 "從選單列圖示新增視窗「%@」" = "Added window “%@” from the menu bar icon";
 
-/* Sources/Porthole/AppDelegate.swift:500 */
+/* Sources/Porthole/AppDelegate.swift:508 */
 "移除「%@」？" = "Remove “%@”?";
 
-/* Sources/Porthole/AppDelegate.swift:501 */
+/* Sources/Porthole/AppDelegate.swift:509 */
 "這個視窗和它的網址會被刪除。" = "This window and its address will be deleted.";
 
-/* Sources/Porthole/AppDelegate.swift:502 */
+/* Sources/Porthole/AppDelegate.swift:510 */
 "移除" = "Remove";
 
-/* Sources/Porthole/AppDelegate.swift:503 */
+/* Sources/Porthole/AppDelegate.swift:511 */
 "取消" = "Cancel";
 
-/* Sources/Porthole/AppDelegate.swift:506 */
+/* Sources/Porthole/AppDelegate.swift:514 */
 "移除視窗「%@」" = "Removed window “%@”";
 
-/* Sources/Porthole/AppDelegate.swift:535 */
+/* Sources/Porthole/AppDelegate.swift:543 */
 "清掉 %@ 個用不到的串流標題" = "Cleared %@ unused stream titles";
 
-/* Sources/Porthole/AppDelegate.swift:543 */
+/* Sources/Porthole/AppDelegate.swift:551 */
 "Porthole 上次沒有正常結束" = "Porthole did not quit normally last time";
 
-/* Sources/Porthole/AppDelegate.swift:544 */
+/* Sources/Porthole/AppDelegate.swift:552 */
 "。" = ". ";
 
-/* Sources/Porthole/AppDelegate.swift:545 */
+/* Sources/Porthole/AppDelegate.swift:553 */
 "沒有找到 macOS 的當機報告。結束前的記錄留在記錄檔裡。" = "No macOS crash report was found. The log from before the end is in the log files.";
 
-/* Sources/Porthole/AppDelegate.swift:546 */
+/* Sources/Porthole/AppDelegate.swift:554 */
 "macOS 留下了當機報告，結束前的記錄也留在記錄檔裡。回報問題時附上這兩個檔案會很有幫助。" = "macOS left a crash report, and the log from before the end is in the log files. Attaching both to a bug report helps a lot.";
 
-/* Sources/Porthole/AppDelegate.swift:547 */
+/* Sources/Porthole/AppDelegate.swift:555 */
 "顯示當機報告" = "Show Crash Report";
 
-/* Sources/Porthole/AppDelegate.swift:548 */
+/* Sources/Porthole/AppDelegate.swift:556 */
 "顯示記錄檔" = "Show Log Files";
 
-/* Sources/Porthole/AppDelegate.swift:549 */
+/* Sources/Porthole/AppDelegate.swift:557 */
 "關閉" = "Close";
 
-/* Sources/Porthole/AppDelegate.swift:568 */
+/* Sources/Porthole/AppDelegate.swift:576 */
 "已隱藏" = "Hidden";
 
-/* Sources/Porthole/AppDelegate.swift:630 */
+/* Sources/Porthole/AppDelegate.swift:645 */
 "%@：無" = "%@: none";
 
-/* Sources/Porthole/AppDelegate.swift:636 */
+/* Sources/Porthole/AppDelegate.swift:651 */
 "%@：%.2f Mbps · 每天約 %@" = "%@: %.2f Mbps · about %@ a day";
 
-/* Sources/Porthole/AppDelegate.swift:681 */
+/* Sources/Porthole/AppDelegate.swift:696 */
 "CPU %.1f%%%@ · 記憶體 %.0f MB" = "CPU %.1f%%%@ · memory %.0f MB";
 
-/* Sources/Porthole/AppDelegate.swift:725 */
+/* Sources/Porthole/AppDelegate.swift:740 */
 "全部暫停" = "Pause All";
 
-/* Sources/Porthole/AppDelegate.swift:731 */
+/* Sources/Porthole/AppDelegate.swift:746 */
 "全部恢復播放" = "Resume All";
 
-/* Sources/Porthole/AppDelegate.swift:736 */
+/* Sources/Porthole/AppDelegate.swift:751 */
 "隱藏全部視窗##menu" = "Hide All Windows";
 
-/* Sources/Porthole/AppDelegate.swift:739 */
+/* Sources/Porthole/AppDelegate.swift:754 */
 "隱藏攝影機##menu" = "Hide Cameras";
 
-/* Sources/Porthole/AppDelegate.swift:743 */
+/* Sources/Porthole/AppDelegate.swift:758 */
 "新增視窗…" = "New Window…";
 
-/* Sources/Porthole/AppDelegate.swift:747 */
+/* Sources/Porthole/AppDelegate.swift:762 */
 "貼齊格線##menu" = "Snap to Grid";
 
-/* Sources/Porthole/AppDelegate.swift:750 */
+/* Sources/Porthole/AppDelegate.swift:765 */
 "看不到時暫停##menu" = "Pause When Hidden";
 
-/* Sources/Porthole/AppDelegate.swift:753 */
+/* Sources/Porthole/AppDelegate.swift:768 */
 "全螢幕時退到後面##menu" = "Step Back for Full Screen";
 
-/* Sources/Porthole/AppDelegate.swift:761 */
+/* Sources/Porthole/AppDelegate.swift:776 */
 "登入時啟動##menu" = "Open at Login";
 
-/* Sources/Porthole/AppDelegate.swift:769 */
+/* Sources/Porthole/AppDelegate.swift:784 */
 "登入時啟動設定失敗：%@" = "Could not set open at login: %@";
 
-/* Sources/Porthole/AppDelegate.swift:774 */
+/* Sources/Porthole/AppDelegate.swift:789 */
 "移到「應用程式」資料夾…" = "Move to Applications Folder…";
 
-/* Sources/Porthole/AppDelegate.swift:777 */
+/* Sources/Porthole/AppDelegate.swift:792 */
 "安裝 yt-dlp" = "Install yt-dlp";
 
-/* Sources/Porthole/AppDelegate.swift:780 */
+/* Sources/Porthole/AppDelegate.swift:795 */
 "yt-dlp 安裝失敗" = "yt-dlp could not be installed";
 
-/* Sources/Porthole/AppDelegate.swift:785 */
+/* Sources/Porthole/AppDelegate.swift:800 */
 "更新 yt-dlp" = "Update yt-dlp";
 
-/* Sources/Porthole/AppDelegate.swift:788 */
+/* Sources/Porthole/AppDelegate.swift:803 */
 "yt-dlp 沒有更新" = "yt-dlp was not updated";
 
-/* Sources/Porthole/AppDelegate.swift:788 */
+/* Sources/Porthole/AppDelegate.swift:803 */
 "詳細原因請看「除錯訊息」。" = "See Debug Log for details.";
 
-/* Sources/Porthole/AppDelegate.swift:794 */
+/* Sources/Porthole/AppDelegate.swift:809 */
 "設定…" = "Settings…";
 
-/* Sources/Porthole/AppDelegate.swift:796 */
+/* Sources/Porthole/AppDelegate.swift:811 */
 "⚠︎ 上次異常結束…" = "⚠︎ Did Not Quit Normally Last Time…";
 
-/* Sources/Porthole/AppDelegate.swift:798 */
+/* Sources/Porthole/AppDelegate.swift:813 */
 "除錯訊息" = "Debug Log";
 
-/* Sources/Porthole/AppDelegate.swift:800 */
+/* Sources/Porthole/AppDelegate.swift:815 */
 "結束 Porthole" = "Quit Porthole";
 
-/* Sources/Porthole/AppDelegate.swift:810 */
+/* Sources/Porthole/AppDelegate.swift:825 */
 "隱藏視窗" = "Hide Window";
 
-/* Sources/Porthole/AppDelegate.swift:812 */
+/* Sources/Porthole/AppDelegate.swift:827 */
 "顯示視窗##menu" = "Show Window";
 
-/* Sources/Porthole/AppDelegate.swift:815 */
+/* Sources/Porthole/AppDelegate.swift:830 */
 "播放" = "Play";
 
-/* Sources/Porthole/AppDelegate.swift:815 */
+/* Sources/Porthole/AppDelegate.swift:830 */
 "暫停" = "Pause";
 
-/* Sources/Porthole/AppDelegate.swift:817 */
+/* Sources/Porthole/AppDelegate.swift:832 */
 "重新連線" = "Reconnect";
 
-/* Sources/Porthole/AppDelegate.swift:818 */
+/* Sources/Porthole/AppDelegate.swift:833 */
 "[%@] 手動重新連線" = "[%@] Reconnecting by hand";
 
-/* Sources/Porthole/AppDelegate.swift:822 */
+/* Sources/Porthole/AppDelegate.swift:837 */
 "選擇串流…" = "Choose Stream…";
 
-/* Sources/Porthole/AppDelegate.swift:823 */
+/* Sources/Porthole/AppDelegate.swift:838 */
 "切換串流" = "Switch Stream";
 
-/* Sources/Porthole/AppDelegate.swift:828 */
+/* Sources/Porthole/AppDelegate.swift:843 */
 "顯示在所有桌面##menu" = "Show on All Desktops";
 
-/* Sources/Porthole/AppDelegate.swift:832 */
+/* Sources/Porthole/AppDelegate.swift:847 */
 "視窗層級##menu" = "Window Level";
 
-/* Sources/Porthole/AppDelegate.swift:842 */
+/* Sources/Porthole/AppDelegate.swift:857 */
 "尺寸" = "Size";
 
-/* Sources/Porthole/AppDelegate.swift:847 */
+/* Sources/Porthole/AppDelegate.swift:862 */
 "%@ × %@（%@ × %@ px）" = "%@ × %@ (%@ × %@ px)";
 
-/* Sources/Porthole/AppDelegate.swift:855 */
+/* Sources/Porthole/AppDelegate.swift:870 */
 "畫面##menu" = "Fill Mode";
 
-/* Sources/Porthole/AppDelegate.swift:874 */
+/* Sources/Porthole/AppDelegate.swift:889 */
 "改聽這個視窗" = "Listen to This Window";
 
-/* Sources/Porthole/AppDelegate.swift:876 */
+/* Sources/Porthole/AppDelegate.swift:891 */
 "靜音" = "Mute";
 
-/* Sources/Porthole/AppDelegate.swift:883 */
+/* Sources/Porthole/AppDelegate.swift:898 */
 "顯示串流資訊##menu" = "Show Stream Details";
 
-/* Sources/Porthole/AppDelegate.swift:887 */
+/* Sources/Porthole/AppDelegate.swift:902 */
 "放大尺寸##menu" = "Enlarge To";
 
-/* Sources/Porthole/AppDelegate.swift:895 */
+/* Sources/Porthole/AppDelegate.swift:910 */
 "設定此視窗…" = "Settings for This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:896 */
+/* Sources/Porthole/AppDelegate.swift:911 */
 "移除此視窗…" = "Remove This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:915 */
+/* Sources/Porthole/AppDelegate.swift:930 */
 "全部暫停：%@ 個視窗" = "Pause all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:922 */
+/* Sources/Porthole/AppDelegate.swift:937 */
 "全部恢復播放：%@ 個視窗" = "Resume all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:934 */
+/* Sources/Porthole/AppDelegate.swift:949 */
 "暫時隱藏全部視窗" = "Put all windows away for now";
 
-/* Sources/Porthole/AppDelegate.swift:934 */
+/* Sources/Porthole/AppDelegate.swift:949 */
 "顯示暫時隱藏的視窗" = "Bringing back windows put away";
 
-/* Sources/Porthole/AppDelegate.swift:940 */
+/* Sources/Porthole/AppDelegate.swift:955 */
 "暫時隱藏攝影機" = "Put cameras away for now";
 
-/* Sources/Porthole/AppDelegate.swift:940 */
+/* Sources/Porthole/AppDelegate.swift:955 */
 "顯示暫時隱藏的攝影機" = "Bringing back cameras put away";
 
-/* Sources/Porthole/AppDelegate.swift:1000 */
+/* Sources/Porthole/AppDelegate.swift:1015 */
 "看不懂的指令：%@" = "Unknown command: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1008 */
+/* Sources/Porthole/AppDelegate.swift:1023 */
 "指令 %@：沒有叫「%@」的視窗" = "Command %@: no window named “%@”";
 
-/* Sources/Porthole/AppDelegate.swift:1012 */
+/* Sources/Porthole/AppDelegate.swift:1027 */
 "指令 %@：%@" = "Command %@: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1033 */
+/* Sources/Porthole/AppDelegate.swift:1048 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] Not on screen, not enlarging";
 
-/* Sources/Porthole/AppDelegate.swift:1165 */
+/* Sources/Porthole/AppDelegate.swift:1182 */
 "編輯" = "Edit";
 
-/* Sources/Porthole/AppDelegate.swift:1166 */
+/* Sources/Porthole/AppDelegate.swift:1183 */
 "還原" = "Undo";
 
-/* Sources/Porthole/AppDelegate.swift:1167 */
+/* Sources/Porthole/AppDelegate.swift:1184 */
 "重做" = "Redo";
 
-/* Sources/Porthole/AppDelegate.swift:1169 */
+/* Sources/Porthole/AppDelegate.swift:1186 */
 "剪下" = "Cut";
 
-/* Sources/Porthole/AppDelegate.swift:1170 */
+/* Sources/Porthole/AppDelegate.swift:1187 */
 "拷貝" = "Copy";
 
-/* Sources/Porthole/AppDelegate.swift:1171 */
+/* Sources/Porthole/AppDelegate.swift:1188 */
 "貼上" = "Paste";
 
-/* Sources/Porthole/AppDelegate.swift:1172 */
+/* Sources/Porthole/AppDelegate.swift:1189 */
 "全選" = "Select All";
 
-/* Sources/Porthole/AppDelegate.swift:1176 */
+/* Sources/Porthole/AppDelegate.swift:1193 */
 "視窗##singular" = "Window";
 
-/* Sources/Porthole/DebugLog.swift:66 */
+/* Sources/Porthole/DebugLog.swift:67 */
 "Porthole 除錯訊息" = "Porthole Debug Log";
 
-/* Sources/Porthole/DebugLog.swift:88 */
+/* Sources/Porthole/DebugLog.swift:89 */
 "拷貝全部" = "Copy All";
 
-/* Sources/Porthole/DebugLog.swift:89 */
+/* Sources/Porthole/DebugLog.swift:90 */
 "清除" = "Clear";
 
-/* Sources/Porthole/DebugLog.swift:90 */
+/* Sources/Porthole/DebugLog.swift:91 */
 "記錄檔" = "Log Files";
 
-/* Sources/Porthole/DebugLog.swift:91 */
+/* Sources/Porthole/DebugLog.swift:92 */
 "在 Finder 顯示存下來的記錄，包括上次結束前的" = "Show the saved logs in Finder, including the one from before the last quit";
 
 /* Sources/Porthole/DoubleClickAction.swift:19 */
@@ -456,49 +456,49 @@
 /* Sources/Porthole/PlayerWindow+Pause.swift:55 */
 "[%@] 暫停" = "[%@] Paused";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:173 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:175 */
 "[%@] 播放時段結束，暫停" = "[%@] Scheduled times ended, paused";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:191 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:193 */
 "[%@] 回到播放時段，繼續播放" = "[%@] Scheduled times started, resumed";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:205 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:207 */
 "螢幕關閉" = "display off";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:206 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:208 */
 "螢幕鎖定" = "screen locked";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:207 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:209 */
 "螢幕保護程式" = "screen saver";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:208 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:210 */
 "電腦睡眠" = "Mac asleep";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:209 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:211 */
 "切換到別的使用者" = "switched to another user";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:264 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:266 */
 "[%@] %@，暫停" = "[%@] %@, paused";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:310 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:312 */
 "[%@] 螢幕回來了，繼續播放" = "[%@] Screen back, resumed";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:326 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:328 */
 "[%@] 又看得到了，繼續播放" = "[%@] Visible again, resumed";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:344 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:346 */
 "[%@] 看不到視窗（在別的桌面或被蓋住），暫停" = "[%@] Not visible (another desktop or covered), paused";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:380 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:382 */
 "[%@] 繼續播放" = "[%@] Resumed";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:392 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:394 */
 "[%@] 繼續播放，暫停了 %@ 秒，重新載入串流" = "[%@] Resumed after %@ s paused, reloading the stream";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:404 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:406 */
 "[%@] 已跳到最新的位置（落後直播 %.0f 秒）" = "[%@] Jumped to the newest point (was %.0f s behind live)";
 
-/* Sources/Porthole/PlayerWindow+Pause.swift:413 */
+/* Sources/Porthole/PlayerWindow+Pause.swift:415 */
 "[%@] 繼續播放後沒有畫面，重新查詢串流" = "[%@] No picture after resuming, looking up the stream again";
 
 /* Sources/Porthole/PlayerWindow+Playback.swift:41 */
@@ -546,40 +546,40 @@
 /* Sources/Porthole/PlayerWindow+Playback.swift:236 */
 "[%@] 視窗大小改變，解析度上限改為 %@p" = "[%@] Window resized, resolution limit now %@p";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:262 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:264 */
 "%@：" = "%@: ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:262 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:264 */
 "YouTube（系統播放器）· " = "YouTube (system player) · ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:262 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:264 */
 "播放中 · " = "Playing · ";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:276 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:278 */
 "[%@] 播放結束，換下一個" = "[%@] Playback ended, moving to the next one";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:279 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:281 */
 "[%@] 播放結束，從頭重播" = "[%@] Playback ended, playing again from the start";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:283 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:285 */
 "[%@] 直播結束，重新看清單" = "[%@] Live stream ended, checking the list again";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:286 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:288 */
 "[%@] 直播結束" = "[%@] Live stream ended";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:304 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:306 */
 "[%@] 上次查到的串流不能用了（%@），重新查詢" = "[%@] The stream found last time no longer works (%@), looking it up again";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:308 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:310 */
 "[%@] 系統播放器失敗：%@。重新查詢串流" = "[%@] System player failed: %@. Looking up the stream again";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:339 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:341 */
 "[%@] 這個網址無法內嵌，直接顯示 YouTube 頁面" = "[%@] This address cannot be embedded, showing the YouTube page instead";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:344 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:346 */
 "[%@] 用 YouTube 內嵌播放器播放" = "[%@] Playing with YouTube's embedded player";
 
-/* Sources/Porthole/PlayerWindow+Playback.swift:356 */
+/* Sources/Porthole/PlayerWindow+Playback.swift:358 */
 "[%@] 顯示網頁 %@" = "[%@] Showing web page %@";
 
 /* Sources/Porthole/PlayerWindow+Protect.swift:44 */
@@ -1005,10 +1005,10 @@
 /* Sources/Porthole/Settings.swift:87 */
 "特大" = "Extra large";
 
-/* Sources/Porthole/Settings.swift:202 */
+/* Sources/Porthole/Settings.swift:206 */
 "攝影機 1" = "Camera 1";
 
-/* Sources/Porthole/Settings.swift:238 */
+/* Sources/Porthole/Settings.swift:246 */
 "攝影機 %@" = "Camera %@";
 
 /* Sources/Porthole/SettingsModel+Protect.swift:14 */
@@ -1059,472 +1059,475 @@
 /* Sources/Porthole/SettingsModel+Protect.swift:94 */
 "%@ 偵測到%@時，視窗%@ %@ 秒。%@" = "When %@ detects %@, the window will %@ for %@ seconds. %@";
 
-/* Sources/Porthole/SettingsView.swift:160 */
+/* Sources/Porthole/SettingsView.swift:189 */
 "群組 %@" = "Group %@";
 
-/* Sources/Porthole/SettingsView.swift:197 */
+/* Sources/Porthole/SettingsView.swift:226 */
 "先按「儲存並連線」，才能把新視窗放進群組" = "Click Save and Connect first to put a new window in a group";
 
-/* Sources/Porthole/SettingsView.swift:337 */
+/* Sources/Porthole/SettingsView.swift:366 */
 "要加上 ⌘、⌥ 或 ⌃ 其中一個（F1–F20 可以單獨使用）" = "Include ⌘, ⌥ or ⌃ (F1–F20 can be used alone)";
 
-/* Sources/Porthole/SettingsView.swift:390 */
+/* Sources/Porthole/SettingsView.swift:419 */
 "處理中…" = "Working…";
 
-/* Sources/Porthole/SettingsView.swift:391 */
+/* Sources/Porthole/SettingsView.swift:420 */
 "尚未安裝" = "Not installed";
 
-/* Sources/Porthole/SettingsView.swift:392 */
+/* Sources/Porthole/SettingsView.swift:421 */
 "已安裝（app 自己的副本）" = "Installed (the app's own copy)";
 
-/* Sources/Porthole/SettingsView.swift:392 */
+/* Sources/Porthole/SettingsView.swift:421 */
 "使用系統的 %@" = "Using the system's %@";
 
-/* Sources/Porthole/SettingsView.swift:400 */
+/* Sources/Porthole/SettingsView.swift:429 */
 "yt-dlp 已是最新或已更新" = "yt-dlp is up to date";
 
-/* Sources/Porthole/SettingsView.swift:400 */
+/* Sources/Porthole/SettingsView.swift:429 */
 "yt-dlp 沒有更新，詳細原因請看「除錯訊息」" = "yt-dlp was not updated. See Debug Log for details";
 
-/* Sources/Porthole/SettingsView.swift:405 */
+/* Sources/Porthole/SettingsView.swift:434 */
 "yt-dlp 安裝失敗：%@" = "yt-dlp could not be installed: %@";
 
-/* Sources/Porthole/SettingsView.swift:405 */
+/* Sources/Porthole/SettingsView.swift:434 */
 "yt-dlp 已安裝" = "yt-dlp is installed";
 
-/* Sources/Porthole/SettingsView.swift:484 */
+/* Sources/Porthole/SettingsView.swift:535 */
 "這些無法加入：%@" = "These cannot be added: %@";
 
-/* Sources/Porthole/SettingsView.swift:495 */
+/* Sources/Porthole/SettingsView.swift:546 */
 "已加入「%@」，按「儲存並連線」開始顯示" = "Added “%@”. Click Save and Connect to start showing it.";
 
-/* Sources/Porthole/SettingsView.swift:513 */
+/* Sources/Porthole/SettingsView.swift:564 */
 "按「儲存並連線」後才會移除視窗" = "The window is removed when you click Save and Connect";
 
-/* Sources/Porthole/SettingsView.swift:595 */
+/* Sources/Porthole/SettingsView.swift:646 */
 "查不到這個網址的標題" = "Could not find a title for this address";
 
-/* Sources/Porthole/SettingsView.swift:658 */
+/* Sources/Porthole/SettingsView.swift:709 */
 "選擇串流清單檔案（.txt 或 .md，一行一個網址）" = "Choose a stream list file (.txt or .md, one address per line)";
 
-/* Sources/Porthole/SettingsView.swift:670 */
+/* Sources/Porthole/SettingsView.swift:721 */
 "選擇雙擊視窗時要開啟的 app" = "Choose the app to open";
 
-/* Sources/Porthole/SettingsView.swift:671 */
+/* Sources/Porthole/SettingsView.swift:722 */
 "選擇" = "Choose";
 
-/* Sources/Porthole/SettingsView.swift:706 */
+/* Sources/Porthole/SettingsView.swift:757 */
 "第 %@ 行" = " on line %@";
 
-/* Sources/Porthole/SettingsView.swift:707 */
+/* Sources/Porthole/SettingsView.swift:758 */
 "「%@」的網址%@格式不正確，每個網址都應該以 rtsp:// 或 https:// 開頭" = "The address of “%@” is not valid%@. Each address should start with rtsp:// or https://";
 
-/* Sources/Porthole/SettingsView.swift:742 */
+/* Sources/Porthole/SettingsView.swift:793 */
 "已儲存" = "Saved";
 
-/* Sources/Porthole/SettingsView.swift:766 */
+/* Sources/Porthole/SettingsView.swift:817 */
 "儲存並連線" = "Save and Connect";
 
-/* Sources/Porthole/SettingsView.swift:770 */
+/* Sources/Porthole/SettingsView.swift:821 */
 "儲存名稱、網址和開啟項目的修改" = "Save the changes to the name, address and what to open";
 
-/* Sources/Porthole/SettingsView.swift:770 */
+/* Sources/Porthole/SettingsView.swift:821 */
 "沒有需要儲存的修改。「一般」「顯示」頁的選項和滑鼠動作會立刻生效" = "No changes to save. Options on the General and Display pages and mouse actions take effect at once";
 
-/* Sources/Porthole/SettingsView.swift:824 */
+/* Sources/Porthole/SettingsView.swift:879 */
 "未命名" = "Untitled";
 
-/* Sources/Porthole/SettingsView.swift:836 */
+/* Sources/Porthole/SettingsView.swift:914 */
 "把視窗拖到這裡" = "Drag windows here";
 
-/* Sources/Porthole/SettingsView.swift:850 */
+/* Sources/Porthole/SettingsView.swift:953 */
 "一般" = "General";
 
-/* Sources/Porthole/SettingsView.swift:852 */
+/* Sources/Porthole/SettingsView.swift:958 */
 "視窗" = "Windows";
 
-/* Sources/Porthole/SettingsView.swift:856 */
+/* Sources/Porthole/SettingsView.swift:964 */
 "未命名群組" = "Untitled Group";
 
-/* Sources/Porthole/SettingsView.swift:871 */
+/* Sources/Porthole/SettingsView.swift:978 */
 "把網址、圖片、資料夾或清單檔案拖到這裡，新增一個視窗" = "Drag addresses, pictures, a folder or a list file here to add a window";
 
-/* Sources/Porthole/SettingsView.swift:877 */
+/* Sources/Porthole/SettingsView.swift:984 */
 "新增視窗" = "Add a window";
 
-/* Sources/Porthole/SettingsView.swift:882 */
+/* Sources/Porthole/SettingsView.swift:989 */
 "移除選取的視窗" = "Remove the selected window";
 
-/* Sources/Porthole/SettingsView.swift:902 */
+/* Sources/Porthole/SettingsView.swift:1009 */
 "來源" = "Source";
 
-/* Sources/Porthole/SettingsView.swift:903 */
+/* Sources/Porthole/SettingsView.swift:1010 */
 "顯示" = "Display";
 
-/* Sources/Porthole/SettingsView.swift:904 */
+/* Sources/Porthole/SettingsView.swift:1011 */
 "滑鼠" = "Mouse";
 
-/* Sources/Porthole/SettingsView.swift:926 */
+/* Sources/Porthole/SettingsView.swift:1033 */
 "按左下角的 + 新增一個視窗" = "Click + at the bottom left to add a window";
 
-/* Sources/Porthole/SettingsView.swift:944 */
+/* Sources/Porthole/SettingsView.swift:1051 */
 "第 %@ 行看不懂" = "Line %@ not understood";
 
-/* Sources/Porthole/SettingsView.swift:963 */
+/* Sources/Porthole/SettingsView.swift:1070 */
 "這組按鍵被其他 app 或系統佔用了，換一組吧" = "Another app or the system is using these keys. Try different ones";
 
-/* Sources/Porthole/SettingsView.swift:969 */
+/* Sources/Porthole/SettingsView.swift:1076 */
 "按下快捷鍵…" = "Press keys…";
 
-/* Sources/Porthole/SettingsView.swift:985 */
+/* Sources/Porthole/SettingsView.swift:1092 */
 "清除這個快捷鍵" = "Clear this shortcut";
 
-/* Sources/Porthole/SettingsView.swift:1029 */
+/* Sources/Porthole/SettingsView.swift:1136 */
 "攝影機，%@ 種畫質" = "Camera, %@ qualities";
 
-/* Sources/Porthole/SettingsView.swift:1031 */
+/* Sources/Porthole/SettingsView.swift:1138 */
 "YouTube 頻道" = "YouTube channel";
 
-/* Sources/Porthole/SettingsView.swift:1032 */
+/* Sources/Porthole/SettingsView.swift:1139 */
 "網頁" = "Web page";
 
-/* Sources/Porthole/SettingsView.swift:1033 */
+/* Sources/Porthole/SettingsView.swift:1140 */
 "圖片" = "Picture";
 
-/* Sources/Porthole/SettingsView.swift:1034 */
+/* Sources/Porthole/SettingsView.swift:1141 */
 "清單檔案" = "List file";
 
-/* Sources/Porthole/SettingsView.swift:1035 */
+/* Sources/Porthole/SettingsView.swift:1142 */
 "圖片資料夾" = "Picture folder";
 
-/* Sources/Porthole/SettingsView.swift:1046 */
+/* Sources/Porthole/SettingsView.swift:1153 */
 "第 %@ 行 %@ 種畫質" = "line %@ with %@ qualities";
 
-/* Sources/Porthole/SettingsView.swift:1048 */
+/* Sources/Porthole/SettingsView.swift:1155 */
 "（%@）" = " (%@)";
 
-/* Sources/Porthole/SettingsView.swift:1055 */
+/* Sources/Porthole/SettingsView.swift:1162 */
 "清單 %@ 筆" = "List of %@";
 
-/* Sources/Porthole/SettingsView.swift:1055 */
+/* Sources/Porthole/SettingsView.swift:1162 */
 "：##list" = ": ";
 
-/* Sources/Porthole/SettingsView.swift:1090 */
+/* Sources/Porthole/SettingsView.swift:1197 */
 "：" = ":";
 
-/* Sources/Porthole/SettingsView.swift:1104 */
-"拖曳時貼齊格線" = "Snap to grid when dragging";
-
-/* Sources/Porthole/SettingsView.swift:1105 */
-"看不到時自動暫停" = "Pause when not visible";
-
-/* Sources/Porthole/SettingsView.swift:1106 */
-"同時只讓一個視窗有聲音" = "Only one window plays sound at a time";
-
-/* Sources/Porthole/SettingsView.swift:1107 */
-"別的 app 全螢幕時，置頂視窗退到後面" = "Step back when another app is full screen";
-
-/* Sources/Porthole/SettingsView.swift:1113 */
-"視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。\n聲音開著的視窗不會被暫停。\n全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。\n同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。群組裡的視窗改用群組的設定。" = "Windows on another desktop or fully covered for more than 3 seconds pause, and resume when they can be seen again.\nWindows with their sound on are never paused.\nA video or app played full screen covers windows kept on top on the same screen. They come back on top when it ends.\nOnly one window is heard at a time: the one played or unmuted last. Other windows with sound on give it up for now and get it back when that one stops. A window you muted yourself stays muted. Windows in a group follow the group's settings instead.";
-
-/* Sources/Porthole/SettingsView.swift:1124 */
-"群組名稱" = "Group name";
-
-/* Sources/Porthole/SettingsView.swift:1127 */
-"點一下改名稱" = "Click to rename";
-
-/* Sources/Porthole/SettingsView.swift:1133 */
-"刪除群組，裡面的視窗不會被刪除" = "Delete the group. Its windows are kept.";
-
-/* Sources/Porthole/SettingsView.swift:1134 */
-"刪除群組「%@」" = "Delete group “%@”";
-
-/* Sources/Porthole/SettingsView.swift:1137 */
-"只播放一個" = "Only one plays";
-
-/* Sources/Porthole/SettingsView.swift:1138 */
-"只有一個有聲音" = "Only one heard";
-
-/* Sources/Porthole/SettingsView.swift:1140 */
-"%@ 個視窗" = "%@ windows";
-
-/* Sources/Porthole/SettingsView.swift:1149 */
-"新增群組" = "Add Group";
-
-/* Sources/Porthole/SettingsView.swift:1152 */
-"群組" = "Group";
-
-/* Sources/Porthole/SettingsView.swift:1154 */
-"在視窗的「顯示」頁選擇它的群組。每個群組各自計算，不同群組可以同時各有一個在播放、各有一個有聲音。\n只播放一個：播放群組裡的一個視窗時，其他的會暫停，要自己按播放才會再播。\n只有一個有聲音：和上面的規則一樣，但只在群組裡計算。" = "Choose a window's group on its Display page. Each group keeps its own rules, so different groups can each have one window playing and one heard at the same time.\nOnly one plays: playing a window in the group pauses the others, and they stay paused until you play them.\nOnly one heard: the rule above, within the group.";
-
-/* Sources/Porthole/SettingsView.swift:1161 */
-"使用快捷鍵" = "Use keyboard shortcuts";
-
-/* Sources/Porthole/SettingsView.swift:1175 */
-"恢復預設" = "Restore Defaults";
-
-/* Sources/Porthole/SettingsView.swift:1179 */
-"快捷鍵" = "Keyboard shortcuts";
-
-/* Sources/Porthole/SettingsView.swift:1181 */
-"點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。\n暫時隱藏的視窗不會記住，重新啟動 app 後會回來。" = "Click a shortcut, then press the new keys. Press esc to cancel or delete to clear. Shortcuts work in any app.\nWindows put away for now are not remembered. They come back when the app restarts.";
-
-/* Sources/Porthole/SettingsView.swift:1187 */
-"主機" = "Host";
-
-/* Sources/Porthole/SettingsView.swift:1188 */
-"API 金鑰" = "API key";
-
-/* Sources/Porthole/SettingsView.swift:1188 */
-"在主控台建立" = "Create on the console";
-
-/* Sources/Porthole/SettingsView.swift:1189 */
-"狀態" = "Status";
-
-/* Sources/Porthole/SettingsView.swift:1205 */
-"在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。\n設定後，可以在視窗的「來源」頁直接挑攝影機，也能讓視窗在門鈴響、偵測到人或車時放大或閃框。\n金鑰和串流網址一樣，存在只有你能讀的檔案裡。" = "Create an API key on the UniFi console under Settings › Control Plane › Integrations.\nThen you can pick cameras on a window's Source page, and have a window enlarge or flash a frame when the doorbell rings or a person or vehicle is detected.\nThe key is kept like the stream addresses, in a file only you can read.";
-
-/* Sources/Porthole/SettingsView.swift:1212 */
+/* Sources/Porthole/SettingsView.swift:1211 */
 "語言" = "Language";
 
-/* Sources/Porthole/SettingsView.swift:1216 */
+/* Sources/Porthole/SettingsView.swift:1215 */
 "選單和設定立刻換成新的語言，其他地方在重新啟動後更新。" = "The menu and settings change at once; the rest after a restart.";
 
-/* Sources/Porthole/SettingsView.swift:1219 */
+/* Sources/Porthole/SettingsView.swift:1218 */
 "重新啟動" = "Restart";
 
-/* Sources/Porthole/SettingsView.swift:1225 */
-"啟動" = "Startup";
+/* Sources/Porthole/SettingsView.swift:1221 */
+"有尚未儲存的修改，請先儲存再重新啟動" = "There are unsaved changes; save them before restarting";
+
+/* Sources/Porthole/SettingsView.swift:1226 */
+"拖曳時貼齊格線" = "Snap to grid when dragging";
 
 /* Sources/Porthole/SettingsView.swift:1227 */
-"登入時啟動" = "Open at login";
+"看不到時自動暫停" = "Pause when not visible";
+
+/* Sources/Porthole/SettingsView.swift:1228 */
+"同時只讓一個視窗有聲音" = "Only one window plays sound at a time";
 
 /* Sources/Porthole/SettingsView.swift:1229 */
-"從 app 啟動時才能設定登入時啟動。" = "Open at login can only be set when Porthole runs as an app.";
+"別的 app 全螢幕時，置頂視窗退到後面" = "Step back when another app is full screen";
 
-/* Sources/Porthole/SettingsView.swift:1241 */
-"立即更新" = "Update Now";
+/* Sources/Porthole/SettingsView.swift:1235 */
+"視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。\n聲音開著的視窗不會被暫停。\n全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。\n同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。群組裡的視窗改用群組的設定。" = "Windows on another desktop or fully covered for more than 3 seconds pause, and resume when they can be seen again.\nWindows with their sound on are never paused.\nA video or app played full screen covers windows kept on top on the same screen. They come back on top when it ends.\nOnly one window is heard at a time: the one played or unmuted last. Other windows with sound on give it up for now and get it back when that one stops. A window you muted yourself stays muted. Windows in a group follow the group's settings instead.";
 
-/* Sources/Porthole/SettingsView.swift:1241 */
-"安裝" = "Install";
+/* Sources/Porthole/SettingsView.swift:1246 */
+"群組名稱" = "Group name";
 
-/* Sources/Porthole/SettingsView.swift:1247 */
-"有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。\napp 每天自動檢查更新。" = "With yt-dlp, YouTube plays in the system player, which uses less than the embedded player, and a channel's live streams can be listed.\nThe app checks for updates once a day.";
+/* Sources/Porthole/SettingsView.swift:1249 */
+"點一下改名稱" = "Click to rename";
 
-/* Sources/Porthole/SettingsView.swift:1253 */
-"快取" = "Caches";
+/* Sources/Porthole/SettingsView.swift:1255 */
+"刪除群組，裡面的視窗不會被刪除" = "Delete the group. Its windows are kept.";
 
-/* Sources/Porthole/SettingsView.swift:1258 */
-"清除快取" = "Clear Caches";
+/* Sources/Porthole/SettingsView.swift:1256 */
+"刪除群組「%@」" = "Delete group “%@”";
+
+/* Sources/Porthole/SettingsView.swift:1259 */
+"只播放一個" = "Only one plays";
+
+/* Sources/Porthole/SettingsView.swift:1260 */
+"只有一個有聲音" = "Only one heard";
 
 /* Sources/Porthole/SettingsView.swift:1262 */
-"解除安裝 Porthole…" = "Uninstall Porthole…";
+"%@ 個視窗" = "%@ windows";
 
-/* Sources/Porthole/SettingsView.swift:1265 */
-"儲存空間" = "Storage";
+/* Sources/Porthole/SettingsView.swift:1271 */
+"新增群組" = "Add Group";
 
-/* Sources/Porthole/SettingsView.swift:1267 */
-"快取是下載過的網路圖片、各視窗最後的畫面和網頁快取，清掉後需要時會重新下載。\n解除安裝會刪除 Porthole 在這台 Mac 上存的所有東西，再把 app 移到垃圾桶。" = "Caches are downloaded web pictures, each window's last picture and web caches; they are downloaded again as needed once cleared.\nUninstalling removes everything Porthole keeps on this Mac, then moves the app to the Trash.";
+/* Sources/Porthole/SettingsView.swift:1274 */
+"群組" = "Group";
 
-/* Sources/Porthole/SettingsView.swift:1284 */
-"名稱" = "Name";
+/* Sources/Porthole/SettingsView.swift:1276 */
+"在視窗的「顯示」頁選擇它的群組。每個群組各自計算，不同群組可以同時各有一個在播放、各有一個有聲音。\n只播放一個：播放群組裡的一個視窗時，其他的會暫停，要自己按播放才會再播。\n只有一個有聲音：和上面的規則一樣，但只在群組裡計算。" = "Choose a window's group on its Display page. Each group keeps its own rules, so different groups can each have one window playing and one heard at the same time.\nOnly one plays: playing a window in the group pauses the others, and they stay paused until you play them.\nOnly one heard: the rule above, within the group.";
 
-/* Sources/Porthole/SettingsView.swift:1287 */
-"客廳" = "Living room";
+/* Sources/Porthole/SettingsView.swift:1283 */
+"使用快捷鍵" = "Use keyboard shortcuts";
 
-/* Sources/Porthole/SettingsView.swift:1291 */
-"用標題命名" = "Use Title";
+/* Sources/Porthole/SettingsView.swift:1297 */
+"恢復預設" = "Restore Defaults";
 
-/* Sources/Porthole/SettingsView.swift:1292 */
-"把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新" = "Replace the name with the video title or channel name on YouTube. The name then follows when the address changes";
+/* Sources/Porthole/SettingsView.swift:1301 */
+"快捷鍵" = "Keyboard shortcuts";
+
+/* Sources/Porthole/SettingsView.swift:1303 */
+"點快捷鍵後按下新的組合鍵；按 esc 取消，按 delete 清除。在任何 app 裡都能用。\n暫時隱藏的視窗不會記住，重新啟動 app 後會回來。" = "Click a shortcut, then press the new keys. Press esc to cancel or delete to clear. Shortcuts work in any app.\nWindows put away for now are not remembered. They come back when the app restarts.";
+
+/* Sources/Porthole/SettingsView.swift:1309 */
+"主機" = "Host";
+
+/* Sources/Porthole/SettingsView.swift:1310 */
+"API 金鑰" = "API key";
+
+/* Sources/Porthole/SettingsView.swift:1310 */
+"在主控台建立" = "Create on the console";
 
 /* Sources/Porthole/SettingsView.swift:1311 */
-"選擇清單檔案…" = "Choose List File…";
+"狀態" = "Status";
 
-/* Sources/Porthole/SettingsView.swift:1312 */
-"從 Protect 加入攝影機…" = "Add from Protect…";
+/* Sources/Porthole/SettingsView.swift:1327 */
+"在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。\n設定後，可以在視窗的「來源」頁直接挑攝影機，也能讓視窗在門鈴響、偵測到人或車時放大或閃框。\n金鑰和串流網址一樣，存在只有你能讀的檔案裡。" = "Create an API key on the UniFi console under Settings › Control Plane › Integrations.\nThen you can pick cameras on a window's Source page, and have a window enlarge or flash a frame when the doorbell rings or a person or vehicle is detected.\nThe key is kept like the stream addresses, in a file only you can read.";
 
-/* Sources/Porthole/SettingsView.swift:1314 */
-"列出 Protect 的攝影機，挑一台自動填好網址" = "List the cameras in Protect and pick one to fill in its address";
+/* Sources/Porthole/SettingsView.swift:1333 */
+"啟動" = "Startup";
 
-/* Sources/Porthole/SettingsView.swift:1314 */
-"先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰" = "First enter the UniFi Protect host and API key on the General page";
+/* Sources/Porthole/SettingsView.swift:1335 */
+"登入時啟動" = "Open at login";
 
-/* Sources/Porthole/SettingsView.swift:1317 */
-"攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。\nYouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。\n網頁：任何 https:// 網址。\n圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。\n清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。" = "Camera: an RTSPS address from Protect. rtsps://…:7441 is changed to rtsp://…:7447. Put the high, medium and low quality addresses of one camera on one line, separated by spaces, and the one that suits the window size is picked.\nYouTube: the address of a video, live stream or channel (youtube.com/@handle). A channel lists all its live streams.\nWeb page: any https:// address.\nPicture: an address ending in .jpg, .png, .gif and so on, or the path of a picture on this Mac (such as ~/Pictures/map.png). Other addresses that return a picture are shown as pictures too. A folder's path shows a slideshow of the pictures in it.\nList: one address per line, any of the above mixed. A name can follow an address after a space. Long lines do not wrap; scroll right to see them. A path to a .txt or .md list file works too. The next one plays when one ends; double-click the window to pick.";
+/* Sources/Porthole/SettingsView.swift:1337 */
+"從 app 啟動時才能設定登入時啟動。" = "Open at login can only be set when Porthole runs as an app.";
 
-/* Sources/Porthole/SettingsView.swift:1324 */
-"名稱和網址要按「儲存並連線」才會生效。" = "The name and address take effect when you click Save and Connect.";
+/* Sources/Porthole/SettingsView.swift:1349 */
+"立即更新" = "Update Now";
 
-/* Sources/Porthole/SettingsView.swift:1338 */
-"從 Protect 加入攝影機" = "Add Camera from Protect";
+/* Sources/Porthole/SettingsView.swift:1349 */
+"安裝" = "Install";
 
-/* Sources/Porthole/SettingsView.swift:1348 */
-"離線" = "Offline";
+/* Sources/Porthole/SettingsView.swift:1355 */
+"有 yt-dlp 時，YouTube 用系統播放器播放，比內嵌播放器省資源，也才能列出頻道的直播。\napp 每天自動檢查更新。" = "With yt-dlp, YouTube plays in the system player, which uses less than the embedded player, and a channel's live streams can be listed.\nThe app checks for updates once a day.";
 
-/* Sources/Porthole/SettingsView.swift:1353 */
-"加入" = "Add";
+/* Sources/Porthole/SettingsView.swift:1361 */
+"快取" = "Caches";
 
-/* Sources/Porthole/SettingsView.swift:1364 */
-"會填入這台攝影機的高、中、低畫質網址，依視窗大小自動挑選。還沒開的畫質會順便在 Protect 裡打開。" = "Fills in the camera's high, medium and low quality addresses, picked to suit the window size. Qualities that are off are turned on in Protect.";
+/* Sources/Porthole/SettingsView.swift:1366 */
+"清除快取" = "Clear Caches";
 
-/* Sources/Porthole/SettingsView.swift:1380 */
-"顯示視窗" = "Show window";
+/* Sources/Porthole/SettingsView.swift:1370 */
+"解除安裝 Porthole…" = "Uninstall Porthole…";
 
-/* Sources/Porthole/SettingsView.swift:1382 */
-"無" = "None";
+/* Sources/Porthole/SettingsView.swift:1373 */
+"儲存空間" = "Storage";
 
-/* Sources/Porthole/SettingsView.swift:1387 */
-"新增群組…" = "New Group…";
+/* Sources/Porthole/SettingsView.swift:1375 */
+"快取是下載過的網路圖片、各視窗最後的畫面和網頁快取，清掉後需要時會重新下載。\n解除安裝會刪除 Porthole 在這台 Mac 上存的所有東西，再把 app 移到垃圾桶。" = "Caches are downloaded web pictures, each window's last picture and web caches; they are downloaded again as needed once cleared.\nUninstalling removes everything Porthole keeps on this Mac, then moves the app to the Trash.";
+
+/* Sources/Porthole/SettingsView.swift:1392 */
+"名稱" = "Name";
+
+/* Sources/Porthole/SettingsView.swift:1395 */
+"客廳" = "Living room";
 
 /* Sources/Porthole/SettingsView.swift:1399 */
-"群組的設定會套用到群組裡的每個視窗。" = "The group's settings apply to every window in it.";
+"用標題命名" = "Use Title";
 
-/* Sources/Porthole/SettingsView.swift:1409 */
-"畫面" = "Fill mode";
+/* Sources/Porthole/SettingsView.swift:1400 */
+"把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新" = "Replace the name with the video title or channel name on YouTube. The name then follows when the address changes";
 
-/* Sources/Porthole/SettingsView.swift:1412 */
-"視窗層級" = "Window level";
-
-/* Sources/Porthole/SettingsView.swift:1415 */
-"顯示在所有桌面" = "Show on all desktops";
-
-/* Sources/Porthole/SettingsView.swift:1416 */
-"顯示串流資訊" = "Show stream details";
-
-/* Sources/Porthole/SettingsView.swift:1417 */
-"攝影機畫質" = "Camera quality";
+/* Sources/Porthole/SettingsView.swift:1419 */
+"選擇清單檔案…" = "Choose List File…";
 
 /* Sources/Porthole/SettingsView.swift:1420 */
-"攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的" = "When a camera has addresses for several qualities, which to play: the one that just covers the window, one higher, or the highest";
+"從 Protect 加入攝影機…" = "Add from Protect…";
 
 /* Sources/Porthole/SettingsView.swift:1422 */
-"輪播間隔" = "Slide duration";
+"列出 Protect 的攝影機，挑一台自動填好網址" = "List the cameras in Protect and pick one to fill in its address";
+
+/* Sources/Porthole/SettingsView.swift:1422 */
+"先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰" = "First enter the UniFi Protect host and API key on the General page";
 
 /* Sources/Porthole/SettingsView.swift:1425 */
-"清單或資料夾裡有多張圖片時，每張顯示多久再換下一張。暫停時停在目前這張" = "When a list or folder has several pictures, how long each one shows before the next. Pausing stays on the current picture.";
-
-/* Sources/Porthole/SettingsView.swift:1426 */
-"隨機順序" = "Shuffle";
-
-/* Sources/Porthole/SettingsView.swift:1429 */
-"網路圖片更新" = "Update web pictures";
+"攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。\nYouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。\n網頁：任何 https:// 網址。\n圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。\n清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。" = "Camera: an RTSPS address from Protect. rtsps://…:7441 is changed to rtsp://…:7447. Put the high, medium and low quality addresses of one camera on one line, separated by spaces, and the one that suits the window size is picked.\nYouTube: the address of a video, live stream or channel (youtube.com/@handle). A channel lists all its live streams.\nWeb page: any https:// address.\nPicture: an address ending in .jpg, .png, .gif and so on, or the path of a picture on this Mac (such as ~/Pictures/map.png). Other addresses that return a picture are shown as pictures too. A folder's path shows a slideshow of the pictures in it.\nList: one address per line, any of the above mixed. A name can follow an address after a space. Long lines do not wrap; scroll right to see them. A path to a .txt or .md list file works too. The next one plays when one ends; double-click the window to pick.";
 
 /* Sources/Porthole/SettingsView.swift:1432 */
-"網路上的圖片多久重新下載一次。下載過的圖片會存在這台 Mac 上，重開 app 時直接顯示；按「重新連線」一定會重新下載。本機圖片檔案有變動時會自動重新讀取" = "How often a picture from the web is downloaded again. Downloaded pictures are kept on this Mac and shown at once when the app opens; Reconnect always downloads again. Pictures on this Mac are read again when the file changes";
+"名稱和網址要按「儲存並連線」才會生效。" = "The name and address take effect when you click Save and Connect.";
 
-/* Sources/Porthole/SettingsView.swift:1435 */
-"時段" = "Schedule";
+/* Sources/Porthole/SettingsView.swift:1446 */
+"從 Protect 加入攝影機" = "Add Camera from Protect";
 
-/* Sources/Porthole/SettingsView.swift:1436 */
-"只在指定時段顯示或播放" = "Show or play only at set times";
+/* Sources/Porthole/SettingsView.swift:1456 */
+"離線" = "Offline";
 
-/* Sources/Porthole/SettingsView.swift:1449 */
-"星期" = "Days";
+/* Sources/Porthole/SettingsView.swift:1461 */
+"加入" = "Add";
 
-/* Sources/Porthole/SettingsView.swift:1460 */
-"開始" = "Start";
-
-/* Sources/Porthole/SettingsView.swift:1462 */
-"結束" = "End";
-
-/* Sources/Porthole/SettingsView.swift:1464 */
-"時段外" = "Outside the times";
-
-/* Sources/Porthole/SettingsView.swift:1471 */
-"Protect 事件" = "Protect events";
-
-/* Sources/Porthole/SettingsView.swift:1473 */
-"先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰，攝影機偵測到東西時這個視窗就能放大或閃框。" = "Enter the UniFi Protect host and API key on the General page first. Then this window can enlarge or flash a frame when its camera detects something.";
-
-/* Sources/Porthole/SettingsView.swift:1475 */
-"偵測到時提醒" = "React to events";
+/* Sources/Porthole/SettingsView.swift:1472 */
+"會填入這台攝影機的高、中、低畫質網址，依視窗大小自動挑選。還沒開的畫質會順便在 Protect 裡打開。" = "Fills in the camera's high, medium and low quality addresses, picked to suit the window size. Qualities that are off are turned on in Protect.";
 
 /* Sources/Porthole/SettingsView.swift:1488 */
-"事件" = "Events";
+"顯示視窗" = "Show window";
 
-/* Sources/Porthole/SettingsView.swift:1498 */
-"動作" = "Action";
+/* Sources/Porthole/SettingsView.swift:1490 */
+"無" = "None";
 
-/* Sources/Porthole/SettingsView.swift:1502 */
-"顏色" = "Color";
+/* Sources/Porthole/SettingsView.swift:1495 */
+"新增群組…" = "New Group…";
 
-/* Sources/Porthole/SettingsView.swift:1522 */
-"持續" = "Duration";
+/* Sources/Porthole/SettingsView.swift:1507 */
+"群組的設定會套用到群組裡的每個視窗。" = "The group's settings apply to every window in it.";
+
+/* Sources/Porthole/SettingsView.swift:1517 */
+"畫面" = "Fill mode";
+
+/* Sources/Porthole/SettingsView.swift:1520 */
+"視窗層級" = "Window level";
 
 /* Sources/Porthole/SettingsView.swift:1523 */
+"顯示在所有桌面" = "Show on all desktops";
+
+/* Sources/Porthole/SettingsView.swift:1524 */
+"顯示串流資訊" = "Show stream details";
+
+/* Sources/Porthole/SettingsView.swift:1525 */
+"攝影機畫質" = "Camera quality";
+
+/* Sources/Porthole/SettingsView.swift:1528 */
+"攝影機有多個畫質的網址時，挑哪一個：剛好蓋住視窗的、再高一級的，或最高的" = "When a camera has addresses for several qualities, which to play: the one that just covers the window, one higher, or the highest";
+
+/* Sources/Porthole/SettingsView.swift:1530 */
+"輪播間隔" = "Slide duration";
+
+/* Sources/Porthole/SettingsView.swift:1533 */
+"清單或資料夾裡有多張圖片時，每張顯示多久再換下一張。暫停時停在目前這張" = "When a list or folder has several pictures, how long each one shows before the next. Pausing stays on the current picture.";
+
+/* Sources/Porthole/SettingsView.swift:1534 */
+"隨機順序" = "Shuffle";
+
+/* Sources/Porthole/SettingsView.swift:1537 */
+"網路圖片更新" = "Update web pictures";
+
+/* Sources/Porthole/SettingsView.swift:1540 */
+"網路上的圖片多久重新下載一次。下載過的圖片會存在這台 Mac 上，重開 app 時直接顯示；按「重新連線」一定會重新下載。本機圖片檔案有變動時會自動重新讀取" = "How often a picture from the web is downloaded again. Downloaded pictures are kept on this Mac and shown at once when the app opens; Reconnect always downloads again. Pictures on this Mac are read again when the file changes";
+
+/* Sources/Porthole/SettingsView.swift:1543 */
+"時段" = "Schedule";
+
+/* Sources/Porthole/SettingsView.swift:1544 */
+"只在指定時段顯示或播放" = "Show or play only at set times";
+
+/* Sources/Porthole/SettingsView.swift:1557 */
+"星期" = "Days";
+
+/* Sources/Porthole/SettingsView.swift:1568 */
+"開始" = "Start";
+
+/* Sources/Porthole/SettingsView.swift:1570 */
+"結束" = "End";
+
+/* Sources/Porthole/SettingsView.swift:1572 */
+"時段外" = "Outside the times";
+
+/* Sources/Porthole/SettingsView.swift:1579 */
+"Protect 事件" = "Protect events";
+
+/* Sources/Porthole/SettingsView.swift:1581 */
+"先在「一般」頁填好 UniFi Protect 的主機和 API 金鑰，攝影機偵測到東西時這個視窗就能放大或閃框。" = "Enter the UniFi Protect host and API key on the General page first. Then this window can enlarge or flash a frame when its camera detects something.";
+
+/* Sources/Porthole/SettingsView.swift:1583 */
+"偵測到時提醒" = "React to events";
+
+/* Sources/Porthole/SettingsView.swift:1596 */
+"事件" = "Events";
+
+/* Sources/Porthole/SettingsView.swift:1606 */
+"動作" = "Action";
+
+/* Sources/Porthole/SettingsView.swift:1610 */
+"顏色" = "Color";
+
+/* Sources/Porthole/SettingsView.swift:1630 */
+"持續" = "Duration";
+
+/* Sources/Porthole/SettingsView.swift:1631 */
 "%@ 秒" = "%@ seconds";
 
-/* Sources/Porthole/SettingsView.swift:1529 */
+/* Sources/Porthole/SettingsView.swift:1637 */
 "聲音（YouTube）" = "Sound (YouTube)";
 
-/* Sources/Porthole/SettingsView.swift:1536 */
+/* Sources/Porthole/SettingsView.swift:1644 */
 "音量" = "Volume";
 
-/* Sources/Porthole/SettingsView.swift:1545 */
+/* Sources/Porthole/SettingsView.swift:1653 */
 "這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。" = "Options on this page take effect at once. They are the same settings as in the window's right-click menu.";
 
-/* Sources/Porthole/SettingsView.swift:1551 */
+/* Sources/Porthole/SettingsView.swift:1659 */
 "這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。" = "This window has not been saved yet. Click Save and Connect, then set how it is displayed.";
 
-/* Sources/Porthole/SettingsView.swift:1558 */
+/* Sources/Porthole/SettingsView.swift:1666 */
 "結束早於開始時，會跨過午夜到隔天。" = "An end before the start runs past midnight into the next day.";
 
-/* Sources/Porthole/SettingsView.swift:1561 */
+/* Sources/Porthole/SettingsView.swift:1669 */
 "沒有選任何一天，視窗不會出現。" = "No days are selected, so the window never appears.";
 
-/* Sources/Porthole/SettingsView.swift:1562 */
+/* Sources/Porthole/SettingsView.swift:1670 */
 "%@顯示，其他時間隱藏並停止播放。" = "The window is shown only at the scheduled times (%@) and is hidden and stopped otherwise. ";
 
-/* Sources/Porthole/SettingsView.swift:1564 */
+/* Sources/Porthole/SettingsView.swift:1672 */
 "沒有選任何一天，視窗一直是暫停的。" = "No days are selected, so the window stays paused.";
 
-/* Sources/Porthole/SettingsView.swift:1565 */
+/* Sources/Porthole/SettingsView.swift:1673 */
 "%@播放。時段結束時，正在播的會暫停，時段開始再自動繼續；" = "The window plays only at the scheduled times (%@). When the times end, what is playing pauses, and plays again when they start; ";
 
-/* Sources/Porthole/SettingsView.swift:1566 */
+/* Sources/Porthole/SettingsView.swift:1674 */
 "原本就是你暫停的，維持暫停。時段外按播放也可以看。" = "a window you paused yourself stays paused. Pressing play outside the times plays it anyway. ";
 
-/* Sources/Porthole/SettingsView.swift:1576 */
+/* Sources/Porthole/SettingsView.swift:1684 */
 "這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。" = "This window isn't saved yet. Click Save and Connect to set what a click, a double-click and a hold do.";
 
-/* Sources/Porthole/SettingsView.swift:1594 */
+/* Sources/Porthole/SettingsView.swift:1702 */
 "放大尺寸" = "Enlarge to";
 
-/* Sources/Porthole/SettingsView.swift:1599 */
+/* Sources/Porthole/SettingsView.swift:1707 */
 "單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。\n長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。\n這三項改了立刻生效。" = "When both a click and a double-click have actions, a click waits for the system's double-click interval before it runs, to be sure it is not a double-click. Dragging still moves the window.\nA hold is pressing for about 0.3 seconds without moving. “Enlarge while held” and “Listen while held” end when you let go.\nChanges to these three take effect at once.";
 
-/* Sources/Porthole/SettingsView.swift:1614 */
+/* Sources/Porthole/SettingsView.swift:1722 */
 "「開啟 app、網址或檔案」開啟的項目" = "What “Open app, address or file” opens";
 
-/* Sources/Porthole/SettingsView.swift:1628 */
+/* Sources/Porthole/SettingsView.swift:1736 */
 "選擇 app…" = "Choose App…";
 
-/* Sources/Porthole/SettingsView.swift:1640 */
+/* Sources/Porthole/SettingsView.swift:1748 */
 "讀取 profile 清單…" = "Read Profile List…";
 
-/* Sources/Porthole/SettingsView.swift:1644 */
+/* Sources/Porthole/SettingsView.swift:1752 */
 "或直接填：Default、Profile 1…" = "Or type one: Default, Profile 1…";
 
-/* Sources/Porthole/SettingsView.swift:1649 */
+/* Sources/Porthole/SettingsView.swift:1757 */
 "%@\n讀取清單：按「讀取 profile 清單…」，在跳出的視窗選「Local State」檔案。只授權這一個檔案、這一次，清單會記下來。\n自己填：填 profile 的資料夾名稱。在瀏覽器開 chrome://version，「設定檔路徑」的最後一段就是。" = "%@\nRead the list: click Read Profile List… and choose the “Local State” file in the panel that opens. Access is given to that one file, once, and the list is remembered.\nType it: enter the profile's folder name. It is the last part of “Profile Path” on chrome://version in the browser.";
 
-/* Sources/Porthole/SettingsView.swift:1657 */
+/* Sources/Porthole/SettingsView.swift:1765 */
 "不指定（用上次的）" = "Any (the last one used)";
 
-/* Sources/Porthole/SettingsView.swift:1664 */
+/* Sources/Porthole/SettingsView.swift:1772 */
 "重新讀取 profile 清單…" = "Read Profile List Again…";
 
-/* Sources/Porthole/SettingsView.swift:1666 */
+/* Sources/Porthole/SettingsView.swift:1774 */
 "清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新" = "The list is the one remembered when it was last read. After adding or renaming a profile in the browser, click here to update it";
 
-/* Sources/Porthole/SettingsView.swift:1669 */
+/* Sources/Porthole/SettingsView.swift:1777 */
 "網址或參數" = "Address or arguments";
 
-/* Sources/Porthole/SettingsView.swift:1674 */
+/* Sources/Porthole/SettingsView.swift:1782 */
 "執行前先確認" = "Ask before opening";
 
-/* Sources/Porthole/SettingsView.swift:1678 */
+/* Sources/Porthole/SettingsView.swift:1786 */
 "網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。\n其他文字：當成啟動參數傳給選擇的 app。\n都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。\n開啟的項目要按「儲存並連線」才會生效。" = "Address or file path: opened in the chosen app, or the system's default app when none is chosen.\nOther text: passed to the chosen app as launch arguments.\nBoth empty: channel and list windows open the stream picker, YouTube windows open the video's page, and other windows do nothing.\nWhat to open takes effect when you click Save and Connect.";
 
 /* Sources/Porthole/Shortcut.swift:122 */
@@ -1557,46 +1560,46 @@
 /* Sources/Porthole/Slideshow.swift:28 */
 "1 小時" = "1 hour";
 
-/* Sources/Porthole/SoundFocus.swift:139 */
+/* Sources/Porthole/SoundFocus.swift:143 */
 "[%@] 同群組的「%@」在播放，暫停這個" = "[%@] “%@” in the same group is playing, so this one pauses";
 
-/* Sources/Porthole/SoundFocus.swift:159 */
+/* Sources/Porthole/SoundFocus.swift:168 */
 "[%@] 讓出聲音給「%@」" = "[%@] Gave the sound to “%@”";
 
-/* Sources/Porthole/SoundFocus.swift:161 */
+/* Sources/Porthole/SoundFocus.swift:170 */
 "[%@] 拿到聲音" = "[%@] Has the sound";
 
-/* Sources/Porthole/StillImage.swift:82 */
+/* Sources/Porthole/StillImage.swift:119 */
 "不更新（沒有存檔時才下載）" = "Never (download only when not saved)";
 
-/* Sources/Porthole/StillImage.swift:83 */
+/* Sources/Porthole/StillImage.swift:120 */
 "每分鐘" = "Every minute";
 
-/* Sources/Porthole/StillImage.swift:84 */
+/* Sources/Porthole/StillImage.swift:121 */
 "每 5 分鐘" = "Every 5 minutes";
 
-/* Sources/Porthole/StillImage.swift:85 */
+/* Sources/Porthole/StillImage.swift:122 */
 "每 15 分鐘" = "Every 15 minutes";
 
-/* Sources/Porthole/StillImage.swift:86 */
+/* Sources/Porthole/StillImage.swift:123 */
 "每小時" = "Every hour";
 
-/* Sources/Porthole/StillImage.swift:222 */
+/* Sources/Porthole/StillImage.swift:267 */
 "[%@] 顯示圖片 %@" = "[%@] Showing picture %@";
 
-/* Sources/Porthole/StillImage.swift:235 */
+/* Sources/Porthole/StillImage.swift:296 */
 "載入圖片…" = "Loading picture…";
 
-/* Sources/Porthole/StillImage.swift:298 */
+/* Sources/Porthole/StillImage.swift:371 */
 "[%@] 圖片載入失敗：%@" = "[%@] Picture failed to load: %@";
 
-/* Sources/Porthole/StillImage.swift:298 */
+/* Sources/Porthole/StillImage.swift:371 */
 "不是圖片" = "not a picture";
 
-/* Sources/Porthole/StillImage.swift:300 */
+/* Sources/Porthole/StillImage.swift:373 */
 "圖片載入失敗\n稍後自動重試" = "Picture failed to load\nRetrying soon";
 
-/* Sources/Porthole/StillImage.swift:306 */
+/* Sources/Porthole/StillImage.swift:379 */
 "讀不到檔案" = "Cannot read the file";
 
 /* Sources/Porthole/StreamController.swift:232 */

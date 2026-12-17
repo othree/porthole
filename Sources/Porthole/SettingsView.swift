@@ -66,7 +66,7 @@ struct AddDrop: DropDelegate {
 /// is does nothing, and the pointer says so rather than offering to add.
 struct GroupDrop: DropDelegate {
     let group: UUID?
-    /// The row the drop is on, or nil for an empty group's placeholder.
+    /// The row the drop is on, `SettingsModel.headerRow` for the group's title, or nil for an empty group's placeholder.
     let row: UUID?
     let model: SettingsModel
 
@@ -114,6 +114,8 @@ final class SettingsModel: ObservableObject {
     /// The row given a background for a moment as its drag starts, so the picture of it that
     /// follows the pointer has one.
     @Published var dragLifted: UUID?
+    /// Stands for a group's title among the rows a drop can be on; nil is an empty group's placeholder.
+    static let headerRow = UUID()
     struct DropTarget: Equatable {
         var group: UUID?
         var row: UUID?
@@ -475,7 +477,8 @@ final class SettingsModel: ObservableObject {
         // A press that moves is a drag: the box goes on the row then, before the drag starts
         // and the system takes its picture of the row. A press let go was a click, with no box.
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
-            guard let self else { return event }
+            // Every press let go anywhere in the app passes here: most have nothing to do with a row.
+            guard let self, pressedRow != nil || dragLifted != nil else { return event }
             if event.type == .leftMouseDragged, let id = pressedRow {
                 pressedRow = nil
                 dragLifted = id
@@ -484,7 +487,7 @@ final class SettingsModel: ObservableObject {
                 }
             } else if event.type == .leftMouseUp {
                 pressedRow = nil
-                dragLifted = nil
+                if dragLifted != nil { dragLifted = nil }
             }
             return event
         }
@@ -907,12 +910,17 @@ struct SettingsView: View {
                 .tag(Page.window(item.id))
         }
         if members.isEmpty, !model.groups.isEmpty {
+            // A box of its own size, so there is room to drop a window into an empty group.
             Text(L("把視窗拖到這裡"))
                 .font(.callout)
-                .padding(.leading, 6)
                 .foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(Color(nsColor: .separatorColor), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                )
+                .padding(.leading, 6)
+                .padding(.vertical, 3)
                 .contentShape(Rectangle())
                 .listRowBackground(dropHighlight(group))
                 .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: nil, model: model))
@@ -925,7 +933,7 @@ struct SettingsView: View {
         Text(title)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: nil, model: model))
+            .onDrop(of: [WindowRef.type], delegate: GroupDrop(group: group, row: SettingsModel.headerRow, model: model))
     }
 
     /// Behind the whole of the group a dragged window would move into: the rows' own
@@ -1208,6 +1216,9 @@ struct SettingsView: View {
                     Spacer()
                     if Bundle.main.bundlePath.hasSuffix(".app") {
                         Button(L("重新啟動")) { model.relaunch() }
+                            // Restarting would drop changes to a window not yet saved.
+                            .disabled(model.hasUnsavedChanges)
+                            .help(model.hasUnsavedChanges ? L("有尚未儲存的修改，請先儲存再重新啟動") : "")
                     }
                 }
             }

@@ -46,7 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var badgeTimer: Timer?
     private var trafficTimer: Timer?
     private var badgeFrame = 0
-    private var resourceTitle = L("CPU：測量中…")
+    /// Nil until measured, so the placeholder is in the language the app has when it shows.
+    private var measuredResources: String?
+    private var resourceTitle: String { measuredResources ?? L("CPU：測量中…") }
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
     private var quitSignals: [DispatchSourceSignal] = []
@@ -89,7 +91,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         players = [:]
     }
 
-    /// Quits, closing any sheet first: AppKit will not quit while a window has one open.
     /// Draws the settings window again, after the app's language changed.
     private func redrawSettings() {
         guard let window = settingsWindow, let model = settingsModel else { return }
@@ -109,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         quit(nil)
     }
 
+    /// Quits, closing any sheet first: AppKit will not quit while a window has one open.
     @objc func quit(_ sender: Any?) {
         settingsModel?.protectPickerFor = nil
         for window in NSApp.windows {
@@ -690,7 +692,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let watching = badgeTimer != nil || TestHooks.flag("--traffic")
         if let reading = resources.sample(includeGPU: watching) {
             let gpu = reading.gpu.map { String(format: " · GPU %.1f%%", $0) } ?? ""
-            resourceTitle = String(
+            measuredResources = String(
                 format: LFormat("CPU %.1f%%%@ · 記憶體 %.0f MB"),
                 reading.cpu, gpu, Double(reading.memoryBytes) / 1_048_576
             )

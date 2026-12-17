@@ -61,6 +61,12 @@ final class StillImageView: NSView {
         )
     }
 
+    /// Whether the data is a picture, told from its header without decoding it.
+    static func isPicture(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
+        return CGImageSourceGetCount(source) > 0
+    }
+
     /// Decodes a picture for display. Static images whose shorter side is over `maxPixelSize` are downsampled via
     /// ImageIO so multi-megapixel photos do not hold tens of megabytes of uncompressed RGBA in memory;
     /// animated images (GIF, APNG, animated WebP) keep their full frames so animation still plays.
@@ -225,7 +231,7 @@ extension PlayerWindowController {
             DispatchQueue.main.async {
                 guard let self, generation == self.sourceGeneration else { return }
                 switch answer {
-                case .picture(let data) where NSImage(data: data) != nil:
+                case .picture(let data) where StillImageView.isPicture(data):
                     ImageCache.write(data, for: url)
                     self.showImage(url, fetched: data)
                 case .notPicture:

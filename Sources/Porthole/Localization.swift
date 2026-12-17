@@ -46,8 +46,17 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     nonisolated(unsafe) private(set) static var bundle: Bundle = bundle(for: current)
 
     private static func bundle(for language: AppLanguage) -> Bundle {
-        guard language != .system,
-              let path = Bundle.main.path(forResource: language.rawValue, ofType: "lproj"),
+        var name = language.rawValue
+        if language == .system {
+            // Bundle.main keeps the language the app started in, which may be one picked here
+            // earlier: the languages asked for now (for this app in System Settings, else for
+            // the Mac) say which to follow.
+            let wanted = UserDefaults.standard.stringArray(forKey: "AppleLanguages") ?? Locale.preferredLanguages
+            guard let best = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first
+            else { return .main }
+            name = best
+        }
+        guard let path = Bundle.main.path(forResource: name, ofType: "lproj"),
               let bundle = Bundle(path: path)
         else { return .main }
         return bundle

@@ -10,8 +10,6 @@ final class ResourceUsage {
         var cpu: Double
         /// Percent of the graphics processor's time used by this process itself. Nil when the driver does not list it.
         var gpu: Double?
-        /// How busy the graphics processor is with everything on the Mac, in percent.
-        var systemGPU: Double?
         var memoryBytes: UInt64
     }
 
@@ -40,7 +38,7 @@ final class ResourceUsage {
         guard result == 0 else { return nil }
         // Processor time is counted in the machine's own time units.
         let cpu = UInt64(Double(usage.ri_user_time + usage.ri_system_time) * timebase)
-        let graphics = includeGPU ? readGPU() : (mine: nil, busy: nil)
+        let graphics: UInt64? = includeGPU ? readGPU() : nil
         // A clock that setting the system time does not move.
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = (now - lastTime) * 1_000_000_000
@@ -48,50 +46,38 @@ final class ResourceUsage {
         let previousGPU = gpuPrimed ? lastGPU : nil
         defer {
             lastCPU = cpu
-            lastGPU = graphics.mine ?? 0
-            gpuPrimed = graphics.mine != nil
+            lastGPU = graphics ?? 0
+            gpuPrimed = graphics != nil
             lastTime = now
             primed = true
         }
         guard primed, elapsed > 0 else { return nil }
         var ownGPU: Double?
-        if let total = graphics.mine, let previousGPU {
+        if let total = graphics, let previousGPU {
             ownGPU = Double(total >= previousGPU ? total - previousGPU : 0) / elapsed * 100
         }
         return Reading(
             cpu: Double(cpu &- lastCPU) / elapsed * 100,
             gpu: ownGPU,
-            systemGPU: graphics.busy,
             memoryBytes: usage.ri_phys_footprint
         )
     }
 
-    /// Walks the graphics drivers once and reads two things:
-    ///
-    /// - `mine`: the total graphics processor time this process has used, in nanoseconds, as
-    ///   the driver keeps it for each program that talks to it. Nil when it lists nothing for
-    ///   this process. Drawing video costs this app almost nothing here: the picture is put
-    ///   on screen by the system's window server, and that is where the time is counted.
-    /// - `busy`: the processor's own figure for how busy it is, as Activity Monitor's GPU
-    ///   history shows.
-    private func readGPU() -> (mine: UInt64?, busy: Double?) {
+    /// Walks the graphics drivers for the total graphics processor time this process has used,
+    /// in nanoseconds, as the driver keeps it for each program that talks to it. Nil when it
+    /// lists nothing for this process. Drawing video costs this app almost nothing here: the
+    /// picture is put on screen by the system's window server, and that is where the time is counted.
+    private func readGPU() -> UInt64? {
         var accelerators: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &accelerators) == KERN_SUCCESS else {
-            return (nil, nil)
+            return nil
         }
         defer { IOObjectRelease(accelerators) }
         let mine = "pid \(getpid()),"
         var total: UInt64 = 0
         var found = false
-        var busiest: Double?
         while case let accelerator = IOIteratorNext(accelerators), accelerator != 0 {
             defer { IOObjectRelease(accelerator) }
-            if let statistics = IORegistryEntryCreateCFProperty(
-                accelerator, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0
-            )?.takeRetainedValue() as? [String: Any],
-                let busy = (statistics["Device Utilization %"] as? NSNumber)?.doubleValue {
-                busiest = max(busiest ?? 0, busy)
-            }
             var clients: io_iterator_t = 0
             guard IORegistryEntryGetChildIterator(accelerator, kIOServicePlane, &clients) == KERN_SUCCESS else { continue }
             defer { IOObjectRelease(clients) }
@@ -108,6 +94,6 @@ final class ResourceUsage {
                 }
             }
         }
-        return (found ? total : nil, busiest)
+        return found ? total : nil
     }
 }
