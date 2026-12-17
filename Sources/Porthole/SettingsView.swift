@@ -6,6 +6,15 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The settings window edits a copy of the windows; nothing changes until "儲存並連線".
+/// A window dragged within the settings' sidebar, to put it in another group.
+struct WindowRef: Codable, Transferable {
+    var id: UUID
+    static let type = UTType(exportedAs: "local.porthole.window-ref", conformingTo: .data)
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: type)
+    }
+}
+
 final class SettingsModel: ObservableObject {
     /// Whether something is being dragged over the list of windows.
     @Published var dropTargeted = false
@@ -80,6 +89,17 @@ final class SettingsModel: ObservableObject {
                 groupsChanged()
             }
         )
+    }
+
+    /// Puts a saved window in a group, or in none. Returns whether it moved.
+    func move(_ id: UUID, to group: UUID?) -> Bool {
+        guard configs[id] != nil else {
+            message = L("先按「儲存並連線」，才能把新視窗放進群組")
+            return false
+        }
+        guard groupID(of: id) != group else { return false }
+        windowGroupBinding(id).wrappedValue = group
+        return true
     }
 
     /// The window's group, for the picker on its Display page.
@@ -694,29 +714,47 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 
+    /// The windows in a group, or in none, in the sidebar. A window dragged onto one of them, or onto
+    /// the placeholder of an empty group, moves into that group.
+    @ViewBuilder
+    private func windowRows(group: UUID?) -> some View {
+        let members = model.items.filter { model.groupID(of: $0.id) == group }
+        ForEach(members) { item in
+            sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
+                .contentShape(Rectangle())
+                .draggable(WindowRef(id: item.id)) {
+                    Label(item.name.isEmpty ? L("未命名") : item.name, systemImage: model.symbol(for: item))
+                }
+                .dropDestination(for: WindowRef.self) { refs, _ in
+                    refs.reduce(false) { model.move($1.id, to: group) || $0 }
+                }
+                .tag(Page.window(item.id))
+        }
+        if members.isEmpty, !model.groups.isEmpty {
+            Text(L("把視窗拖到這裡"))
+                .font(.callout)
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+                .dropDestination(for: WindowRef.self) { refs, _ in
+                    refs.reduce(false) { model.move($1.id, to: group) || $0 }
+                }
+                .selectionDisabled()
+        }
+    }
+
     private var sidebar: some View {
         VStack(spacing: 0) {
             List(selection: page) {
                 sidebarRow(L("一般"), symbol: "gearshape", tag: .general)
                     .tag(Page.general)
-                let ungrouped = model.items.filter { model.groupID(of: $0.id) == nil }
-                if !ungrouped.isEmpty || model.groups.isEmpty {
-                    Section(L("視窗")) {
-                        ForEach(ungrouped) { item in
-                            sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
-                                .tag(Page.window(item.id))
-                        }
-                    }
+                Section(L("視窗")) {
+                    windowRows(group: nil)
                 }
                 ForEach(model.groups) { group in
-                    let members = model.items.filter { model.groupID(of: $0.id) == group.id }
-                    if !members.isEmpty {
-                        Section(group.name.isEmpty ? L("未命名群組") : group.name) {
-                            ForEach(members) { item in
-                                sidebarRow(item.name.isEmpty ? L("未命名") : item.name, symbol: model.symbol(for: item), tag: .window(item.id))
-                                    .tag(Page.window(item.id))
-                            }
-                        }
+                    Section(group.name.isEmpty ? L("未命名群組") : group.name) {
+                        windowRows(group: group.id)
                     }
                 }
             }
