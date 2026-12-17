@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windowItems: [UUID: NSMenuItem] = [:]
     private var badgeTimer: Timer?
     private var badgeFrame = 0
-    private var resourceTitle = L("資源：測量中…")
+    private var resourceTitle = L("CPU：測量中…")
     private let resources = ResourceUsage()
     private var trafficCounters: [UUID: Int64] = [:]
     private var quitSignals: [DispatchSourceSignal] = []
@@ -88,6 +88,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Quits, closing any sheet first: AppKit will not quit while a window has one open.
+    /// Draws the settings window again, after the app's language changed.
+    private func redrawSettings() {
+        guard let window = settingsWindow, let model = settingsModel else { return }
+        DispatchQueue.main.async {
+            window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
+            window.title = L("Porthole 設定")
+        }
+    }
+
+    /// Quits, and opens the app again once this copy has gone.
+    private func relaunch() {
+        let script = "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; open \"$0\""
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", script, Bundle.main.bundlePath]
+        try? process.run()
+        quit(nil)
+    }
+
     @objc func quit(_ sender: Any?) {
         settingsModel?.protectPickerFor = nil
         for window in NSApp.windows {
@@ -608,13 +627,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var streams = 0
 
         func title(_ label: String) -> String {
-            guard streams > 0 else { return L("%@：沒有播放中的串流", label) }
+            guard streams > 0 else { return L("%@：無", label) }
             // Megabits per second → gigabytes per day: × 86 400 s ÷ 8 bits ÷ 1000.
             let gigabytes = mbps * 10.8
             let amount = gigabytes >= 1000
                 ? String(format: "%.2f TB", gigabytes / 1000)
                 : gigabytes >= 10 ? String(format: "%.0f GB", gigabytes) : String(format: "%.1f GB", gigabytes)
-            return String(format: LFormat("%@：%.2f Mbps（%d 個串流）· 24 小時約 %@"), label, mbps, streams, amount)
+            return String(format: LFormat("%@：%.2f Mbps · 每天約 %@"), label, mbps, amount)
         }
     }
 
@@ -657,21 +676,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The graphics figures are only read while the menu that shows them is open.
         let watching = badgeTimer != nil || TestHooks.flag("--traffic")
         if let reading = resources.sample(includeGPU: watching) {
-            // The app's own share is tiny, because the window server draws the video; the whole Mac's figure gives the context.
-            let own = reading.gpu.map { String(format: "%.1f%%", $0) }
-            let system = reading.systemGPU.map { String(format: LFormat("整機 %.0f%%"), $0) }
-            let gpu: String
-            switch (own, system) {
-            case (let own?, let system?): gpu = L(" · GPU %@（%@）", own, system)
-            case (let own?, nil): gpu = " · GPU \(own)"
-            case (nil, let system?): gpu = L(" · GPU（%@）", system)
-            case (nil, nil): gpu = ""
-            }
-            // 100% is one core kept fully busy, so the share of the whole Mac is shown next to it.
-            let cores = ProcessInfo.processInfo.activeProcessorCount
+            let gpu = reading.gpu.map { String(format: " · GPU %.1f%%", $0) } ?? ""
             resourceTitle = String(
-                format: LFormat("資源：CPU %.1f%%（整機 %d 核心的 %.1f%%）%@ · 記憶體 %.0f MB"),
-                reading.cpu, cores, reading.cpu / Double(max(cores, 1)), gpu, Double(reading.memoryBytes) / 1_048_576
+                format: LFormat("CPU %.1f%%%@ · 記憶體 %.0f MB"),
+                reading.cpu, gpu, Double(reading.memoryBytes) / 1_048_576
             )
             resourceItem?.title = resourceTitle
         }
@@ -720,15 +728,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         } else {
-            let item = ActionItem(L("全部恢復播放（%@ 個）", held.count)) { [self] in resumeAll() }
+            let item = ActionItem(L("全部恢復播放")) { [self] in resumeAll() }
             item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)
             showShortcut(.pauseAll, on: item)
             menu.addItem(item)
         }
-        let allItem = ActionItem(L("暫時隱藏全部視窗##menu"), checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
+        let allItem = ActionItem(L("隱藏全部視窗##menu"), checked: allConcealed) { [self] in setAllConcealed(!allConcealed) }
         showShortcut(.toggleAll, on: allItem)
         menu.addItem(allItem)
-        let cameraItem = ActionItem(L("暫時隱藏攝影機##menu"), checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
+        let cameraItem = ActionItem(L("隱藏攝影機##menu"), checked: camerasConcealed) { [self] in setCamerasConcealed(!camerasConcealed) }
         showShortcut(.toggleCameras, on: cameraItem)
         cameraItem.allowed = players.values.contains { $0.showsCamera }
         menu.addItem(cameraItem)
@@ -736,13 +744,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
             settingsModel?.add()
         })
-        menu.addItem(ActionItem(L("拖曳時貼齊格線##menu"), checked: settings.snapEnabled) { [self] in
+        menu.addItem(ActionItem(L("貼齊格線##menu"), checked: settings.snapEnabled) { [self] in
             settings.snapEnabled.toggle()
         })
-        menu.addItem(ActionItem(L("看不到時自動暫停（有聲音的除外）"), checked: settings.pauseWhenHidden) { [self] in
+        menu.addItem(ActionItem(L("看不到時暫停##menu"), checked: settings.pauseWhenHidden) { [self] in
             settings.pauseWhenHidden.toggle()
         })
-        menu.addItem(ActionItem(L("別的 app 全螢幕時，置頂視窗退到後面##menu"), checked: settings.yieldToFullScreen) { [self] in
+        menu.addItem(ActionItem(L("全螢幕時退到後面##menu"), checked: settings.yieldToFullScreen) { [self] in
             settings.yieldToFullScreen.toggle()
             applyFullScreenOption()
         })
@@ -766,7 +774,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(ActionItem(L("移到「應用程式」資料夾…")) { Installer.offer() })
         }
         if YTDLP.shared.locate() == nil {
-            menu.addItem(ActionItem(L("安裝 yt-dlp（YouTube 用系統播放器）")) { [self] in
+            menu.addItem(ActionItem(L("安裝 yt-dlp")) { [self] in
                 YTDLP.shared.install { [self] error in
                     if let error {
                         showAlert(L("yt-dlp 安裝失敗"), error)
@@ -774,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             })
         } else {
-            menu.addItem(ActionItem(L("立即更新 yt-dlp")) { [self] in
+            menu.addItem(ActionItem(L("更新 yt-dlp")) { [self] in
                 YTDLP.shared.update { [self] succeeded in
                     if !succeeded {
                         showAlert(L("yt-dlp 沒有更新"), L("詳細原因請看「除錯訊息」。"))
@@ -862,8 +870,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 onToggleMute: { player.toggleMute() },
                 onVolume: { player.setVolume($0) }
             ))
-            if player.hasYieldedSound, let heard = SoundFocus.shared.heard(beside: player), let other = settings.window(heard) {
-                menu.addItem(ActionItem(L("改聽這個視窗（聲音目前給「%@」）", other.name)) { SoundFocus.shared.take(player) })
+            if player.hasYieldedSound {
+                menu.addItem(ActionItem(L("改聽這個視窗")) { SoundFocus.shared.take(player) })
             }
             menu.addItem(ActionItem(L("靜音"), checked: window.muted) {
                 // Muting, not asking for the sound back, whatever the state of the speaker.
@@ -1104,6 +1112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.hotKeysChanged = { [weak self] in self?.applyHotKeys() }
             model.fullScreenOptionChanged = { [weak self] in self?.applyFullScreenOption() }
             model.groupsChanged = { SoundFocus.shared.refresh() }
+            model.languageChanged = { [weak self] in self?.redrawSettings() }
+            model.relaunch = { [weak self] in self?.relaunch() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
             window.title = L("Porthole 設定")
             window.styleMask = [.titled, .closable]

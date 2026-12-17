@@ -9,7 +9,7 @@ import Foundation
 /// the context is dropped when no translation is found.
 func L(_ key: String, _ args: Any...) -> String {
     let fallback = key.range(of: "##").map { String(key[..<$0.lowerBound]) } ?? key
-    let format = Bundle.main.localizedString(forKey: key, value: fallback, table: nil)
+    let format = AppLanguage.bundle.localizedString(forKey: key, value: fallback, table: nil)
     guard format.contains("%") else { return format }
     return String(format: format, arguments: args.map { String(describing: $0) as NSString })
 }
@@ -17,5 +17,55 @@ func L(_ key: String, _ args: Any...) -> String {
 /// The translation of a format for `String(format:)`, which may hold `%d` and `%.1f` as well as `%@`.
 func LFormat(_ key: String) -> String {
     let fallback = key.range(of: "##").map { String(key[..<$0.lowerBound]) } ?? key
-    return Bundle.main.localizedString(forKey: key, value: fallback, table: nil)
+    return AppLanguage.bundle.localizedString(forKey: key, value: fallback, table: nil)
+}
+
+/// The language the app shows: the one macOS chose for it, or one picked in the settings.
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case system, en, ja, zhHant = "zh-Hant"
+
+    var id: String { rawValue }
+
+    /// Each language in its own words, so it can be found whatever the app shows now.
+    var title: String {
+        switch self {
+        case .system: L("跟隨系統")
+        case .en: "English"
+        case .ja: "日本語"
+        case .zhHant: "繁體中文"
+        }
+    }
+
+    private static let key = "appLanguage"
+
+    static var current: AppLanguage {
+        UserDefaults.standard.string(forKey: key).flatMap(AppLanguage.init) ?? .system
+    }
+
+    /// Where the text comes from. Read from any thread; changed only on the main thread, rarely.
+    nonisolated(unsafe) private(set) static var bundle: Bundle = bundle(for: current)
+
+    private static func bundle(for language: AppLanguage) -> Bundle {
+        guard language != .system,
+              let path = Bundle.main.path(forResource: language.rawValue, ofType: "lproj"),
+              let bundle = Bundle(path: path)
+        else { return .main }
+        return bundle
+    }
+
+    /// Shows the app in this language from now on. The app's own text changes at once; what
+    /// macOS draws itself, such as standard buttons, follows the next time the app starts.
+    static func choose(_ language: AppLanguage) {
+        if language == .system {
+            // Only what was set here: a language picked for the app in System Settings stays.
+            if UserDefaults.standard.string(forKey: key) != nil {
+                UserDefaults.standard.removeObject(forKey: key)
+                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+            }
+        } else {
+            UserDefaults.standard.set(language.rawValue, forKey: key)
+            UserDefaults.standard.set([language.rawValue], forKey: "AppleLanguages")
+        }
+        bundle = bundle(for: language)
+    }
 }

@@ -18,7 +18,7 @@ Little video windows for your Mac desktop, shaped like widgets. Each one shows a
 - **Stays out of the way**: starts muted, pauses when hidden, and only one window is heard at a time.
 - **Menu bar app**: no Dock icon.
 
-The interface is in English, Japanese and Traditional Chinese, following your Mac's language.
+The interface is in English, Japanese and Traditional Chinese. It follows your Mac's language, or pick one at the top of the General page.
 
 ## Install
 
@@ -80,7 +80,7 @@ Only one window is heard at a time: the one you played or unmuted last. The othe
 
 ### General
 
-<img src="docs/settings-general.png" width="560" alt="The General page: window options and keyboard shortcuts">
+<img src="docs/settings-general.png" width="560" alt="The General page: language and window options">
 
 | Default shortcut | Action |
 | --- | --- |
@@ -120,7 +120,7 @@ Use `all` as the name for every window. These cannot change addresses or setting
 - Of real cameras, only UniFi Protect ones have been tried. Camera audio is not played.
 - You cannot click inside web or YouTube pages: the whole window is for dragging.
 - Screen sharing still shows camera windows. Press ⌃⌥⌘C first.
-- If YouTube stops playing, yt-dlp may need an update: menu › **Update yt-dlp Now**.
+- If YouTube stops playing, yt-dlp may need an update: menu › **Update yt-dlp**.
 - To remove Porthole and everything it keeps, use **Uninstall Porthole…** on the General page. Dragging it to the Trash leaves its files behind.
 - When something goes wrong, the menu's **Debug Log** shows what each window is doing. If Porthole quit unexpectedly, the menu offers the crash report the next time.
 

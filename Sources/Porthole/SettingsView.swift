@@ -125,6 +125,22 @@ final class SettingsModel: ObservableObject {
     var updateWindow: (UUID, (inout WindowConfig) -> Void) -> Void = { _, _ in }
     var hotKeysChanged: () -> Void = {}
     var fullScreenOptionChanged: () -> Void = {}
+    /// The app's language changed: the settings window is drawn again in it.
+    var languageChanged: () -> Void = {}
+    /// Quits and opens the app again.
+    var relaunch: () -> Void = {}
+
+    var language: Binding<AppLanguage> {
+        Binding(
+            get: { AppLanguage.current },
+            set: { [self] value in
+                guard value != AppLanguage.current else { return }
+                AppLanguage.choose(value)
+                languageChanged()
+            }
+        )
+    }
+
     /// Groups, or a window's group, changed: who plays and who is heard is worked out again.
     var groupsChanged: () -> Void = {}
 
@@ -1084,6 +1100,18 @@ struct SettingsView: View {
 
     private var general: some View {
         Form {
+            Section {
+                Picker(L("語言"), selection: model.language) {
+                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+                }
+                HStack {
+                    caption(L("選單和設定立刻換成新的語言，其他地方在重新啟動後更新。"))
+                    Spacer()
+                    if Bundle.main.bundlePath.hasSuffix(".app") {
+                        Button(L("重新啟動")) { model.relaunch() }
+                    }
+                }
+            }
             Section {
                 Toggle(L("拖曳時貼齊格線"), isOn: model.generalBinding(\.snapEnabled))
                 Toggle(L("看不到時自動暫停"), isOn: model.generalBinding(\.pauseWhenHidden))
