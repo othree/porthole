@@ -118,6 +118,14 @@ def write_strings(path, translations, keys):
     path.write_text('\n'.join(lines), encoding='utf-8')
 
 
+SPEC = r'%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?[@dfiuxXeEgGcs]'
+
+
+def lone_percent(text):
+    """A % that is neither %% nor a format: String(format:) would misread it."""
+    return '%' in re.sub(SPEC, '', text.replace('%%', ''))
+
+
 def arguments(text):
     """How many arguments a format takes, ignoring %%."""
     spec = r'%(?:(\d+)\$)?[-+ #0]*\d*(?:\.\d+)?([@dfiuxXeEgGcs])'
@@ -136,6 +144,9 @@ def check():
         for key, where in keys.items():
             if key not in translations:
                 print(f'{lang}: missing  {where}  {key!r}')
+                problems += 1
+            elif lone_percent(translations[key]) or lone_percent(key):
+                print(f'{lang}: lone % (write %% for a percent sign)  {where}  {key!r} -> {translations[key]!r}')
                 problems += 1
             elif arguments(key) != arguments(translations[key]):
                 print(f'{lang}: arguments differ  {where}  {key!r} -> {translations[key]!r}')

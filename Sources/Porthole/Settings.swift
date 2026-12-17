@@ -25,7 +25,6 @@ enum FillMode: String, Codable, CaseIterable {
     }
 }
 
-/// How large a window is shown while the mouse button is held down on it.
 /// How detailed a camera's stream is, among the ones its window has addresses for.
 enum CameraDetail: String, Codable, CaseIterable {
     /// The smallest that covers the window.
@@ -52,6 +51,7 @@ enum CameraDetail: String, Codable, CaseIterable {
     }
 }
 
+/// How large a window is shown while the mouse button is held down on it.
 enum HoldZoom: String, Codable, CaseIterable {
     case off, medium, large, huge
 

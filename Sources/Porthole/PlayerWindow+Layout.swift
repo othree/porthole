@@ -39,10 +39,10 @@ extension PlayerWindowController {
         applyLevel()
         if aside {
             panel.orderBack(nil)
-            log(L("別的 app 全螢幕，視窗退到後面"))
+            log(L("[%@] 別的 app 全螢幕，視窗退到後面", config.name))
         } else if panel.isVisible {
             panel.orderFront(nil)
-            log(L("全螢幕結束，視窗回到最上層"))
+            log(L("[%@] 全螢幕結束，視窗回到最上層", config.name))
         }
     }
 
@@ -163,6 +163,9 @@ extension PlayerWindowController {
     func dragBegan() {
         dragStart = (NSEvent.mouseLocation, panel.frame.origin)
         dragMoved = false
+        // A new press is not the second half of a double-click that never came.
+        pendingClick?.cancel()
+        pendingClick = nil
         // One left over from a press whose release never arrived.
         zoomTimer?.cancel()
         zoomTimer = nil

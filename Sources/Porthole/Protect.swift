@@ -234,6 +234,8 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
     // MARK: Requests
 
     private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+        // One reading, so a change of account cannot mix one console's address with another's key.
+        let account = self.account
         guard account.isSet else { throw ProtectError.notSet }
         guard let base = account.baseURL else { throw ProtectError.badAddress }
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 10)

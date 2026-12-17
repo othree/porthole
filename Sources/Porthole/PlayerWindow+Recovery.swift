@@ -75,13 +75,13 @@ final class NetworkWatch {
             while let entry = item?.pointee {
                 defer { item = entry.ifa_next }
                 guard String(cString: entry.ifa_name) == interface, let address = entry.ifa_addr,
-                      [UInt8(AF_INET), UInt8(AF_INET6)].contains(address.pointee.sa_family) else { continue }
+                      address.pointee.sa_family == UInt8(AF_INET) else { continue }
                 var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                 if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
                                nil, 0, NI_NUMERICHOST) == 0 {
                     let text = String(cString: host)
-                    // Temporary IPv6 addresses come and go on their own.
-                    if !text.hasPrefix("fe80"), address.pointee.sa_family == UInt8(AF_INET) { addresses.append(text) }
+                    // IPv4 only: temporary IPv6 addresses come and go on their own.
+                    addresses.append(text)
                 }
             }
             freeifaddrs(list)

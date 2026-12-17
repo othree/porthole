@@ -181,6 +181,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var isPaused: Bool { userPaused || autoPaused || schedulePaused }
     /// Paused because the window's play times are over. Not kept across a restart: the
     /// schedule says it again.
+    /// Played by hand outside the play times: stays playing until the times next come round and end.
+    var playedOutsideTimes = false
     var schedulePaused = false {
         didSet { if schedulePaused != oldValue { applyShowInfo() } }
     }
@@ -324,7 +326,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
 
     /// Takes the window off the screen and stops what it plays.
     func putAway() {
-        endZoom(animated: false)
+        cancelMouse()
         endFlash()
         webRetry?.cancel()
         imageTimer?.invalidate()
@@ -406,7 +408,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
-        endZoom(animated: false)
+        cancelMouse()
         endFlash()
         webRetry?.cancel()
         stopImage()

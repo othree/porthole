@@ -128,6 +128,18 @@ extension PlayerWindowController {
         }
     }
 
+    /// Drops what a press left going: a click waiting for a second one, an enlargement, listening.
+    /// For when the window goes away or the screen goes dark in the middle of a press.
+    func cancelMouse() {
+        pendingClick?.cancel()
+        pendingClick = nil
+        zoomTimer?.cancel()
+        zoomTimer = nil
+        endZoom(animated: false)
+        if listening { setListening(false) }
+        holdActive = false
+    }
+
     /// Plays the sound while the button is held, without touching the saved mute setting.
     func setListening(_ on: Bool) {
         guard hasSound || !on else { return }

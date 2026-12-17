@@ -160,7 +160,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // Turning one window's sound on mutes the others, so two broadcasts do not play over each other.
         NotificationCenter.default.addObserver(forName: PlayerWindowController.soundTurnedOn, object: nil, queue: .main) { [weak self] note in
-            guard let self, self.settings.oneSoundAtATime, let source = note.object as? PlayerWindowController else { return }
+            guard let self, self.settings.oneSoundAtATime, let source = note.object as? PlayerWindowController,
+                  source.hasSound else { return }
             for player in self.players.values where player !== source && !player.config.muted {
                 self.settings.update(player.id) { $0.muted = true }
                 player.soundSettingsChanged()
@@ -932,7 +933,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .mute:
             targets.filter { !$0.config.muted }.forEach { $0.toggleMute() }
         case .unmute:
-            targets.filter { $0.config.muted }.forEach { $0.toggleMute() }
+            // Only windows that can make a sound; the others would just silence the one that does.
+            targets.filter { $0.config.muted && $0.hasSound }.forEach { $0.toggleMute() }
         case .cameras:
             switch command.cameraAction {
             case .hide: setCamerasConcealed(true)

@@ -104,10 +104,7 @@ enum ImageCache {
 
     static func write(_ data: Data, for url: URL) {
         // Only this account may read them, as with the addresses: a picture may come from a camera.
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let file = file(for: url)
-        try? data.write(to: file, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        PrivateFile.write(data, to: file(for: url))
     }
 
     /// Copies not fetched for 90 days go, so pictures no longer used do not pile up.
@@ -125,31 +122,50 @@ enum ImageCache {
 /// Asks a web address what it is, stopping as soon as the answer comes unless it is a picture,
 /// whose data is then kept. An endless stream or a large page is not downloaded.
 private final class PictureProbe: NSObject, URLSessionDataDelegate {
-    private var data = Data()
-    private var isPicture = false
-    private let done: (Data?) -> Void
+    enum Answer {
+        case picture(Data)
+        /// The server answered, with something other than a picture.
+        case notPicture
+        /// No answer, an error, or more than a picture could sensibly be: ask again another time.
+        case failed
+    }
 
-    init(done: @escaping (Data?) -> Void) {
+    /// Larger than any snapshot; past this the download is given up.
+    static let limit = 50_000_000
+    private var data = Data()
+    private var answer = Answer.failed
+    private let done: (Answer) -> Void
+
+    init(done: @escaping (Answer) -> Void) {
         self.done = done
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-        isPicture = (200..<300).contains(status) && (response.mimeType ?? "").lowercased().hasPrefix("image/")
+        guard (200..<300).contains(status) else { return completionHandler(.cancel) }
+        let isPicture = (response.mimeType ?? "").lowercased().hasPrefix("image/")
+        answer = isPicture ? .picture(Data()) : .notPicture
         completionHandler(isPicture ? .allow : .cancel)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         self.data.append(data)
+        if self.data.count > Self.limit {
+            answer = .failed
+            dataTask.cancel()
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        done(isPicture && error == nil ? data : nil)
+        switch answer {
+        case .picture: done(error == nil ? .picture(data) : .failed)
+        case .notPicture: done(.notPicture)  // Cancelled on purpose once the type was known.
+        case .failed: done(.failed)
+        }
     }
 
-    /// Calls back with the picture's data, or nil when the address is not a picture or could not be reached.
-    static func probe(_ url: URL, done: @escaping (Data?) -> Void) {
+    static func probe(_ url: URL, done: @escaping (Answer) -> Void) {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
         let task = URLSession.shared.dataTask(with: request)
@@ -165,15 +181,18 @@ extension PlayerWindowController {
         if ImageCache.has(url) { return showImage(url) }
         if ImageCache.notPictures.contains(url) { return showWebPage(url) }
         let generation = sourceGeneration
-        PictureProbe.probe(url) { [weak self] data in
+        PictureProbe.probe(url) { [weak self] answer in
             DispatchQueue.main.async {
                 guard let self, generation == self.sourceGeneration else { return }
-                if let data, NSImage(data: data) != nil {
+                switch answer {
+                case .picture(let data) where NSImage(data: data) != nil:
                     ImageCache.write(data, for: url)
                     self.showImage(url, fetched: data)
-                } else {
+                case .notPicture:
+                    ImageCache.notPictures.insert(url)
+                    self.showWebPage(url)
+                default:
                     // Unreachable is not "not a picture": it is asked again next time.
-                    if data == nil, NetworkWatch.shared.isOnline { ImageCache.notPictures.insert(url) }
                     self.showWebPage(url)
                 }
             }
@@ -212,6 +231,8 @@ extension PlayerWindowController {
         imageTimer = Timer.scheduledTimer(withTimeInterval: url.isFileURL ? 5 : 30, repeats: true) { [weak self] _ in
             self?.refreshImageIfDue(url)
         }
+        // A kept copy already older than the setting allows is fetched now, not at the first tick.
+        if !url.isFileURL { refreshImageIfDue(url) }
     }
 
     func stopImage() {

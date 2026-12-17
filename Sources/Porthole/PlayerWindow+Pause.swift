@@ -24,6 +24,7 @@ extension PlayerWindowController {
             // Played by hand outside the times: it plays on until the next time they end.
             log(L("[%@] 播放時段外，手動繼續播放", config.name))
             schedulePaused = false
+            playedOutsideTimes = true
             autoPaused = false
             resume()
             updatePauseButton()
@@ -32,6 +33,10 @@ extension PlayerWindowController {
         if userPaused {
             setUserPaused(false)
             autoPaused = false
+            if schedulePaused {
+                schedulePaused = false
+                playedOutsideTimes = true
+            }
             resume()
         } else {
             log(L("[%@] 暫停", config.name))
@@ -138,6 +143,10 @@ extension PlayerWindowController {
     /// The window's play times ended or came round. What was playing pauses, and plays
     /// again when they come round; what the user paused stays paused.
     func setOutsidePlayTimes(_ outside: Bool) {
+        defer { updatePauseButton() }
+        // Played by hand outside the times: left alone until the times come round.
+        if !outside { playedOutsideTimes = false }
+        if outside, playedOutsideTimes { return }
         guard outside != schedulePaused else { return }
         if outside {
             schedulePaused = true
@@ -169,7 +178,6 @@ extension PlayerWindowController {
             log(L("[%@] 回到播放時段，繼續播放", config.name))
             resume()
         }
-        updatePauseButton()
     }
 
     // MARK: Pausing while the screen cannot be seen
@@ -237,7 +245,7 @@ extension PlayerWindowController {
     @objc func screenWentDark(_ notification: Notification) {
         guard let reason = Self.darkReason(for: notification.name) else { return }
         darkReasons.insert(reason)
-        endZoom(animated: false)
+        cancelMouse()
         hideCheck?.cancel()
         guard panel.isVisible, !isPaused, !idle, shouldWaitForScreen(current.source) else { return }
         log(L("[%@] %@，暫停", config.name, reason.text))
@@ -393,7 +401,7 @@ extension PlayerWindowController {
     }
 
     func updatePauseButton() {
-        videoView.setPause(available: canPause, paused: userPaused)
+        videoView.setPause(available: canPause, paused: userPaused || schedulePaused)
     }
 
     /// The embedded player takes commands as messages posted to its frame.
