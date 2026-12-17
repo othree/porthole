@@ -979,6 +979,8 @@ struct SettingsView: View {
     // MARK: - One window
 
     private func source(index: Int, id: UUID) -> some View {
+        // Scrolls when the help runs long, as it does in some languages, so the tabs and the Save button stay.
+        ScrollView {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("名稱"))
                 .font(.headline)
@@ -1017,11 +1019,12 @@ struct SettingsView: View {
             攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
             YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
             網頁：任何 https:// 網址。
-            圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。
+            圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。
             清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
             """))
             caption(L("名稱和網址要按「儲存並連線」才會生效。"))
                 .padding(.top, 4)
+        }
         }
         .sheet(isPresented: Binding(
             get: { model.protectPickerFor == id },
@@ -1244,15 +1247,19 @@ struct SettingsView: View {
     }
 
     private func mouse(index: Int, id: UUID) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if model.configs[id] == nil {
-                Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
-            } else {
-                mouseActions(id: id)
+        // Taller than the window at its usual size: it scrolls, or it would push the tabs and the
+        // Save button out of the window.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.configs[id] == nil {
+                    Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 8)
+                } else {
+                    mouseActions(id: id)
+                }
+                openSettings(index: index)
             }
-            openSettings(index: index)
         }
     }
 
