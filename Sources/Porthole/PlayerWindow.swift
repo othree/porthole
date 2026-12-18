@@ -70,6 +70,10 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var webView: WKWebView?
     /// Present while a YouTube stream found by yt-dlp is playing in the system player.
     var player: AVPlayer?
+    /// Fades the system player's sound in and out.
+    let fader = VolumeFader()
+    /// Present from a new system player's start until it first plays: its sound fades in then.
+    var firstPlayObservation: NSKeyValueObservation?
     var playerLayer: AVPlayerLayer?
     var itemObservation: NSKeyValueObservation?
     var failureObserver: NSObjectProtocol?

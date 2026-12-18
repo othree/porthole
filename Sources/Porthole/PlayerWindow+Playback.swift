@@ -154,7 +154,18 @@ extension PlayerWindowController {
         item.preferredMaximumResolution = preferredResolution()
         let player = AVPlayer(playerItem: item)
         player.volume = Float(config.volume)
-        player.isMuted = isSilent
+        // Silent until it first plays, and fading in then, rather than starting abruptly.
+        player.isMuted = true
+        fader.cancel()
+        firstPlayObservation = player.observe(\.timeControlStatus) { [weak self, weak player] _, _ in
+            DispatchQueue.main.async {
+                guard let self, let player, self.player === player,
+                      self.firstPlayObservation != nil, player.timeControlStatus == .playing
+                else { return }
+                self.firstPlayObservation = nil
+                self.applyVolume()
+            }
+        }
         nativeIsLive = live
         watchForStall(player)
         let layer = AVPlayerLayer(player: player)
@@ -323,6 +334,8 @@ extension PlayerWindowController {
             NotificationCenter.default.removeObserver(endObserver)
         }
         endObserver = nil
+        firstPlayObservation = nil
+        fader.cancel()
         player?.pause()
         player = nil
         playerLayer = nil

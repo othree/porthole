@@ -142,7 +142,18 @@ extension PlayerWindowController {
     /// Stops whatever is playing, keeping the last picture on screen.
     func stopPlayback() {
         if let player {
-            player.pause()
+            // Fades out first when it can be heard; played again meanwhile, the pause is dropped.
+            if player.isMuted || player.volume == 0 || player.rate == 0 {
+                fader.cancel()
+                player.pause()
+            } else {
+                let volume = player.volume
+                fader.fade(player, to: 0, pausing: true) { [weak player] in
+                    player?.pause()
+                    player?.isMuted = true
+                    player?.volume = volume
+                }
+            }
         } else if youtubeMode == .embedded {
             postToEmbeddedPlayer(#"[["pauseVideo",[]]]"#)
         } else if let webView {
@@ -385,7 +396,7 @@ extension PlayerWindowController {
         case .carryOn:
             log(L("[%@] 繼續播放", name))
             clearPoster()
-            player?.play()
+            if let player { playFadingIn(player) }
             return
         case .load:
             // Loading afresh starts a broadcast at its newest point. The address looked up before
@@ -406,7 +417,7 @@ extension PlayerWindowController {
                 log(String(format: LFormat("[%@] 已跳到最新的位置（落後直播 %.0f 秒）"), name, behind))
             }
         }
-        player.play()
+        playFadingIn(player)
         // If nothing moves after that, the broadcast ended during the pause: look it up to find out.
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, self.player === player, player.currentItem === item, !self.isPaused,

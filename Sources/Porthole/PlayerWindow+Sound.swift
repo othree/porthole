@@ -58,6 +58,37 @@ extension PlayerWindowController {
         return (config.volume, config.muted)
     }
 
+    /// Brings the system player's sound to the saved volume, or to silence. Coming on or going
+    /// off fades; a change of volume while the sound is on, from the slider or the wheel, does not.
+    private func fadeSound(of player: AVPlayer, silent: Bool) {
+        // On its way to a pause: left to finish.
+        if fader.isPausing { return }
+        let target = Float(config.volume)
+        if silent {
+            guard !player.isMuted else { return }
+            fader.fade(player, to: 0) { [weak player] in
+                player?.isMuted = true
+                player?.volume = target
+            }
+        } else if player.isMuted {
+            player.volume = 0
+            player.isMuted = false
+            fader.fade(player, to: target)
+        } else if fader.isFading {
+            fader.fade(player, to: target)
+        } else {
+            player.volume = target
+        }
+    }
+
+    /// Plays the system player again, its sound fading in.
+    func playFadingIn(_ player: AVPlayer) {
+        fader.cancel()
+        player.isMuted = true
+        player.play()
+        applyVolume()
+    }
+
     /// The scroll wheel over the window: turns the volume up or down. From silence, turning up unmutes.
     func scrolled(by amount: Double) {
         guard hasSound, amount != 0 else { return }
@@ -92,8 +123,7 @@ extension PlayerWindowController {
         let volume = muted ? 0 : config.volume
         videoView.volumeControl.update(volume: config.volume, muted: config.muted, yielded: hasYieldedSound)
         videoView.setSoundAvailable(hasSound)
-        player?.volume = Float(config.volume)
-        player?.isMuted = muted
+        if let player { fadeSound(of: player, silent: muted || firstPlayObservation != nil) }
         guard youtubeMode == .embedded, webView != nil else { return }
         let commands = volume == 0
             ? #"[["mute",[]]]"#
