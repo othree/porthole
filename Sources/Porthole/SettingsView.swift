@@ -1226,6 +1226,7 @@ struct SettingsView: View {
                 Toggle(L("拖曳時貼齊格線"), isOn: model.generalBinding(\.snapEnabled))
                 Toggle(L("看不到時自動暫停"), isOn: model.generalBinding(\.pauseWhenHidden))
                 Toggle(L("同時只讓一個視窗有聲音"), isOn: model.generalBinding(\.oneSoundAtATime) { model.groupsChanged() })
+                Toggle(L("播放、暫停和靜音時聲音淡入淡出"), isOn: model.generalBinding(\.fadeSound))
                 Toggle(L("別的 app 全螢幕時，置頂視窗退到後面"), isOn: model.generalBinding(\.yieldToFullScreen) {
                     model.fullScreenOptionChanged()
                 })

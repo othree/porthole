@@ -21,7 +21,7 @@ final class VolumeFader {
         cancel()
         isPausing = pausing
         let start = player.volume
-        guard abs(start - target) > 0.001 else {
+        guard Preferences.fadeSound, abs(start - target) > 0.001 else {
             player.volume = target
             done?()
             return

@@ -354,6 +354,12 @@ final class SettingsStore {
         Preferences.hotKeys = [:]
     }
 
+    /// Fade the sound in and out on pause, play, mute and unmute, rather than cutting it.
+    var fadeSound: Bool {
+        get { Preferences.fadeSound }
+        set { Preferences.fadeSound = newValue }
+    }
+
     /// Pause windows that cannot be seen (another desktop, or covered) unless their sound is on.
     var pauseWhenHidden: Bool {
         get { Preferences.pauseWhenHidden }

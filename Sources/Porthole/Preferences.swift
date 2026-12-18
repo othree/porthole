@@ -42,6 +42,11 @@ enum Preferences {
         set { store.set(newValue.map(\.uuidString), forKey: "playOrder") }
     }
 
+    static var fadeSound: Bool {
+        get { store.object(forKey: "fadeSound") as? Bool ?? true }
+        set { store.set(newValue, forKey: "fadeSound") }
+    }
+
     static var pauseWhenHidden: Bool {
         get { store.object(forKey: "pauseWhenHidden") as? Bool ?? true }
         set { store.set(newValue, forKey: "pauseWhenHidden") }
