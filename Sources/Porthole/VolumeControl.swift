@@ -90,8 +90,9 @@ final class VolumeOverlay: NSView {
         let label = yielded ? L("聲音讓給了別的視窗，按一下要回來") : muted ? L("取消靜音") : L("靜音")
         button.toolTip = label
         button.setAccessibilityLabel(label)
-        // Do not fight the user's drag.
-        if NSEvent.pressedMouseButtons == 0 || !isExpanded {
+        // Do not fight the user's drag on the slider. A button held for something else, such as
+        // holding the window to enlarge it while turning the wheel, is no drag of the slider.
+        if !isDraggingSlider {
             slider.doubleValue = silent ? 0 : volume
         }
     }
@@ -102,6 +103,14 @@ final class VolumeOverlay: NSView {
 
     @objc private func slid() {
         onVolume?(slider.doubleValue)
+    }
+
+    /// Whether the event being handled is the mouse pressing or dragging the slider.
+    private var isDraggingSlider: Bool {
+        guard isExpanded, let event = NSApp.currentEvent, event.window === window,
+              [.leftMouseDown, .leftMouseDragged].contains(event.type)
+        else { return false }
+        return slider.frame.contains(convert(event.locationInWindow, from: nil))
     }
 
     // MARK: - Expanding on hover
