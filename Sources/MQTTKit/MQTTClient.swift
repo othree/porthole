@@ -62,7 +62,8 @@ public final class MQTTClient {
     }
 
     public func subscribe(_ topics: [String]) {
-        packetID += 1
+        // 0 is not a packet number.
+        packetID = packetID == .max ? 1 : packetID + 1
         send(MQTTPacket.subscribe(id: packetID, topics: topics))
     }
 
@@ -85,6 +86,8 @@ public final class MQTTClient {
             connection.cancel()
             completion?()
         })
+        // A network that takes nothing any more does not keep the connection around.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { connection.cancel() }
     }
 
     private func stop() {

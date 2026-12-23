@@ -220,6 +220,50 @@ private final class PictureProbe: NSObject, URLSessionDataDelegate {
     }
 }
 
+/// Downloads a picture, giving up on what is larger than a picture could sensibly be, or never
+/// ends, as a camera's motion JPEG does.
+private final class PictureDownload: NSObject, URLSessionDataDelegate {
+    private var data = Data()
+    private var problem: String?
+    private let done: (Data?, String?) -> Void
+
+    private init(done: @escaping (Data?, String?) -> Void) {
+        self.done = done
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if !(200..<300).contains(status) {
+            problem = "HTTP \(status)"
+        } else if (response.mimeType ?? "").lowercased().hasPrefix("multipart/") {
+            problem = L("不是圖片")
+        } else if response.expectedContentLength > PictureProbe.limit {
+            problem = L("圖片太大")
+        }
+        completionHandler(problem == nil ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        self.data.append(data)
+        guard self.data.count > PictureProbe.limit, problem == nil else { return }
+        problem = L("圖片太大")
+        self.data = Data()
+        dataTask.cancel()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let problem = problem ?? error?.localizedDescription
+        done(problem == nil ? data : nil, problem)
+    }
+
+    static func start(_ request: URLRequest, done: @escaping (Data?, String?) -> Void) {
+        let task = URLSession.shared.dataTask(with: request)
+        task.delegate = PictureDownload(done: done)
+        task.resume()
+    }
+}
+
 extension PlayerWindowController {
     /// A web address that is not known to be a picture by its name: shown as a picture
     /// when the server says it is one, and as a web page otherwise.
@@ -383,12 +427,7 @@ extension PlayerWindowController {
         // Revalidated, so an unchanged picture is not downloaded again when the server allows.
         var request = URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 30)
         request.setValue("image/*", forHTTPHeaderField: "Accept")
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            if let error { return done(nil, error.localizedDescription) }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-            guard (200..<300).contains(status) else { return done(nil, "HTTP \(status)") }
-            done(data, nil)
-        }.resume()
+        PictureDownload.start(request, done: done)
     }
 
     private static func modificationDate(_ url: URL) -> Date? {

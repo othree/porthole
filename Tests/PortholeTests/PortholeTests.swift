@@ -73,6 +73,8 @@ import Testing
     #expect(YTDLP.tag(inReleasePage: URL(string: "https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12")!) == "2026.12.12")
     #expect(YTDLP.tag(inReleasePage: URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest")!) == nil)
     #expect(YTDLP.tag(inReleasePage: URL(string: "https://github.com/login")!) == nil)
+    #expect(YTDLP.tag(inReleasePage: URL(string: "https://example.com/yt-dlp/releases/tag/2026.12.12")!) == nil)
+    #expect(YTDLP.tag(inReleasePage: URL(string: "https://github.com/yt-dlp/yt-dlp/releases/tag/..")!) == nil)
 }
 
 @Test func searchPathCoversRuntimesInTheHomeFolder() {
@@ -404,6 +406,17 @@ private let calendar: Calendar = {
     let result = Dropped.appending([picture], to: folder.path)
     #expect(result.text.isEmpty)
     #expect(result.refused == ["a.png"])
+}
+
+// MARK: - Protect
+
+@Test func theProtectKeyFollowsARedirectOnlyWithinTheConsole() {
+    func may(_ to: String) -> Bool { ProtectClient.mayFollow(from: URL(string: "https://192.168.0.1/a"), to: URL(string: to)) }
+    #expect(may("https://192.168.0.1/b"))
+    #expect(may("https://192.168.0.1:443/b"))
+    #expect(!may("http://192.168.0.1/a"))
+    #expect(!may("https://192.168.0.1:8443/a"))
+    #expect(!may("https://example.com/a"))
 }
 
 // MARK: - Home Assistant

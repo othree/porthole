@@ -182,6 +182,7 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
     #expect(RTSPClient.resolve("rtsp://other/track", against: base) == "rtsp://other/track")
     #expect(RTSPClient.resolve("*", against: base) == base)
     #expect(RTSPClient.resolve(nil, against: base) == base)
+    #expect(RTSPClient.resolve("track 1", against: base) == base + "/track%201")
 }
 
 @Test func rejectsNonRTSPURLs() {
@@ -196,6 +197,12 @@ private func rtp(_ payload: [UInt8], marker: Bool, timestamp: UInt32 = 1000, seq
     let header = authenticator?.header(method: "GET", uri: "/dir/index.html", requestCount: 1)
     #expect(header?.contains(#"response="670fd8c2df070c60b045671b8b24ff02""#) == true)
     #expect(header?.contains(#"opaque="5ccc069c403ebaf9f0171e9517f40e41""#) == true)
+}
+
+@Test func escapesAQuoteInTheUserName() {
+    let authenticator = RTSPAuthenticator(username: #"a"b\c"#, password: "p", challenge: #"Digest realm="r", nonce="n""#)
+    let header = authenticator?.header(method: "PLAY", uri: "rtsp://x/", requestCount: 1)
+    #expect(header?.hasPrefix(#"Digest username="a\"b\\c", realm="r""#) == true)
 }
 
 @Test func buildsBasicAuthorization() {

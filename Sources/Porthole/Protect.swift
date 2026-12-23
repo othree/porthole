@@ -198,7 +198,7 @@ enum ProtectError: LocalizedError {
 
 /// Talks to the Protect integration API on the user's console: lists cameras, gets their
 /// RTSPS addresses, and keeps a subscription open for events.
-final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDelegate {
+final class ProtectClient: NSObject, URLSessionTaskDelegate, URLSessionWebSocketDelegate {
     static let shared = ProtectClient()
     /// Posted on the main queue with a `ProtectEvent` as the object.
     static let eventArrived = Notification.Name("PortholeProtectEvent")
@@ -504,6 +504,19 @@ final class ProtectClient: NSObject, URLSessionDelegate, URLSessionWebSocketDele
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
         DispatchQueue.main.async { self.opened(webSocketTask) }
+    }
+
+    /// The API key goes along with a redirect, so only the console itself may be the one asked next.
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(Self.mayFollow(from: task.originalRequest?.url, to: request.url) ? request : nil)
+    }
+
+    static func mayFollow(from: URL?, to: URL?) -> Bool {
+        guard let from, let to, let host = from.host?.lowercased(), host == to.host?.lowercased(),
+              ["https", "wss"].contains(from.scheme?.lowercased()), ["https", "wss"].contains(to.scheme?.lowercased())
+        else { return false }
+        return (from.port ?? 443) == (to.port ?? 443)
     }
 
     static var mismatchText: String {

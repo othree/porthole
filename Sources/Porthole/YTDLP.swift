@@ -372,8 +372,10 @@ final class YTDLP {
     /// "…/releases/tag/2026.12.12" → "2026.12.12".
     static func tag(inReleasePage url: URL) -> String? {
         let parts = url.pathComponents
-        guard parts.count >= 2, parts[parts.count - 2] == "tag", !parts[parts.count - 1].isEmpty else { return nil }
-        return parts[parts.count - 1]
+        guard url.scheme == "https", url.host == "github.com", parts.count >= 2, parts[parts.count - 2] == "tag",
+              let tag = parts.last, tag.first?.isNumber == true,
+              tag.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }) else { return nil }
+        return tag
     }
 
     /// Downloads to a temporary file that lasts until `completion` returns.
@@ -431,6 +433,9 @@ final class YTDLP {
         return folders.joined(separator: ":")
     }
 
+    /// A long channel's list takes a few megabytes.
+    private static let largestOutput = 64 << 20
+
     private struct Output {
         var status: Int32
         var stdout: String
@@ -461,7 +466,11 @@ final class YTDLP {
         for (pipe, isError) in [(stdout, false), (stderr, true)] {
             group.enter()
             DispatchQueue.global().async {
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                // Read to the end whatever comes, but keep no more than any answer could need.
+                var data = Data()
+                while let chunk = try? pipe.fileHandleForReading.read(upToCount: 1 << 16), !chunk.isEmpty {
+                    if data.count < Self.largestOutput { data.append(chunk) }
+                }
                 lock.lock()
                 if isError { errData = data } else { outData = data }
                 lock.unlock()

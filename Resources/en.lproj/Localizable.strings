@@ -942,10 +942,10 @@
 /* Sources/Porthole/Protect.swift:494 */
 "Protect：%@ %@" = "Protect: %@ %@";
 
-/* Sources/Porthole/Protect.swift:510 */
+/* Sources/Porthole/Protect.swift:523 */
 "主控台的憑證跟上次不同，已停止連線。確定主控台換過憑證（例如重設或更新後），再按「儲存並連線」接受新的憑證。" = "The console's certificate differs from last time, so Porthole stopped connecting. If you know the console's certificate changed (after a reset or an update, for example), click Save and Connect to accept the new one.";
 
-/* Sources/Porthole/Protect.swift:539 */
+/* Sources/Porthole/Protect.swift:552 */
 "Protect：記住主控台的憑證" = "Protect: remembered the console's certificate";
 
 /* Sources/Porthole/Remote.swift:17 */
@@ -1710,22 +1710,25 @@
 /* Sources/Porthole/StillImage.swift:123 */
 "每小時" = "Every hour";
 
-/* Sources/Porthole/StillImage.swift:267 */
-"[%@] 顯示圖片 %@" = "[%@] Showing picture %@";
-
-/* Sources/Porthole/StillImage.swift:296 */
-"載入圖片…" = "Loading picture…";
-
-/* Sources/Porthole/StillImage.swift:371 */
-"[%@] 圖片載入失敗：%@" = "[%@] Picture failed to load: %@";
-
-/* Sources/Porthole/StillImage.swift:371 */
+/* Sources/Porthole/StillImage.swift:240 */
 "不是圖片" = "not a picture";
 
-/* Sources/Porthole/StillImage.swift:373 */
+/* Sources/Porthole/StillImage.swift:242 */
+"圖片太大" = "the picture is too large";
+
+/* Sources/Porthole/StillImage.swift:311 */
+"[%@] 顯示圖片 %@" = "[%@] Showing picture %@";
+
+/* Sources/Porthole/StillImage.swift:340 */
+"載入圖片…" = "Loading picture…";
+
+/* Sources/Porthole/StillImage.swift:415 */
+"[%@] 圖片載入失敗：%@" = "[%@] Picture failed to load: %@";
+
+/* Sources/Porthole/StillImage.swift:417 */
 "圖片載入失敗\n稍後自動重試" = "Picture failed to load\nRetrying soon";
 
-/* Sources/Porthole/StillImage.swift:379 */
+/* Sources/Porthole/StillImage.swift:423 */
 "讀不到檔案" = "Cannot read the file";
 
 /* Sources/Porthole/StreamController.swift:232 */
@@ -1896,7 +1899,7 @@
 /* Sources/Porthole/YTDLP.swift:327 */
 "最新版" = "latest";
 
-/* Sources/Porthole/YTDLP.swift:385 */
+/* Sources/Porthole/YTDLP.swift:387 */
 "下載失敗（HTTP %@）" = "Download failed (HTTP %@)";
 
 /* Sources/RTSPKit/RTPVideoPipeline.swift:15 */

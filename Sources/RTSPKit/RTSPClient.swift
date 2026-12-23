@@ -282,6 +282,8 @@ public final class RTSPClient: @unchecked Sendable {
     /// replace the last path segment instead. A control that starts with "/" is a path on
     /// the same server.
     static func resolve(_ control: String?, against base: String) -> String {
+        // A space would end the address in the request line.
+        let control = control?.filter { !$0.isNewline }.replacingOccurrences(of: " ", with: "%20").replacingOccurrences(of: "\t", with: "%09")
         guard let control, !control.isEmpty, control != "*" else { return base }
         if control.lowercased().hasPrefix("rtsp://") { return control }
         if control.hasPrefix("/") {

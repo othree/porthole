@@ -60,7 +60,10 @@ struct RTSPAuthenticator {
         case .digest(let realm, let nonce, let opaque, let qop):
             let ha1 = Self.md5("\(username):\(realm):\(password)")
             let ha2 = Self.md5("\(method):\(uri)")
-            var value = "Digest username=\"\(username)\", realm=\"\(realm)\", nonce=\"\(nonce)\", uri=\"\(uri)\""
+            // The hash takes the name as it is; between quotes, a quote in it needs escaping. The
+            // server's own values go back exactly as they came.
+            let quoted = username.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            var value = "Digest username=\"\(quoted)\", realm=\"\(realm)\", nonce=\"\(nonce)\", uri=\"\(uri)\""
             if qop {
                 let count = String(format: "%08x", requestCount)
                 let clientNonce = Self.md5("\(nonce):\(requestCount)").prefix(16)

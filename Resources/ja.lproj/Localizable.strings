@@ -942,10 +942,10 @@
 /* Sources/Porthole/Protect.swift:494 */
 "Protect：%@ %@" = "Protect：%@ %@";
 
-/* Sources/Porthole/Protect.swift:510 */
+/* Sources/Porthole/Protect.swift:523 */
 "主控台的憑證跟上次不同，已停止連線。確定主控台換過憑證（例如重設或更新後），再按「儲存並連線」接受新的憑證。" = "コンソールの証明書が前回と異なるため、接続を停止しました。コンソールの証明書が変わったことが確かな場合（リセットやアップデートの後など）は、「保存して接続」をクリックして新しい証明書を受け入れてください。";
 
-/* Sources/Porthole/Protect.swift:539 */
+/* Sources/Porthole/Protect.swift:552 */
 "Protect：記住主控台的憑證" = "Protect：コンソールの証明書を記憶しました";
 
 /* Sources/Porthole/Remote.swift:17 */
@@ -1710,22 +1710,25 @@
 /* Sources/Porthole/StillImage.swift:123 */
 "每小時" = "1 時間ごと";
 
-/* Sources/Porthole/StillImage.swift:267 */
-"[%@] 顯示圖片 %@" = "[%@] 画像を表示 %@";
-
-/* Sources/Porthole/StillImage.swift:296 */
-"載入圖片…" = "画像を読み込み中…";
-
-/* Sources/Porthole/StillImage.swift:371 */
-"[%@] 圖片載入失敗：%@" = "[%@] 画像の読み込み失敗：%@";
-
-/* Sources/Porthole/StillImage.swift:371 */
+/* Sources/Porthole/StillImage.swift:240 */
 "不是圖片" = "画像ではありません";
 
-/* Sources/Porthole/StillImage.swift:373 */
+/* Sources/Porthole/StillImage.swift:242 */
+"圖片太大" = "画像が大きすぎます";
+
+/* Sources/Porthole/StillImage.swift:311 */
+"[%@] 顯示圖片 %@" = "[%@] 画像を表示 %@";
+
+/* Sources/Porthole/StillImage.swift:340 */
+"載入圖片…" = "画像を読み込み中…";
+
+/* Sources/Porthole/StillImage.swift:415 */
+"[%@] 圖片載入失敗：%@" = "[%@] 画像の読み込み失敗：%@";
+
+/* Sources/Porthole/StillImage.swift:417 */
 "圖片載入失敗\n稍後自動重試" = "画像を読み込めませんでした\nしばらくすると自動的に再試行します";
 
-/* Sources/Porthole/StillImage.swift:379 */
+/* Sources/Porthole/StillImage.swift:423 */
 "讀不到檔案" = "ファイルを読み込めません";
 
 /* Sources/Porthole/StreamController.swift:232 */
@@ -1896,7 +1899,7 @@
 /* Sources/Porthole/YTDLP.swift:327 */
 "最新版" = "最新版";
 
-/* Sources/Porthole/YTDLP.swift:385 */
+/* Sources/Porthole/YTDLP.swift:387 */
 "下載失敗（HTTP %@）" = "ダウンロードに失敗しました（HTTP %@）";
 
 /* Sources/RTSPKit/RTPVideoPipeline.swift:15 */
