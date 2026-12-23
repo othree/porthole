@@ -4,6 +4,85 @@
 
 ---
 
+## 第 8 輪：安全性與強健性（已於 `9261455` 處理）
+
+處理結果：第 1、2、5、7 項修正。其他：
+
+- **第 3 項**：帳號裡的 `"` 和 `\` 改為跳脫，`control` 裡的空白改為編碼成 `%20`，不拒絕。伺服器給的 `realm`、`nonce`、`opaque` 維持原樣送回：解析時沒有還原跳脫，再跳脫一次反而會不符。
+- **第 4 項**：未修改。`case .open` 傳出的不是以 `/` 開頭的完整路徑，就是以 scheme 開頭的網址，不會以 `-` 開頭；`profile` 是使用者自己在設定裡填的。
+- **第 6 項**：未修改。`max(5, min(timeout / 2, 25))` 遇到 `NaN`、負數或 0 都得到 5 秒，已實際執行確認。
+- **第 8 項**：`packetID` 和 `disconnect` 逾時已修正；前者每條連線只用一次，實際上不會溢位。`online` 節流未加：只有 Home Assistant 啟動時會送，重送一次的成本很低。
+- **第 9 項**：未修改，同第 7 輪。`1.5 × keepAlive` 的延遲只發生在網路中斷、broker 收不到關閉的情況；行程結束時系統會立刻關閉連線，以假的 broker 測試也是如此。
+
+驗證：`swift test` 全部通過。以假的主控台實測導向：未加限制的 `URLSession` 會把金鑰帶到另一台主機，修正後另一台主機沒有收到請求。無止盡的圖片在 50 MB 停止，MJPEG 立即拒絕，正常圖片與 YouTube 播放正常。
+
+本輪針對網路協定實作（`RTSPKit`、`MQTTKit`、`Protect`）、外部行程與下載（`YTDLP`、`DoubleClickAction`、`Installer`、`Uninstaller`）、圖片載入（`StillImage`）及本機資料保護進行專項盤點。
+
+### 安全性（Security）
+
+#### 1. `ProtectClient` 未攔截 HTTP 重新導向，可能將 `X-API-KEY` 外洩至其他主機或降級至 HTTP（高）
+- **位置**：[Protect.swift](Sources/Porthole/Protect.swift#L227)、[Protect.swift](Sources/Porthole/Protect.swift#L503-L543)
+- **問題**：`ProtectClient` 未實作 `URLSessionTaskDelegate.urlSession(_:task:willPerformHTTPRedirection:newRequest:completionHandler:)`。`URLSession` 預設自動跟隨 3xx 導向並沿用原請求的 `X-API-KEY` 標頭；若主控台或反向代理回傳跨主機或 `http://` 導向，API 金鑰可能外洩。
+- **修法**：實作 `willPerformHTTPRedirection`，只放行同主機且為 `https` 的導向，其餘以 `completionHandler(nil)` 拒絕。
+
+#### 2. `StillImage.loadImage` 缺少下載大小上限，可能因無窮串流或超大回應耗盡記憶體（高）
+- **位置**：[StillImage.swift](Sources/Porthole/StillImage.swift#L347-L391)
+- **問題**：`PictureProbe` 已有 50 MB 上限，但正式下載圖片的 `loadImage(_:)`（所有 `.jpg`/`.png`/`.gif`/`.webp` 網址與後續定時更新）使用 `URLSession.shared.dataTask(with:)`，完全沒有位元組上限。遇到偽裝成 `.jpg` 的 MJPEG 無窮串流或異常大檔時，會持續把資料塞入記憶體直到行程被系統終止。
+- **修法**：改用帶大小上限的 `URLSessionDataDelegate`（例如共用 50 MB 上限，超過即 `dataTask.cancel()`）。
+
+#### 3. `RTSPAuthenticator` Digest 標頭未跳脫 `"` / `\`，`RTSPClient.resolve` 未過濾空白字元（中）
+- **位置**：[Authentication.swift](Sources/RTSPKit/Authentication.swift#L63-L75)、[RTSPClient.swift](Sources/RTSPKit/RTSPClient.swift#L284-L295)
+- **問題**：
+  - `Authentication.swift` 直接將 `username`、`realm`、`nonce`、`opaque` 插入雙引號內，若含 `"` 或 `\` 會破壞 `Authorization` 標頭格式或注入額外欄位。
+  - `RTSPClient.resolve` 目前僅在送出時過濾 `\r\n`，若伺服器回傳的 `a=control:` 含有空白，會破壞 `SETUP <url> RTSP/1.0` 請求列。
+- **修法**：過濾或跳脫 `Authorization` 引號欄位內的 `"` 與 `\`；`resolve` 拒絕含空白或控制字元的 `control`。
+
+#### 4. `DoubleClickAction` 傳遞 `profile` 與檔案路徑給瀏覽器時缺少分隔與驗證（低～中）
+- **位置**：[DoubleClickAction.swift](Sources/Porthole/DoubleClickAction.swift#L119-L131)
+- **問題**：手動輸入的 `profile` 未檢查 `/`、`..` 或控制字元；`case .open(let url)` 附加檔案路徑或網址時未先加 `--`，若檔名以 `-` 開頭會被瀏覽器解讀為旗標。
+- **修法**：驗證 `profile` 不含 `/` 與 `..`；`case .open` 前補上 `"--"`。
+
+#### 5. `YTDLP.tag(inReleasePage:)` 未驗證重導向來源主機與 tag 字元（低～中）
+- **位置**：[YTDLP.swift](Sources/Porthole/YTDLP.swift#L364-L377)
+- **問題**：`tag(inReleasePage:)` 僅檢查 `pathComponents` 倒數第二段為 `"tag"`，未確認 `url.scheme == "https"`、`url.host == "github.com"`，也未排除 `..` 等特殊路徑段。
+- **修法**：檢查 `https` 與 `github.com`（或 GitHub 官方網域），並限制 tag 僅包含英數字、`.`、`-`、`_`。
+
+---
+
+### 強健性（Robustness & Reliability）
+
+#### 6. `RTSPClient.sendSetup` 未過濾 `NaN`／非正數的 `sessionTimeout`（中）
+- **位置**：[RTSPClient.swift](Sources/RTSPKit/RTSPClient.swift#L254-L257)、[RTSPClient.swift](Sources/RTSPKit/RTSPClient.swift#L332)
+- **問題**：伺服器若回傳 `Session: id;timeout=nan` 或負數，`TimeInterval(...)` 會成功解析出 `NaN` 或負值。
+- **修法**：補上 `seconds.isFinite && seconds > 0` 檢查。
+
+#### 7. `YTDLP.run` 讀取子行程 stdout／stderr 沒有大小上限（中）
+- **位置**：[YTDLP.swift](Sources/Porthole/YTDLP.swift#L461-L470)
+- **問題**：`readDataToEndOfFile()` 會把子行程（`yt-dlp` 或 `brew upgrade yt-dlp`）的全部輸出讀進記憶體；若工具異常進入輸出迴圈，可能佔用大量記憶體。
+- **修法**：分塊讀取並加上合理上限（例如 2–4 MB），超限時截斷或中止子行程。
+
+#### 8. `MQTTClient` 與 `HomeAssistantLink` 的邊界保護（中）
+- **位置**：[MQTTClient.swift](Sources/MQTTKit/MQTTClient.swift#L63-L66)、[MQTTClient.swift](Sources/MQTTKit/MQTTClient.swift#L74-L87)、[HomeAssistant.swift](Sources/Porthole/HomeAssistant.swift#L376-L387)
+- **問題**：
+  - `MQTTClient.subscribe` 的 `packetID += 1` 達 `UInt16.max` 會溢位崩潰（改為 `packetID = packetID == .max ? 1 : packetID + 1` 符合 MQTT 不可為 0 的規範）。
+  - `MQTTClient.disconnect` 依賴 `NWConnection.send` 的完成回呼來呼叫 `connection.cancel()`，在斷網或黑洞網路下可能遲遲未結束；建議加上短逾時（例如 2 秒）強制 `cancel()`。
+  - `HomeAssistantLink.received` 每次收到 `homeassistant/status` = `"online"` 都立即重發所有視窗的 discovery + state，若 broker 頻繁重送沒有節流保護。
+
+#### 9. 正常結束 app 時未主動向 MQTT broker 送出 `offline`（低）
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L58-L82)
+- **問題**：`applicationShouldTerminate` 目前仰賴 TCP 中斷由 broker 觸發 LWT（可能延遲至 `1.5 × keepAlive` 秒）；可在結束的 `DispatchGroup` 中一併呼叫 `HomeAssistantLink` 送出 `offline` + `DISCONNECT`，讓 Home Assistant 立刻更新為離線。
+
+---
+
+### 正面確認（已做到位之處）
+
+- **憑證與檔案權限**：`AddressFile`、`ProtectAccountFile`、`HomeAssistantAccountFile`、`ImageCache`、`Poster` 皆走 `PrivateFile`（資料夾 `0700`、檔案 `0600`、原子替換）；`LogFile` 亦為 `0700` / `0600`。
+- **防機密外洩**：日誌與拖放拒絕訊息皆只記錄視窗名稱與 host，不記錄完整串流網址、API 金鑰或 MQTT 密碼。
+- **二進位驗證**：`YTDLP.install` 先抓官方 release tag，再驗證 `SHA2-256SUMS` 並以原子替換部署。
+- **協定解析邊界**：`MQTTParser` 的 Remaining Length（4 bytes / 1 MB 上限）與 `PUBLISH` topic/payload 長度檢查、`Depacketizer` 的 16 MB 單幀上限、`RTSPStreamParser` 的標頭（64 KB）與 body（1 MB）上限皆無越界風險。
+
+---
+
 ## 第 7 輪（已於 `7f95d81` 處理）
 
 處理結果：第 1、2、3、5、6 項與前兩個小細節依建議修正。以下兩項做法不同：
