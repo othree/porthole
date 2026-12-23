@@ -114,172 +114,175 @@
 /* Sources/Porthole/AppDelegate.swift:767 */
 "隱藏攝影機##menu" = "Hide Cameras";
 
-/* Sources/Porthole/AppDelegate.swift:771 */
+/* Sources/Porthole/AppDelegate.swift:772 */
 "新增視窗…" = "New Window…";
 
-/* Sources/Porthole/AppDelegate.swift:775 */
-"貼齊格線##menu" = "Snap to Grid";
-
-/* Sources/Porthole/AppDelegate.swift:778 */
-"看不到時暫停##menu" = "Pause When Hidden";
-
-/* Sources/Porthole/AppDelegate.swift:781 */
-"全螢幕時退到後面##menu" = "Step Back for Full Screen";
-
-/* Sources/Porthole/AppDelegate.swift:789 */
-"登入時啟動##menu" = "Open at Login";
-
-/* Sources/Porthole/AppDelegate.swift:797 */
-"登入時啟動設定失敗：%@" = "Could not set open at login: %@";
-
-/* Sources/Porthole/AppDelegate.swift:802 */
-"移到「應用程式」資料夾…" = "Move to Applications Folder…";
-
-/* Sources/Porthole/AppDelegate.swift:805 */
-"安裝 yt-dlp" = "Install yt-dlp";
-
-/* Sources/Porthole/AppDelegate.swift:808 */
-"yt-dlp 安裝失敗" = "yt-dlp could not be installed";
-
-/* Sources/Porthole/AppDelegate.swift:813 */
-"更新 yt-dlp" = "Update yt-dlp";
-
-/* Sources/Porthole/AppDelegate.swift:816 */
-"yt-dlp 沒有更新" = "yt-dlp was not updated";
-
-/* Sources/Porthole/AppDelegate.swift:816 */
-"詳細原因請看「除錯訊息」。" = "See Debug Log for details.";
-
-/* Sources/Porthole/AppDelegate.swift:822 */
+/* Sources/Porthole/AppDelegate.swift:776 */
 "設定…" = "Settings…";
 
-/* Sources/Porthole/AppDelegate.swift:824 */
+/* Sources/Porthole/AppDelegate.swift:778 */
+"選項" = "Options";
+
+/* Sources/Porthole/AppDelegate.swift:780 */
+"貼齊格線##menu" = "Snap to Grid";
+
+/* Sources/Porthole/AppDelegate.swift:783 */
+"看不到時暫停##menu" = "Pause When Hidden";
+
+/* Sources/Porthole/AppDelegate.swift:786 */
+"全螢幕時退到後面##menu" = "Step Back for Full Screen";
+
+/* Sources/Porthole/AppDelegate.swift:794 */
+"登入時啟動##menu" = "Open at Login";
+
+/* Sources/Porthole/AppDelegate.swift:802 */
+"登入時啟動設定失敗：%@" = "Could not set open at login: %@";
+
+/* Sources/Porthole/AppDelegate.swift:809 */
 "⚠︎ 上次異常結束…" = "⚠︎ Did Not Quit Normally Last Time…";
 
+/* Sources/Porthole/AppDelegate.swift:812 */
+"移到「應用程式」資料夾…" = "Move to Applications Folder…";
+
+/* Sources/Porthole/AppDelegate.swift:815 */
+"安裝 yt-dlp" = "Install yt-dlp";
+
+/* Sources/Porthole/AppDelegate.swift:818 */
+"yt-dlp 安裝失敗" = "yt-dlp could not be installed";
+
+/* Sources/Porthole/AppDelegate.swift:823 */
+"更新 yt-dlp" = "Update yt-dlp";
+
 /* Sources/Porthole/AppDelegate.swift:826 */
+"yt-dlp 沒有更新" = "yt-dlp was not updated";
+
+/* Sources/Porthole/AppDelegate.swift:826 */
+"詳細原因請看「除錯訊息」。" = "See Debug Log for details.";
+
+/* Sources/Porthole/AppDelegate.swift:831 */
 "除錯訊息" = "Debug Log";
 
-/* Sources/Porthole/AppDelegate.swift:828 */
+/* Sources/Porthole/AppDelegate.swift:833 */
 "結束 Porthole" = "Quit Porthole";
 
-/* Sources/Porthole/AppDelegate.swift:838 */
-"隱藏視窗" = "Hide Window";
-
-/* Sources/Porthole/AppDelegate.swift:840 */
-"顯示視窗##menu" = "Show Window";
-
-/* Sources/Porthole/AppDelegate.swift:843 */
+/* Sources/Porthole/AppDelegate.swift:844 */
 "播放" = "Play";
 
-/* Sources/Porthole/AppDelegate.swift:843 */
+/* Sources/Porthole/AppDelegate.swift:844 */
 "暫停" = "Pause";
 
-/* Sources/Porthole/AppDelegate.swift:848 */
+/* Sources/Porthole/AppDelegate.swift:849 */
 "還原大小" = "Restore Size";
 
-/* Sources/Porthole/AppDelegate.swift:850 */
+/* Sources/Porthole/AppDelegate.swift:851 */
 "放大##menu" = "Enlarge";
 
-/* Sources/Porthole/AppDelegate.swift:853 */
-"重新連線" = "Reconnect";
+/* Sources/Porthole/AppDelegate.swift:855 */
+"隱藏視窗" = "Hide Window";
 
-/* Sources/Porthole/AppDelegate.swift:854 */
-"[%@] 手動重新連線" = "[%@] Reconnecting by hand";
+/* Sources/Porthole/AppDelegate.swift:857 */
+"顯示視窗##menu" = "Show Window";
 
-/* Sources/Porthole/AppDelegate.swift:858 */
-"選擇串流…" = "Choose Stream…";
-
-/* Sources/Porthole/AppDelegate.swift:859 */
-"切換串流" = "Switch Stream";
-
-/* Sources/Porthole/AppDelegate.swift:864 */
-"顯示在所有桌面##menu" = "Show on All Desktops";
-
-/* Sources/Porthole/AppDelegate.swift:868 */
-"視窗層級##menu" = "Window Level";
-
-/* Sources/Porthole/AppDelegate.swift:878 */
-"尺寸" = "Size";
-
-/* Sources/Porthole/AppDelegate.swift:883 */
-"%@ × %@（%@ × %@ px）" = "%@ × %@ (%@ × %@ px)";
-
-/* Sources/Porthole/AppDelegate.swift:891 */
-"畫面##menu" = "Fill Mode";
-
-/* Sources/Porthole/AppDelegate.swift:910 */
+/* Sources/Porthole/AppDelegate.swift:869 */
 "改聽這個視窗" = "Listen to This Window";
 
-/* Sources/Porthole/AppDelegate.swift:912 */
+/* Sources/Porthole/AppDelegate.swift:871 */
 "靜音" = "Mute";
 
-/* Sources/Porthole/AppDelegate.swift:919 */
-"顯示串流資訊##menu" = "Show Stream Details";
+/* Sources/Porthole/AppDelegate.swift:880 */
+"選擇串流…" = "Choose Stream…";
 
-/* Sources/Porthole/AppDelegate.swift:923 */
+/* Sources/Porthole/AppDelegate.swift:881 */
+"切換串流" = "Switch Stream";
+
+/* Sources/Porthole/AppDelegate.swift:885 */
+"重新連線" = "Reconnect";
+
+/* Sources/Porthole/AppDelegate.swift:886 */
+"[%@] 手動重新連線" = "[%@] Reconnecting by hand";
+
+/* Sources/Porthole/AppDelegate.swift:892 */
+"尺寸" = "Size";
+
+/* Sources/Porthole/AppDelegate.swift:897 */
+"%@ × %@（%@ × %@ px）" = "%@ × %@ (%@ × %@ px)";
+
+/* Sources/Porthole/AppDelegate.swift:904 */
 "放大尺寸##menu" = "Enlarge To";
 
-/* Sources/Porthole/AppDelegate.swift:931 */
+/* Sources/Porthole/AppDelegate.swift:912 */
 "放大時解除靜音" = "Unmute while enlarged";
 
-/* Sources/Porthole/AppDelegate.swift:937 */
+/* Sources/Porthole/AppDelegate.swift:918 */
+"畫面##menu" = "Fill Mode";
+
+/* Sources/Porthole/AppDelegate.swift:927 */
+"視窗層級##menu" = "Window Level";
+
+/* Sources/Porthole/AppDelegate.swift:936 */
+"顯示在所有桌面##menu" = "Show on All Desktops";
+
+/* Sources/Porthole/AppDelegate.swift:940 */
+"顯示串流資訊##menu" = "Show Stream Details";
+
+/* Sources/Porthole/AppDelegate.swift:946 */
 "設定此視窗…" = "Settings for This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:938 */
+/* Sources/Porthole/AppDelegate.swift:947 */
 "移除此視窗…" = "Remove This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:957 */
+/* Sources/Porthole/AppDelegate.swift:966 */
 "全部暫停：%@ 個視窗" = "Pause all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:964 */
+/* Sources/Porthole/AppDelegate.swift:973 */
 "全部恢復播放：%@ 個視窗" = "Resume all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:976 */
+/* Sources/Porthole/AppDelegate.swift:985 */
 "暫時隱藏全部視窗" = "Put all windows away for now";
 
-/* Sources/Porthole/AppDelegate.swift:976 */
+/* Sources/Porthole/AppDelegate.swift:985 */
 "顯示暫時隱藏的視窗" = "Bringing back windows put away";
 
-/* Sources/Porthole/AppDelegate.swift:982 */
+/* Sources/Porthole/AppDelegate.swift:991 */
 "暫時隱藏攝影機" = "Put cameras away for now";
 
-/* Sources/Porthole/AppDelegate.swift:982 */
+/* Sources/Porthole/AppDelegate.swift:991 */
 "顯示暫時隱藏的攝影機" = "Bringing back cameras put away";
 
-/* Sources/Porthole/AppDelegate.swift:1042 */
+/* Sources/Porthole/AppDelegate.swift:1051 */
 "看不懂的指令：%@" = "Unknown command: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1054 */
+/* Sources/Porthole/AppDelegate.swift:1063 */
 "指令 %@：沒有叫「%@」的視窗" = "Command %@: no window named “%@”";
 
-/* Sources/Porthole/AppDelegate.swift:1058 */
+/* Sources/Porthole/AppDelegate.swift:1067 */
 "指令 %@：%@" = "Command %@: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1079 */
+/* Sources/Porthole/AppDelegate.swift:1088 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] Not on screen, not enlarging";
 
-/* Sources/Porthole/AppDelegate.swift:1252 */
+/* Sources/Porthole/AppDelegate.swift:1261 */
 "編輯" = "Edit";
 
-/* Sources/Porthole/AppDelegate.swift:1253 */
+/* Sources/Porthole/AppDelegate.swift:1262 */
 "還原" = "Undo";
 
-/* Sources/Porthole/AppDelegate.swift:1254 */
+/* Sources/Porthole/AppDelegate.swift:1263 */
 "重做" = "Redo";
 
-/* Sources/Porthole/AppDelegate.swift:1256 */
+/* Sources/Porthole/AppDelegate.swift:1265 */
 "剪下" = "Cut";
 
-/* Sources/Porthole/AppDelegate.swift:1257 */
+/* Sources/Porthole/AppDelegate.swift:1266 */
 "拷貝" = "Copy";
 
-/* Sources/Porthole/AppDelegate.swift:1258 */
+/* Sources/Porthole/AppDelegate.swift:1267 */
 "貼上" = "Paste";
 
-/* Sources/Porthole/AppDelegate.swift:1259 */
+/* Sources/Porthole/AppDelegate.swift:1268 */
 "全選" = "Select All";
 
-/* Sources/Porthole/AppDelegate.swift:1263 */
+/* Sources/Porthole/AppDelegate.swift:1272 */
 "視窗##singular" = "Window";
 
 /* Sources/Porthole/DebugLog.swift:67 */

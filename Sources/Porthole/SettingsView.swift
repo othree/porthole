@@ -874,9 +874,9 @@ struct SettingsView: View {
             Divider()
             VStack(spacing: 0) {
                 detail
-                // Nothing on the General page waits to be saved, so the bar is there only when a
-                // window still has changes, or when there is something to say.
-                if !model.showGeneral || model.hasUnsavedChanges || !model.message.isEmpty {
+                // Only the Source page and what "open" opens wait to be saved. Elsewhere the bar is
+                // there only when a window still has changes, or when there is something to say.
+                if (!model.showGeneral && model.tab == .source) || model.hasUnsavedChanges || !model.message.isEmpty {
                     Divider()
                     saveBar
                 }
@@ -894,7 +894,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
             Spacer()
-            if !model.showGeneral || model.hasUnsavedChanges {
+            if (!model.showGeneral && model.tab == .source) || model.hasUnsavedChanges {
                 Button(L("儲存並連線")) { model.save() }
                     .keyboardShortcut(.defaultAction)
                     // Only the name, address and double-click action wait for this button.

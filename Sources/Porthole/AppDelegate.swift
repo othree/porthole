@@ -279,13 +279,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
-        // PORTHOLE_MENU=seconds opens the menu bar menu then, for 6 seconds, for screenshots.
-        if let seconds = TestHooks.value("PORTHOLE_MENU").flatMap(Double.init) {
+        // PORTHOLE_MENU=seconds opens the menu bar menu then, for 6 seconds, for screenshots;
+        // seconds:window opens the first window's own menu.
+        if let parts = TestHooks.value("PORTHOLE_MENU")?.split(separator: ":"), let seconds = parts.first.flatMap({ Double($0) }) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-                guard let self, let menu = self.statusItem.menu else { return }
+                guard let self else { return }
+                let player = self.settings.windows.first.flatMap { self.players[$0.id] }
+                guard let menu = parts.count > 1 ? player?.makeMenu?() : self.statusItem.menu else { return }
                 let close = Timer(timeInterval: 6, repeats: false) { _ in menu.cancelTracking() }
                 RunLoop.main.add(close, forMode: .common)
-                self.statusItem.button?.performClick(nil)
+                if parts.count > 1 {
+                    menu.popUp(positioning: nil, at: .zero, in: player?.videoView)
+                } else {
+                    self.statusItem.button?.performClick(nil)
+                }
             }
         }
         // PORTHOLE_UNINSTALL=seconds uninstalls without asking, for testing; PORTHOLE_CLEAR_CACHES=seconds clears the caches.
@@ -733,7 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let title = NSMenuItem(title: window.name, action: nil, keyEquivalent: "")
             title.isEnabled = false
             menu.addItem(title)
-            addWindowItems(to: menu, for: window, titleInset: 30)
+            addWindowItems(to: menu, for: window, checked: allConcealed || camerasConcealed)
         } else {
             for window in settings.windows {
                 let item = NSMenuItem(title: window.name, action: nil, keyEquivalent: "")
@@ -741,7 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 windowItems[window.id] = item
                 updateBadge(of: item, for: window.id)
                 item.submenu = NSMenu()
-                addWindowItems(to: item.submenu!, for: window, titleInset: 30)
+                addWindowItems(to: item.submenu!, for: window)
                 menu.addItem(item)
             }
         }
@@ -768,17 +775,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         showShortcut(.toggleCameras, on: cameraItem)
         cameraItem.allowed = players.values.contains { $0.showsCamera }
         menu.addItem(cameraItem)
+        menu.addItem(.separator())
         menu.addItem(ActionItem(L("新增視窗…")) { [self] in
             openSettings()
             settingsModel?.add()
         })
-        menu.addItem(ActionItem(L("貼齊格線##menu"), checked: settings.snapEnabled) { [self] in
+        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings() })
+        // The general switches, also in the settings.
+        let options = NSMenuItem(title: L("選項"), action: nil, keyEquivalent: "")
+        options.submenu = NSMenu()
+        options.submenu?.addItem(ActionItem(L("貼齊格線##menu"), checked: settings.snapEnabled) { [self] in
             settings.snapEnabled.toggle()
         })
-        menu.addItem(ActionItem(L("看不到時暫停##menu"), checked: settings.pauseWhenHidden) { [self] in
+        options.submenu?.addItem(ActionItem(L("看不到時暫停##menu"), checked: settings.pauseWhenHidden) { [self] in
             settings.pauseWhenHidden.toggle()
         })
-        menu.addItem(ActionItem(L("全螢幕時退到後面##menu"), checked: settings.yieldToFullScreen) { [self] in
+        options.submenu?.addItem(ActionItem(L("全螢幕時退到後面##menu"), checked: settings.yieldToFullScreen) { [self] in
             settings.yieldToFullScreen.toggle()
             applyFullScreenOption()
         })
@@ -786,7 +798,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Launch at login only works from an app bundle.
         if Bundle.main.bundleIdentifier != nil {
             let enabled = SMAppService.mainApp.status == .enabled
-            menu.addItem(ActionItem(L("登入時啟動##menu"), checked: enabled) {
+            options.submenu?.addItem(ActionItem(L("登入時啟動##menu"), checked: enabled) {
                 do {
                     if enabled {
                         try SMAppService.mainApp.unregister()
@@ -797,6 +809,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     log(L("登入時啟動設定失敗：%@", error.localizedDescription))
                 }
             })
+        }
+        menu.addItem(options)
+        menu.addItem(.separator())
+        if let problem = lastRunProblem {
+            menu.addItem(ActionItem(L("⚠︎ 上次異常結束…")) { [self] in showLastRunProblem(problem) })
         }
         if Bundle.main.bundleIdentifier != nil, !Installer.isInstalled {
             menu.addItem(ActionItem(L("移到「應用程式」資料夾…")) { Installer.offer() })
@@ -818,27 +835,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             })
         }
-        menu.addItem(.separator())
-        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings() })
-        if let problem = lastRunProblem {
-            menu.addItem(ActionItem(L("⚠︎ 上次異常結束…")) { [self] in showLastRunProblem(problem) })
-        }
         menu.addItem(ActionItem(L("除錯訊息")) { [self] in openDebugWindow() })
         menu.addItem(.separator())
         menu.addItem(ActionItem(L("結束 Porthole"), key: "q") { [weak self] in self?.quit(nil) })
     }
 
     /// The commands that act on one window.
-    /// - Parameter titleInset: where this menu's titles start: further right when the menu
-    ///   has a column of check marks.
-    private func addWindowItems(to menu: NSMenu, for window: WindowConfig, titleInset: CGFloat) {
+    /// - Parameter checked: whether the rest of the menu has a check mark.
+    private func addWindowItems(to menu: NSMenu, for window: WindowConfig, checked: Bool = false) {
         let id = window.id
         guard let player = players[id] else { return }
-        if player.isVisible {
-            menu.addItem(ActionItem(L("隱藏視窗")) { player.hide() })
-        } else {
-            menu.addItem(ActionItem(L("顯示視窗##menu")) { player.show() })
-        }
+        // Titles start further right when the menu has a column of check marks.
+        let titleInset: CGFloat = checked || player.isMuted || window.allDesktops || window.showInfo ? 30 : 16
+        // What is done most often.
         if player.isVisible, player.canPause {
             menu.addItem(ActionItem(player.userPaused || player.schedulePaused ? L("播放") : L("暫停")) { player.togglePause() })
         }
@@ -850,53 +859,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(ActionItem(L("放大##menu")) { player.zoom(to: player.commandZoom, for: nil) })
             }
         }
-        menu.addItem(ActionItem(L("重新連線")) {
-            log(L("[%@] 手動重新連線", window.name))
-            player.reconnect()
-        })
-        if player.isVisible, let choices = player.choiceMenu() {
-            menu.addItem(ActionItem(L("選擇串流…")) { player.showPicker() })
-            let item = NSMenuItem(title: L("切換串流"), action: nil, keyEquivalent: "")
-            item.submenu = choices
-            menu.addItem(item)
+        if player.isVisible {
+            menu.addItem(ActionItem(L("隱藏視窗")) { player.hide() })
+        } else {
+            menu.addItem(ActionItem(L("顯示視窗##menu")) { player.show() })
         }
-
-        menu.addItem(ActionItem(L("顯示在所有桌面##menu"), checked: window.allDesktops) { [self] in
-            settings.update(id) { $0.allDesktops.toggle() }
-            player.applyLevel()
-        })
-        let level = NSMenuItem(title: L("視窗層級##menu"), action: nil, keyEquivalent: "")
-        level.submenu = NSMenu()
-        for mode in WindowLevelMode.allCases {
-            level.submenu?.addItem(ActionItem(mode.title, checked: window.level == mode) { [self] in
-                settings.update(id) { $0.level = mode }
-                player.applyLevel()
-            })
-        }
-        menu.addItem(level)
-
-        let size = NSMenuItem(title: L("尺寸"), action: nil, keyEquivalent: "")
-        size.submenu = NSMenu()
-        for widget in WidgetSize.allCases {
-            // Grid cells across × down, then the size in points (a Retina screen draws each with 2 × 2 pixels).
-            let points = GridSpec().size(widget)
-            let title = L("%@ × %@（%@ × %@ px）", widget.columns, widget.rows, Int(points.width), Int(points.height))
-            size.submenu?.addItem(ActionItem(title, checked: window.widgetSize == widget) { [self] in
-                settings.update(id) { $0.widgetSize = widget }
-                player.applySize()
-            })
-        }
-        menu.addItem(size)
-
-        let fill = NSMenuItem(title: L("畫面##menu"), action: nil, keyEquivalent: "")
-        fill.submenu = NSMenu()
-        for mode in FillMode.allCases {
-            fill.submenu?.addItem(ActionItem(mode.title, checked: window.fillMode == mode) { [self] in
-                settings.update(id) { $0.fillMode = mode }
-                player.applyFillMode()
-            })
-        }
-        menu.addItem(fill)
 
         // Only YouTube has sound; cameras are played without audio.
         if player.hasSound {
@@ -913,13 +880,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // Muting, not asking for the sound back, whatever the state of the speaker.
                 player.setMuted(!player.isMuted)
             })
-            menu.addItem(.separator())
         }
 
-        menu.addItem(ActionItem(L("顯示串流資訊##menu"), checked: window.showInfo) { [self] in
-            settings.update(id) { $0.showInfo.toggle() }
-            player.applyShowInfo()
+        // What it shows.
+        menu.addItem(.separator())
+        if player.isVisible, let choices = player.choiceMenu() {
+            menu.addItem(ActionItem(L("選擇串流…")) { player.showPicker() })
+            let item = NSMenuItem(title: L("切換串流"), action: nil, keyEquivalent: "")
+            item.submenu = choices
+            menu.addItem(item)
+        }
+        menu.addItem(ActionItem(L("重新連線")) {
+            log(L("[%@] 手動重新連線", window.name))
+            player.reconnect()
         })
+
+        // How it looks.
+        menu.addItem(.separator())
+        let size = NSMenuItem(title: L("尺寸"), action: nil, keyEquivalent: "")
+        size.submenu = NSMenu()
+        for widget in WidgetSize.allCases {
+            // Grid cells across × down, then the size in points (a Retina screen draws each with 2 × 2 pixels).
+            let points = GridSpec().size(widget)
+            let title = L("%@ × %@（%@ × %@ px）", widget.columns, widget.rows, Int(points.width), Int(points.height))
+            size.submenu?.addItem(ActionItem(title, checked: window.widgetSize == widget) { [self] in
+                settings.update(id) { $0.widgetSize = widget }
+                player.applySize()
+            })
+        }
+        menu.addItem(size)
         let zoom = NSMenuItem(title: L("放大尺寸##menu"), action: nil, keyEquivalent: "")
         zoom.submenu = NSMenu()
         for choice in HoldZoom.sizes {
@@ -934,6 +923,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if player.frameBeforeZoom != nil { player.setHeardWhileLarge(player.config.unmuteWhenLarge) }
         })
         menu.addItem(zoom)
+        let fill = NSMenuItem(title: L("畫面##menu"), action: nil, keyEquivalent: "")
+        fill.submenu = NSMenu()
+        for mode in FillMode.allCases {
+            fill.submenu?.addItem(ActionItem(mode.title, checked: window.fillMode == mode) { [self] in
+                settings.update(id) { $0.fillMode = mode }
+                player.applyFillMode()
+            })
+        }
+        menu.addItem(fill)
+        let level = NSMenuItem(title: L("視窗層級##menu"), action: nil, keyEquivalent: "")
+        level.submenu = NSMenu()
+        for mode in WindowLevelMode.allCases {
+            level.submenu?.addItem(ActionItem(mode.title, checked: window.level == mode) { [self] in
+                settings.update(id) { $0.level = mode }
+                player.applyLevel()
+            })
+        }
+        menu.addItem(level)
+        menu.addItem(ActionItem(L("顯示在所有桌面##menu"), checked: window.allDesktops) { [self] in
+            settings.update(id) { $0.allDesktops.toggle() }
+            player.applyLevel()
+        })
+        menu.addItem(ActionItem(L("顯示串流資訊##menu"), checked: window.showInfo) { [self] in
+            settings.update(id) { $0.showInfo.toggle() }
+            player.applyShowInfo()
+        })
+
+        menu.addItem(.separator())
         menu.addItem(ActionItem(L("設定此視窗…")) { [self] in openSettings(selecting: id) })
         menu.addItem(ActionItem(L("移除此視窗…")) { [self] in remove(id) })
     }
