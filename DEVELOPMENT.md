@@ -65,7 +65,8 @@ The settings follow Apple's Human Interface Guidelines for [settings](https://de
 - Every page is one `Form` with `.formStyle(.grouped)`, under tabs with the `TabBar` modifier. No margins or heights of its own: the form supplies them, which is what keeps the pages alike.
 - A row is a label on the left and its control or value on the right: `Toggle`, `Picker`, `TextField` with a title, or `LabeledContent`.
 - A button that acts on a row's value goes in that row. A destructive button gets a section of its own.
-- Help goes in the section's footer with `footnote(...)`, or `caption(...)` inside a row: small grey text, no box or icon. Keep it short.
+- Help goes in the section's footer with `footnote(...)`, or `caption(...)` inside a row: small grey text, no box or icon. Keep it to a line or two; the rest goes in `footnote(..., more: ...)`, behind a question mark.
+- Options take effect at once. Only a window's name, addresses and what it opens wait for Save and Connect, so the General page has no such button.
 
 ## Translations
 

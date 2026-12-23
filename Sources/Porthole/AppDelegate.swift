@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settingsWindow, let model = settingsModel else { return }
         DispatchQueue.main.async {
             window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
-            window.title = L("Porthole 設定")
+            window.title = model.title
         }
     }
 
@@ -1185,7 +1185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.languageChanged = { [weak self] in self?.redrawSettings() }
             model.relaunch = { [weak self] in self?.relaunch() }
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = L("Porthole 設定")
+            window.title = model.title
+            model.titleChanged = { [weak window] in window?.title = $0 }
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

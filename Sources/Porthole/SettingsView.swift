@@ -475,6 +475,14 @@ final class SettingsModel: ObservableObject {
     var pressedRow: UUID?
 
     /// Whether the name, address or double-click action of any window differs from what is stored.
+    /// The settings window's title: the page it shows.
+    var title: String {
+        if showGeneral { return L("一般") }
+        guard let item = items.first(where: { $0.id == selection }) else { return L("Porthole 設定") }
+        return item.name.isEmpty ? L("未命名") : item.name
+    }
+    var titleChanged: ((String) -> Void)?
+
     var hasUnsavedChanges: Bool { items != savedItems }
 
     deinit {
@@ -826,6 +834,22 @@ final class SettingsModel: ObservableObject {
     }
 }
 
+/// The system's round question mark, which shows its help beside it.
+private struct HelpButton<Help: View>: View {
+    @ViewBuilder let help: Help
+    @State private var shown = false
+
+    var body: some View {
+        HelpLink { shown.toggle() }
+            .controlSize(.small)
+            .popover(isPresented: $shown, arrowEdge: .trailing) {
+                help
+                    .padding(16)
+                    .frame(width: 360)
+            }
+    }
+}
+
 /// The tabs above a page of the settings: the same place, and the same room below, on every page.
 private struct TabBar: ViewModifier {
     let width: CGFloat
@@ -845,29 +869,40 @@ struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                sidebar
-                Divider()
-                detail
-            }
+        HStack(spacing: 0) {
+            sidebar
             Divider()
-            HStack {
-                Text(model.message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                Spacer()
+            VStack(spacing: 0) {
+                detail
+                // Nothing on the General page waits to be saved, so the bar is there only when a
+                // window still has changes, or when there is something to say.
+                if !model.showGeneral || model.hasUnsavedChanges || !model.message.isEmpty {
+                    Divider()
+                    saveBar
+                }
+            }
+        }
+        .onChange(of: model.title, initial: true) { _, title in model.titleChanged?(title) }
+        // PORTHOLE_SETTINGS_HEIGHT makes it taller in test builds, to see whole pages in a screenshot.
+        .frame(width: 680, height: TestHooks.value("PORTHOLE_SETTINGS_HEIGHT").flatMap(Double.init) ?? 560)
+    }
+
+    private var saveBar: some View {
+        HStack {
+            Text(model.message)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer()
+            if !model.showGeneral || model.hasUnsavedChanges {
                 Button(L("儲存並連線")) { model.save() }
                     .keyboardShortcut(.defaultAction)
                     // Only the name, address and double-click action wait for this button.
                     .disabled(!model.hasUnsavedChanges)
                     .help(model.hasUnsavedChanges ? L("儲存名稱、網址和開啟項目的修改") : L("沒有需要儲存的修改。「一般」「顯示」頁的選項和滑鼠動作會立刻生效"))
             }
-            .padding(12)
         }
-        // PORTHOLE_SETTINGS_HEIGHT makes it taller in test builds, to see whole pages in a screenshot.
-        .frame(width: 680, height: TestHooks.value("PORTHOLE_SETTINGS_HEIGHT").flatMap(Double.init) ?? 560)
+        .padding(12)
     }
 
     /// What the sidebar can have selected.
@@ -881,6 +916,8 @@ struct SettingsView: View {
         Binding(
             get: { model.showGeneral ? .general : model.selection.map(Page.window) },
             set: { page in
+                // What was said about the page being left does not belong on the next one.
+                if page != nil { model.message = "" }
                 switch page {
                 case .general:
                     model.showGeneral = true
@@ -1213,10 +1250,16 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Help text under a section, in line with the section's title and rows.
-    private func footnote(_ text: String) -> some View {
-        caption(text)
-            .padding(.leading, 10)
+    /// Help text under a section, in line with the section's title and rows. What takes more
+    /// than a line or two goes in `more`, behind a question mark.
+    private func footnote(_ text: String, more: String? = nil) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            caption(text)
+            if let more {
+                HelpButton { caption(more) }
+            }
+        }
+        .padding(.leading, 10)
     }
 
     /// A paragraph that opens with a short label and a colon gets the label in a stronger weight.
@@ -1272,7 +1315,7 @@ struct SettingsView: View {
         } header: {
             Text(L("視窗"))
         } footer: {
-            footnote(L("""
+            footnote(L("看不到超過 3 秒的視窗會暫停，有聲音的除外。"), more: L("""
             視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
             聲音開著的視窗不會被暫停。
             全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
@@ -1316,7 +1359,7 @@ struct SettingsView: View {
         } header: {
             Text(L("群組"))
         } footer: {
-            footnote(L("""
+            footnote(L("在視窗的「顯示」頁選擇群組，或在側邊欄把視窗拖進群組。"), more: L("""
             在視窗的「顯示」頁選擇它的群組。每個群組各自計算，不同群組可以同時各有一個在播放、各有一個有聲音。
             只播放一個：播放群組裡的一個視窗時，其他的會暫停，要自己按播放才會再播。
             只有一個有聲音：和上面的規則一樣，但只在群組裡計算。
@@ -1375,7 +1418,7 @@ struct SettingsView: View {
         } header: {
             Text("UniFi Protect")
         } footer: {
-            footnote(L("""
+            footnote(L("在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。"), more: L("""
             在 UniFi 主控台的「設定 › Control Plane › Integrations」建立 API 金鑰。
             設定後，可以在視窗的「來源」頁直接挑攝影機，也能讓視窗在門鈴響、偵測到人或車時放大或閃框。
             金鑰和串流網址一樣，存在只有你能讀的檔案裡。
@@ -1493,7 +1536,7 @@ struct SettingsView: View {
         } header: {
             Text("Home Assistant")
         } footer: {
-            footnote(L("""
+            footnote(L("需要 Home Assistant 的 MQTT 整合和 Mosquitto broker。"), more: L("""
             需要 Home Assistant 的 MQTT 整合和 Mosquitto broker。連上後會自動出現 Porthole 裝置，可以控制每個視窗的顯示、播放、音量和放大。
             只會送出視窗的名稱和狀態，不會送出串流網址。連線沒有加密，請只在信任的網路使用。
             """))
@@ -1534,16 +1577,13 @@ struct SettingsView: View {
             } header: {
                 Text(L("網址"))
             } footer: {
-                VStack(alignment: .leading, spacing: 5) {
-                    footnote(L("名稱和網址要按「儲存並連線」才會生效。"))
-                    footnote(L("""
+                footnote(L("填攝影機、YouTube、網頁或圖片的網址，一行一個。名稱和網址要按「儲存並連線」才會生效。"), more: L("""
                 攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
                 YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
                 網頁：任何 https:// 網址。
                 圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。
                 清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
                 """))
-                }
             }
         }
         .formStyle(.grouped)
@@ -1814,7 +1854,7 @@ struct SettingsView: View {
                 }
             }
         } footer: {
-            footnote(L("""
+            footnote(L("長按是按住約 0.3 秒不動。這幾項改了立刻生效。"), more: L("""
             單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
             長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
             這三項改了立刻生效。
@@ -1889,7 +1929,7 @@ struct SettingsView: View {
         } header: {
             Text(L("「開啟 app、網址或檔案」開啟的項目"))
         } footer: {
-            footnote(L("""
+            footnote(L("按「儲存並連線」才會生效。"), more: L("""
             網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。
             其他文字：當成啟動參數傳給選擇的 app。
             都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。
