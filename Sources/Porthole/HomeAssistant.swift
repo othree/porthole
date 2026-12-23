@@ -25,17 +25,24 @@ struct HomeAssistantAccount: Codable, Equatable {
     }
 
     /// Reads what a person may type or paste: `192.168.0.2`, `ha.local:1883`, or Home Assistant's own web address.
-    var endpoint: (host: String, port: UInt16)? {
+    /// `mqtts://`, or the port kept for it, means an encrypted connection: the password must not go out in the open.
+    var endpoint: (host: String, port: UInt16, tls: Bool)? {
         let text = host.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let hasScheme = text.contains("://")
         guard let parts = URLComponents(string: hasScheme ? text : "mqtt://" + text),
               let name = parts.host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !name.isEmpty
         else { return nil }
+        switch parts.scheme?.lowercased() {
         // A web address' port is the web page's, not the broker's.
-        let isWeb = ["http", "https"].contains(parts.scheme?.lowercased())
-        guard !isWeb, let port = parts.port else { return (name, 1883) }
-        return UInt16(exactly: port).flatMap { $0 > 0 ? (name, $0) : nil }
+        case "http", "https": return (name, 1883, false)
+        case "mqtts":
+            return UInt16(exactly: parts.port ?? 8883).flatMap { $0 > 0 ? (name, $0, true) : nil }
+        case "mqtt":
+            return UInt16(exactly: parts.port ?? 1883).flatMap { $0 > 0 ? (name, $0, !hasScheme && $0 == 8883) : nil }
+        // Such as ws://, which is not spoken here.
+        default: return nil
+        }
     }
 }
 
@@ -246,6 +253,9 @@ final class HomeAssistantLink {
     private var client: MQTTClient?
     private var retry: DispatchWorkItem?
     private var retryDelay: TimeInterval = 2
+    /// Between tries when the broker answered and said no. Not given up on altogether: a broker
+    /// that asks Home Assistant about its users turns everyone down while that is starting.
+    private static let slowRetry: TimeInterval = 300
     /// The names last announced, and the states last sent, on this connection.
     private var announcedNames: [UUID: String]?
     private var sentStates: [UUID: HomeAssistantWindow] = [:]
@@ -267,7 +277,7 @@ final class HomeAssistantLink {
         new.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
         new.password = password
         guard !new.isSame(as: account) || new.enabled != account.enabled else { return }
-        if !new.enabled || new.endpoint?.host != account.endpoint?.host {
+        if !new.enabled || new.endpoint?.host != account.endpoint?.host || new.endpoint?.port != account.endpoint?.port {
             withdraw()
             new.announced = account.announced
         }
@@ -334,7 +344,7 @@ final class HomeAssistantLink {
         // Should the connection be lost, the broker says so for us, and Home Assistant shows
         // the entities as unavailable.
         let client = MQTTClient(
-            host: endpoint.host, port: endpoint.port, clientID: account.node,
+            host: endpoint.host, port: endpoint.port, tls: endpoint.tls, clientID: account.node,
             username: account.username, password: account.password,
             will: MQTTMessage(topic: topics.status, text: "offline", retain: true)
         )
@@ -386,7 +396,7 @@ final class HomeAssistantLink {
         announceChange()
         let work = DispatchWorkItem { [weak self] in self?.connect() }
         retry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (failure.needsAttention ? Self.slowRetry : retryDelay), execute: work)
         retryDelay = min(retryDelay * 2, 60)
     }
 
@@ -412,6 +422,18 @@ final class HomeAssistantLink {
         case .notMQTT: L("對方不是 MQTT broker，請檢查主機和連接埠")
         case .closed: L("broker 關閉了連線")
         case .network(let reason): L("連不上 broker：%@", reason)
+        }
+    }
+}
+
+private extension MQTTClient.Failure {
+    /// Trying again soon will hardly help: the settings, or the broker's, need a change.
+    var needsAttention: Bool {
+        switch self {
+        case .refused, .notAllowed, .notMQTT: true
+        // 3: the broker is there but cannot serve just now.
+        case .rejected(let code): code != 3
+        case .timedOut, .closed, .network: false
         }
     }
 }

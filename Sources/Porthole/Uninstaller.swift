@@ -86,8 +86,22 @@ enum Uninstaller {
         if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
         Keychain.removeAll()
         // The entities in Home Assistant go too, if it can be reached.
-        HomeAssistantLink.shared.withdraw()
+        let group = DispatchGroup()
+        group.enter()
+        var left = false
+        let leave = {
+            guard !left else { return }
+            left = true
+            group.leave()
+        }
+        HomeAssistantLink.shared.withdraw(completion: leave)
+        // A broker that does not take the goodbye does not hold this up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: leave)
+        group.enter()
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+            group.leave()
+        }
+        group.notify(queue: .main) {
             for url in everything { try? FileManager.default.removeItem(at: url) }
             UserDefaults.standard.removePersistentDomain(forName: id)
             UserDefaults.standard.synchronize()

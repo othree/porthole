@@ -254,8 +254,8 @@ extension PlayerWindowController {
             zoomEnd?.cancel()
             // Never run; it marks the window as enlarged by a command.
             zoomEnd = DispatchWorkItem {}
-            zoomStays = true
             if frameBeforeZoom == nil { enlarge(to: cells) }
+            zoomStays = frameBeforeZoom != nil
             return
         }
         // Something that enlarges for a while does not shrink a window meant to stay large.

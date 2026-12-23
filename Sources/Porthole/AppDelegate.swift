@@ -926,9 +926,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         zoom.submenu?.addItem(.separator())
         zoom.submenu?.addItem(ActionItem(L("放大時解除靜音"), checked: window.unmuteWhenLarge) { [self] in
-            settings.update(id) { $0.unmuteWhenLarge.toggle() }
-            // Already shown larger: at once.
-            if player.frameBeforeZoom != nil { player.setHeardWhileLarge(player.config.unmuteWhenLarge) }
+            updateWindow(id) { $0.unmuteWhenLarge.toggle() }
         })
         menu.addItem(zoom)
         let fill = NSMenuItem(title: L("畫面##menu"), action: nil, keyEquivalent: "")
@@ -1116,7 +1114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .unmute:
             // Only windows that can make a sound; the others would just silence the one that does.
             // By name, a window that yielded its sound asks for it back, as its speaker would.
-            let muted = targets.filter { ($0.config.muted || (command.target != .all && $0.hasYieldedSound)) && ($0.hasSound || $0.isYouTube) }
+            let muted = targets.filter { ($0.isMuted || (command.target != .all && $0.hasYieldedSound)) && ($0.hasSound || $0.isYouTube) }
             if command.target == .all {
                 // Every window's sound on: the order they last had it in says which one is heard.
                 SoundFocus.shared.withoutTaking { muted.forEach { $0.toggleMute() } }
@@ -1160,9 +1158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case (.mute, .on(let on)): action = on ? .mute : .unmute
         case (.volume, .volume(let volume)):
             // Only the volume: a muted window stays muted. At nothing it is muted, as with the slider.
-            return updateWindow(player.id) {
-                if volume < 0.03 { $0.muted = true } else { $0.volume = volume }
-            }
+            if volume < 0.03 { return player.setMuted(true) }
+            return updateWindow(player.id) { $0.volume = volume }
         case (.zoom, .on(true)): return player.zoom(to: player.commandZoom, for: nil)
         case (.zoom, .on(false)): action = .unzoom
         case (.reconnect, _): action = .reconnect
@@ -1199,6 +1196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if old.level != new.level || old.allDesktops != new.allDesktops { player.applyLevel() }
         if old.showInfo != new.showInfo { player.applyShowInfo() }
         if old.volume != new.volume || old.muted != new.muted { player.soundSettingsChanged() }
+        // Already shown larger: at once.
+        if old.unmuteWhenLarge != new.unmuteWhenLarge, player.frameBeforeZoom != nil {
+            player.setHeardWhileLarge(new.unmuteWhenLarge)
+        }
         if old.schedule != new.schedule { applySchedules() }
         if old.slideInterval != new.slideInterval { player.scheduleSlide() }
         if old.group != new.group { SoundFocus.shared.refresh() }

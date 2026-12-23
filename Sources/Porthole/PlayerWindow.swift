@@ -70,6 +70,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     }
     /// How many windows are held enlarged right now.
     static var enlargedWindows = 0
+    /// Of those, the ones that stay enlarged until told otherwise.
+    static var stayingEnlarged = 0
     /// The frame the window is on its way to, while it is changing size.
     var targetFrame: CGRect?
     /// Present while the window shows a web page or YouTube's embedded player.
@@ -165,7 +167,14 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     /// Puts the window back after `zoom(to:for:)`.
     var zoomEnd: DispatchWorkItem?
     /// Enlarged until told otherwise, rather than for a while.
-    var zoomStays = false
+    var zoomStays = false {
+        didSet {
+            guard oldValue != zoomStays else { return }
+            Self.stayingEnlarged += zoomStays ? 1 : -1
+            // The windows under it, left playing for a short look, get their ordinary check.
+            if zoomStays { NotificationCenter.default.post(name: Self.zoomEnded, object: nil) }
+        }
+    }
     /// The pulsing frame drawn when the window's camera sees something, and when it goes.
     var flashLayer: CALayer?
     var flashEnd: DispatchWorkItem?

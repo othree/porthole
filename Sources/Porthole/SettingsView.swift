@@ -1538,7 +1538,7 @@ struct SettingsView: View {
         } footer: {
             footnote(L("需要 Home Assistant 的 MQTT 整合和 Mosquitto broker。"), more: L("""
             需要 Home Assistant 的 MQTT 整合和 Mosquitto broker。連上後會自動出現 Porthole 裝置，可以控制每個視窗的顯示、播放、音量和放大。
-            只會送出視窗的名稱和狀態，不會送出串流網址。連線沒有加密，請只在信任的網路使用。
+            只會送出視窗的名稱和狀態，不會送出串流網址。主機以 mqtts:// 開頭時連線會加密，否則沒有加密，請只在信任的網路使用。
             """))
         }
     }

@@ -19,13 +19,14 @@ final class VolumeFader {
     /// not when a later fade or `cancel` takes over.
     func fade(_ player: AVPlayer, to target: Float, pausing: Bool = false, done: (() -> Void)? = nil) {
         cancel()
-        isPausing = pausing
         let start = player.volume
         guard Preferences.fadeSound, abs(start - target) > 0.001 else {
             player.volume = target
             done?()
             return
         }
+        // Only while there is a fade: `finish` is what ends it.
+        isPausing = pausing
         self.player = player
         self.done = done
         let began = ProcessInfo.processInfo.systemUptime

@@ -412,7 +412,7 @@ private let calendar: Calendar = {
     func endpoint(_ text: String) -> String? {
         var account = HomeAssistantAccount()
         account.host = text
-        return account.endpoint.map { "\($0.host) \($0.port)" }
+        return account.endpoint.map { "\($0.host) \($0.port)" + ($0.tls ? " tls" : "") }
     }
     #expect(endpoint(" 192.168.0.2 ") == "192.168.0.2 1883")
     #expect(endpoint("ha.local:1884") == "ha.local 1884")
@@ -421,6 +421,12 @@ private let calendar: Calendar = {
     #expect(endpoint("[fe80::1]:1884") == "fe80::1 1884")
     #expect(endpoint("") == nil)
     #expect(endpoint("ha.local:99999") == nil)
+    // Encrypted, by the scheme or by the port kept for it.
+    #expect(endpoint("mqtts://ha.local") == "ha.local 8883 tls")
+    #expect(endpoint("mqtts://ha.local:1884") == "ha.local 1884 tls")
+    #expect(endpoint("ha.local:8883") == "ha.local 8883 tls")
+    #expect(endpoint("mqtt://ha.local:8883") == "ha.local 8883")
+    #expect(endpoint("ws://ha.local:1884") == nil)
 }
 
 @Test func readsHomeAssistantCommands() {

@@ -35,9 +35,10 @@ public final class MQTTClient {
     private var ended = false
     private var packetID: UInt16 = 0
 
-    public init(host: String, port: UInt16, clientID: String, username: String, password: String,
+    /// With `tls` the broker's certificate must be one this Mac trusts, and match its name.
+    public init(host: String, port: UInt16, tls: Bool = false, clientID: String, username: String, password: String,
                 keepAlive: UInt16 = 30, will: MQTTMessage? = nil) {
-        connection = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 1883, using: .tcp)
+        connection = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 1883, using: tls ? .tls : .tcp)
         hello = MQTTPacket.connect(clientID: clientID, username: username, password: password, keepAlive: keepAlive, will: will)
         self.keepAlive = TimeInterval(keepAlive)
     }

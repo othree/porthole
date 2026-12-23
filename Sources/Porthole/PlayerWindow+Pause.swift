@@ -349,8 +349,9 @@ extension PlayerWindowController {
 
     func pauseIfHidden() {
         defer { SoundFocus.shared.refresh() }
-        // Being under a window that is only held enlarged for a look does not count.
-        guard Self.enlargedWindows == 0,
+        // Being under a window that is only enlarged for a look does not count; one that stays
+        // enlarged covers the others like any window.
+        guard Self.enlargedWindows == Self.stayingEnlarged,
               settings.pauseWhenHidden, panel.isVisible, !panel.occlusionState.contains(.visible),
               !isPaused, !isAudible, player != nil || youtubeMode == .embedded || stream.status == .playing
         else { return }
