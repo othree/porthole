@@ -207,11 +207,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         NotificationCenter.default.addObserver(forName: NetworkWatch.cameBack, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkCameBack()
+            HomeAssistantLink.shared.reconnect()
         }
         NotificationCenter.default.addObserver(forName: NetworkWatch.changed, object: nil, queue: .main) { _ in
             ProtectClient.shared.networkChanged()
+            HomeAssistantLink.shared.reconnect()
         }
         ProtectClient.shared.restart()
+        // Home Assistant: told what the windows are doing, and may ask things of them.
+        HomeAssistantLink.shared.windows = { [weak self] in self?.homeAssistantWindows ?? [] }
+        HomeAssistantLink.shared.perform = { [weak self] in self?.run($0) }
+        HomeAssistantLink.shared.start()
+        // The broker gave up on the connection while the Mac slept.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            HomeAssistantLink.shared.reconnect()
+        }
         // Play/pause, next and previous keys go to the window playing with sound on.
         mediaKeys.windows = { [weak self] in self.map { Array($0.players.values) } ?? [] }
         let soundTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -226,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if state != self.lastSoundLog { log("(test) " + state); self.lastSoundLog = state }
             }
             self?.mediaKeys.update()
+            HomeAssistantLink.shared.update()
         }
         soundTimer.tolerance = 0.25
         applyHotKeys()
@@ -1014,6 +1025,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let command = RemoteCommand(url: url) else {
             return log(L("看不懂的指令：%@", url.host ?? url.absoluteString))
         }
+        run(command)
+    }
+
+    private func run(_ command: RemoteCommand) {
         let targets: [PlayerWindowController]
         switch command.target {
         case .all:
@@ -1075,6 +1090,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             default: setCamerasConcealed(!camerasConcealed)
             }
         }
+    }
+
+    // MARK: - Home Assistant
+
+    private var homeAssistantWindows: [HomeAssistantWindow] {
+        settings.windows.compactMap { config in
+            guard let player = players[config.id] else { return nil }
+            return HomeAssistantWindow(
+                id: config.id, name: config.name, shown: !config.hidden, visible: player.isVisible,
+                playing: player.isPlayingForGroup, canPlay: player.isVisible && player.canPause,
+                muted: config.muted, hasSound: player.hasSound || player.isYouTube,
+                volume: Int((config.volume * 100).rounded())
+            )
+        }
+    }
+
+    private func run(_ command: HomeAssistantCommand) {
+        guard let player = players[command.window] else { return }
+        let action: RemoteCommand.Action
+        switch (command.control, command.value) {
+        case (.show, .on(let on)): action = on ? .show : .hide
+        case (.play, .on(true)):
+            // As pressing play on the window: also outside its play times, which `resume` leaves alone.
+            guard player.userPaused || player.schedulePaused else { return }
+            log(L("指令 %@：%@", RemoteCommand.Action.resume.rawValue, player.config.name))
+            return player.togglePause()
+        case (.play, .on(false)): action = .pause
+        case (.mute, .on(let on)): action = on ? .mute : .unmute
+        case (.volume, .volume(let volume)):
+            // Only the volume: a muted window stays muted. At nothing it is muted, as with the slider.
+            return updateWindow(player.id) {
+                if volume < 0.03 { $0.muted = true } else { $0.volume = volume }
+            }
+        case (.zoom, _): action = .zoom
+        case (.reconnect, _): action = .reconnect
+        default: return
+        }
+        run(RemoteCommand(action: action, target: .window(player.id.uuidString)))
     }
 
     private func showAlert(_ title: String, _ text: String) {

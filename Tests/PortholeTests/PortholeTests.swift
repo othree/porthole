@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
+import MQTTKit
 import StreamSource
 import Testing
 @testable import Porthole
@@ -403,4 +404,55 @@ private let calendar: Calendar = {
     let result = Dropped.appending([picture], to: folder.path)
     #expect(result.text.isEmpty)
     #expect(result.refused == ["a.png"])
+}
+
+// MARK: - Home Assistant
+
+@Test func readsTheBrokersAddressAsPeopleTypeIt() {
+    func endpoint(_ text: String) -> String? {
+        var account = HomeAssistantAccount()
+        account.host = text
+        return account.endpoint.map { "\($0.host) \($0.port)" }
+    }
+    #expect(endpoint(" 192.168.0.2 ") == "192.168.0.2 1883")
+    #expect(endpoint("ha.local:1884") == "ha.local 1884")
+    // Home Assistant's own web address: the port there is not the broker's.
+    #expect(endpoint("http://ha.local:8123/lovelace") == "ha.local 1883")
+    #expect(endpoint("[fe80::1]:1884") == "fe80::1 1884")
+    #expect(endpoint("") == nil)
+    #expect(endpoint("ha.local:99999") == nil)
+}
+
+@Test func readsHomeAssistantCommands() {
+    let topics = HomeAssistantTopics(node: "porthole_1")
+    let id = UUID()
+    func read(_ control: String, _ text: String, node: String = "porthole_1", retain: Bool = false) -> HomeAssistantCommand? {
+        topics.command(MQTTMessage(topic: "porthole/\(node)/\(id.uuidString.lowercased())/set/\(control)", text: text, retain: retain))
+    }
+    #expect(read("show", "OFF") == HomeAssistantCommand(window: id, control: .show, value: .on(false)))
+    #expect(read("volume", "30") == HomeAssistantCommand(window: id, control: .volume, value: .volume(0.3)))
+    #expect(read("zoom", "PRESS") == HomeAssistantCommand(window: id, control: .zoom, value: .press))
+    #expect(read("volume", "101") == nil)
+    #expect(read("volume", "nan") == nil)
+    #expect(read("show", "maybe") == nil)
+    #expect(read("url", "ON") == nil)
+    #expect(read("show", "OFF", node: "porthole_2") == nil)
+    // A kept command would be carried out again on every connection.
+    #expect(read("show", "OFF", retain: true) == nil)
+}
+
+@Test func announcesEachWindowsEntities() throws {
+    let topics = HomeAssistantTopics(node: "porthole_1")
+    let window = HomeAssistantWindow(id: UUID(), name: "大門")
+    let entities = topics.discovery(window, version: "1")
+    #expect(entities.count == HomeAssistantControl.allCases.count)
+    let ids = try entities.values.map { text -> String in
+        let config = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        // What Home Assistant sends to is what the app reads.
+        let topic = try #require(config["command_topic"] as? String)
+        let payload = topic.hasSuffix("volume") ? "50" : "ON"
+        #expect(topics.command(MQTTMessage(topic: topic, text: payload))?.window == window.id)
+        return try #require(config["unique_id"] as? String)
+    }
+    #expect(Set(ids).count == ids.count)
 }

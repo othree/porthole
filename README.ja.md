@@ -90,9 +90,16 @@ macOS 15 以降が必要です。
 
 その下には UniFi Protect の接続、ログイン時に起動、「キャッシュを消去」、「Porthole をアンインストール…」があります。
 
+## Home Assistant から操作する
+
+1. Home Assistant に **Mosquitto broker** アドオンをインストールし、**MQTT** 統合を設定して、Porthole 用のユーザーを追加します。
+2. Porthole の「一般」ページで「Home Assistant からウインドウを操作する」をオンにし、Home Assistant のアドレスとそのユーザーを入力して、接続します。
+
+Porthole デバイスが自動的に現れ、ウインドウごとに表示・再生・ミュートのスイッチ、音量、10 秒間の拡大と再接続のボタンが使えます。ダッシュボードやオートメーションに使えます。たとえば、ドアベルが鳴ったら玄関の映像を拡大できます。設定をオフにするとデバイスは削除されます。
+
 ## ほかの App から操作する
 
-ショートカット、スクリプト、または SSH 経由で Home Assistant から `porthole://` URL を開きます：
+ショートカットやスクリプトから `porthole://` URL を開きます：
 
 ```sh
 open "porthole://zoom/Front%20Door?size=8x4&seconds=15"
@@ -112,8 +119,9 @@ open "porthole://zoom/Front%20Door?size=8x4&seconds=15"
 ## プライバシー
 
 - カメラの映像は暗号化されていない通常の RTSP で送られるため、信頼できるネットワークで使ってください。
-- URL と Protect の API キーは `~/Library/Application Support/Porthole/` に保存され、あなたのアカウントだけが読めます。カメラの URL があればそのカメラを見られます。
-- 利用状況の送信はありません。Porthole が接続するのは、あなたのカメラ、YouTube、そして GitHub（YouTube のストリームを見つける [yt-dlp](https://github.com/yt-dlp/yt-dlp) の入手と更新）だけです。
+- URL、Protect の API キー、MQTT のパスワードは `~/Library/Application Support/Porthole/` に保存され、あなたのアカウントだけが読めます。カメラの URL があればそのカメラを見られます。
+- Home Assistant に送るのはウインドウの名前と状態だけで、URL は送りません。この接続は暗号化されず、ブローカーに書き込める人は誰でもウインドウを操作できます。
+- 利用状況の送信はありません。Porthole が接続するのは、あなたのカメラ、YouTube、設定した場合は Home Assistant、そして GitHub（YouTube のストリームを見つける [yt-dlp](https://github.com/yt-dlp/yt-dlp) の入手と更新）だけです。
 
 ## 知っておくこと
 

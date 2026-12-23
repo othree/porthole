@@ -90,9 +90,16 @@ Only one window is heard at a time: the one you played or unmuted last. The othe
 
 Further down: the UniFi Protect connection, opening at login, **Clear Caches** and **Uninstall Porthole…**.
 
+## Control it from Home Assistant
+
+1. In Home Assistant, install the **Mosquitto broker** add-on, set up the **MQTT** integration, and add a user for Porthole.
+2. On Porthole's General page, turn on **Let Home Assistant control the windows**, enter Home Assistant's address and that user, and click **Save and Connect**.
+
+A Porthole device appears by itself, with switches for each window's visibility, playback and mute, its volume, and buttons to enlarge it for 10 seconds and to reconnect. Use them on dashboards and in automations, say to enlarge the front door when the bell rings. Turning the setting off removes the device.
+
 ## Control it from other apps
 
-Open a `porthole://` address from Shortcuts, a script, or Home Assistant over SSH:
+Open a `porthole://` address from Shortcuts or a script:
 
 ```sh
 open "porthole://zoom/Front%20Door?size=8x4&seconds=15"
@@ -112,8 +119,9 @@ Use `all` as the name for every window. These cannot change addresses or setting
 ## Privacy
 
 - Camera video uses plain RTSP, unencrypted, so use it on a network you trust.
-- Addresses and the Protect API key are kept in `~/Library/Application Support/Porthole/`, readable only by you. A camera address is all it takes to watch that camera.
-- No telemetry. Porthole connects only to your cameras, YouTube, and GitHub, to get and update [yt-dlp](https://github.com/yt-dlp/yt-dlp), which finds YouTube streams.
+- Addresses, the Protect API key and the MQTT password are kept in `~/Library/Application Support/Porthole/`, readable only by you. A camera address is all it takes to watch that camera.
+- Home Assistant is sent the windows' names and states, never addresses. That connection is not encrypted, and whoever can write to the broker can control the windows.
+- No telemetry. Porthole connects only to your cameras, YouTube, your Home Assistant if you set it up, and GitHub, to get and update [yt-dlp](https://github.com/yt-dlp/yt-dlp), which finds YouTube streams.
 
 ## Good to know
 

@@ -90,9 +90,16 @@
 
 往下還有 UniFi Protect 連線、登入時啟動、「清除快取」和「解除安裝 Porthole…」。
 
+## 從 Home Assistant 控制
+
+1. 在 Home Assistant 安裝 **Mosquitto broker** 附加元件，設定 **MQTT** 整合，再新增一個給 Porthole 用的使用者。
+2. 在 Porthole 的「一般」頁打開「讓 Home Assistant 控制視窗」，填入 Home Assistant 的位址和那個使用者，按「儲存並連線」。
+
+Home Assistant 會自動出現 Porthole 裝置，每個視窗都有顯示、播放、靜音的開關、音量，以及放大 10 秒和重新連線的按鈕。可以放進儀表板和自動化，例如門鈴響時放大大門的畫面。關掉這個設定就會移除裝置。
+
 ## 從其他 app 控制
 
-從「捷徑」、腳本，或透過 SSH 從 Home Assistant 打開 `porthole://` 網址：
+從「捷徑」或腳本打開 `porthole://` 網址：
 
 ```sh
 open "porthole://zoom/Front%20Door?size=8x4&seconds=15"
@@ -112,8 +119,9 @@ open "porthole://zoom/Front%20Door?size=8x4&seconds=15"
 ## 隱私
 
 - 攝影機影像用一般 RTSP 傳送，沒有加密，請在信任的網路上使用。
-- 網址和 Protect 的 API 金鑰存在 `~/Library/Application Support/Porthole/`，只有你的帳號能讀。有攝影機的網址就能看攝影機。
-- 沒有任何追蹤。Porthole 只會連到你的攝影機、YouTube，以及 GitHub（下載和更新用來找 YouTube 串流的 [yt-dlp](https://github.com/yt-dlp/yt-dlp)）。
+- 網址、Protect 的 API 金鑰和 MQTT 密碼存在 `~/Library/Application Support/Porthole/`，只有你的帳號能讀。有攝影機的網址就能看攝影機。
+- 只會送視窗的名稱和狀態給 Home Assistant，不會送網址。這個連線沒有加密，能寫入 broker 的人都能控制視窗。
+- 沒有任何追蹤。Porthole 只會連到你的攝影機、YouTube、你設定的 Home Assistant，以及 GitHub（下載和更新用來找 YouTube 串流的 [yt-dlp](https://github.com/yt-dlp/yt-dlp)）。
 
 ## 注意事項
 

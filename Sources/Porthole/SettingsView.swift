@@ -143,6 +143,9 @@ final class SettingsModel: ObservableObject {
     @Published var protectHost = ProtectClient.shared.account.host
     @Published var protectKey = ProtectClient.shared.account.apiKey
     @Published var protectStatus = ""
+    @Published var homeAssistantHost = HomeAssistantLink.shared.account.host
+    @Published var homeAssistantUser = HomeAssistantLink.shared.account.username
+    @Published var homeAssistantPassword = HomeAssistantLink.shared.account.password
     /// The window the camera picker fills in, while it is open.
     @Published var protectPickerFor: UUID?
     @Published var protectCameras: [ProtectCamera] = []
@@ -449,6 +452,7 @@ final class SettingsModel: ObservableObject {
     private var savedItems: [Item] = []
     private var observer: NSObjectProtocol?
     private var protectObserver: NSObjectProtocol?
+    private var homeAssistantObserver: NSObjectProtocol?
     private var mouseMonitor: Any?
     /// The row pressed in the sidebar, which shows its drag box only once the mouse moves:
     /// the list asks for what a row would carry as soon as it is pressed, click or drag.
@@ -461,6 +465,9 @@ final class SettingsModel: ObservableObject {
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let observer {
             NotificationCenter.default.removeObserver(observer)
+        }
+        if let homeAssistantObserver {
+            NotificationCenter.default.removeObserver(homeAssistantObserver)
         }
         if let protectObserver {
             NotificationCenter.default.removeObserver(protectObserver)
@@ -499,6 +506,9 @@ final class SettingsModel: ObservableObject {
             self?.refreshProtectStatus()
         }
         refreshProtectStatus()
+        homeAssistantObserver = NotificationCenter.default.addObserver(forName: HomeAssistantLink.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.objectWillChange.send()
+        }
     }
 
     /// Discards unsaved edits and shows what is stored.
@@ -512,6 +522,9 @@ final class SettingsModel: ObservableObject {
         previousURLs = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.url) })
         protectHost = ProtectClient.shared.account.host
         protectKey = ProtectClient.shared.account.apiKey
+        homeAssistantHost = HomeAssistantLink.shared.account.host
+        homeAssistantUser = HomeAssistantLink.shared.account.username
+        homeAssistantPassword = HomeAssistantLink.shared.account.password
         refreshConfigs()
         if !items.contains(where: { $0.id == selection }) {
             selection = items.first?.id
@@ -1331,6 +1344,7 @@ struct SettingsView: View {
                 金鑰和串流網址一樣，存在只有你能讀的檔案裡。
                 """))
             }
+            homeAssistant
             Section(L("啟動")) {
                 if model.canLaunchAtLogin {
                     Toggle(L("登入時啟動"), isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
@@ -1382,6 +1396,37 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var homeAssistant: some View {
+        Section {
+            Toggle(L("讓 Home Assistant 控制視窗"), isOn: Binding(
+                get: { model.homeAssistantOn }, set: { model.homeAssistantOn = $0 }
+            ))
+            if model.homeAssistantOn {
+                TextField(L("MQTT 主機"), text: $model.homeAssistantHost, prompt: Text("homeassistant.local"))
+                TextField(L("使用者名稱"), text: $model.homeAssistantUser, prompt: Text("porthole"))
+                SecureField(L("密碼"), text: $model.homeAssistantPassword)
+                LabeledContent(L("狀態")) {
+                    HStack(spacing: 10) {
+                        Text(model.homeAssistantStatus)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.trailing)
+                        if model.homeAssistantChanged {
+                            Button(L("儲存並連線")) { model.saveHomeAssistant() }
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Home Assistant")
+        } footer: {
+            footnote(L("""
+            需要 Home Assistant 的 MQTT 整合和 Mosquitto broker。連上後會自動出現 Porthole 裝置，可以控制每個視窗的顯示、播放、音量和放大。
+            只會送出視窗的名稱和狀態，不會送出串流網址。連線沒有加密，請只在信任的網路使用。
+            """))
+        }
     }
 
     // MARK: - One window

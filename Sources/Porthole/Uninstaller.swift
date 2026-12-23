@@ -85,6 +85,8 @@ enum Uninstaller {
         LogFile.stop()
         if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
         Keychain.removeAll()
+        // The entities in Home Assistant go too, if it can be reached.
+        HomeAssistantLink.shared.withdraw()
         WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
             for url in everything { try? FileManager.default.removeItem(at: url) }
             UserDefaults.standard.removePersistentDomain(forName: id)

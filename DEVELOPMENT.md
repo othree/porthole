@@ -33,13 +33,14 @@ defaults delete Porthole; rm -rf ~/Library/Application\ Support/Porthole-dev
 | Path | What it holds |
 | --- | --- |
 | `Sources/GridSnap` | The widget grid: sizes, positions, snapping. No UI. |
+| `Sources/MQTTKit` | A small MQTT 3.1.1 client (quality of service 0), for Home Assistant. No UI. |
 | `Sources/RTSPKit` | The RTSP client: RTSP, SDP, RTP depacketizing for H.264 and H.265. No UI. |
 | `Sources/StreamSource` | Reading addresses and lists, and deciding what plays next. No UI. |
-| `Sources/Porthole` | The app: windows (AppKit), settings (SwiftUI), yt-dlp, Protect, the menu bar. |
+| `Sources/Porthole` | The app: windows (AppKit), settings (SwiftUI), yt-dlp, Protect, Home Assistant, the menu bar. |
 | `Sources/rtsp-probe` | A command-line check that a stream can be received and decoded. |
 | `Resources/` | `Info.plist`, icons, and the translations (`*.lproj`). |
 | `Scripts/` | Building the app, the test stream, icons, translations. |
-| `Tests/` | Unit tests (Swift Testing) for the three libraries and the app's model code. |
+| `Tests/` | Unit tests (Swift Testing) for the libraries and the app's model code. |
 
 Design notes and the history of decisions are in [PLAN.md](PLAN.md) (in Chinese).
 
@@ -49,6 +50,7 @@ Design notes and the history of decisions are in [PLAN.md](PLAN.md) (in Chinese)
 | --- | --- |
 | `streams.json` | Each window's address text. Mode 600: a camera address alone gives access to the camera. |
 | `protect.json` | The UniFi Protect console address and API key. Mode 600. |
+| `homeassistant.json` | The MQTT broker, user and password, and the topics announced to it. Mode 600. |
 | `images/` | Downloaded pictures, named by a hash of their address. Removed after 90 days unused. |
 | `posters/` | Each window's last picture, shown while the next launch connects. |
 | `bin/yt-dlp` | The yt-dlp the app downloaded and checked against its published SHA-256. |
