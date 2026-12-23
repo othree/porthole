@@ -58,6 +58,15 @@ Design notes and the history of decisions are in [PLAN.md](PLAN.md) (in Chinese)
 
 Everything else is in the app's preferences (`defaults read local.porthole.app`).
 
+## Settings pages
+
+The settings follow Apple's Human Interface Guidelines for [settings](https://developer.apple.com/design/human-interface-guidelines/settings) and [layout](https://developer.apple.com/design/human-interface-guidelines/layout). For a new option:
+
+- Every page is one `Form` with `.formStyle(.grouped)`, under tabs with the `TabBar` modifier. No margins or heights of its own: the form supplies them, which is what keeps the pages alike.
+- A row is a label on the left and its control or value on the right: `Toggle`, `Picker`, `TextField` with a title, or `LabeledContent`.
+- A button that acts on a row's value goes in that row. A destructive button gets a section of its own.
+- Help goes in the section's footer with `footnote(...)`, or `caption(...)` inside a row: small grey text, no box or icon. Keep it short.
+
 ## Translations
 
 The interface is in Traditional Chinese, English and Japanese, following the language macOS chooses for the app.

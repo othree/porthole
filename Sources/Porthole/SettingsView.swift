@@ -828,8 +828,6 @@ final class SettingsModel: ObservableObject {
 
 /// The tabs above a page of the settings: the same place, and the same room below, on every page.
 private struct TabBar: ViewModifier {
-    /// The room a grouped form keeps around its contents, for the pages that are not one.
-    static let contentInset: CGFloat = 20
     let width: CGFloat
 
     func body(content: Content) -> some View {
@@ -1077,9 +1075,6 @@ struct SettingsView: View {
         }
     }
 
-    /// Help text: a quiet block with an info symbol, set apart from the controls it explains.
-    /// Each line of `text` is a paragraph, with a little air between them. A paragraph that
-    /// opens with a short label and a full-width colon gets the label set in a stronger weight.
     /// One line saying how the addresses were understood, so a slip shows before saving.
     @ViewBuilder
     private func addressSummary(_ lines: [StreamPlan.Line]) -> some View {
@@ -1203,42 +1198,34 @@ struct SettingsView: View {
         return L("清單 %@ 筆", valid) + (parts.isEmpty ? "" : L("：##list") + parts.joined(separator: L("、")))
     }
 
+    /// Help text: small and grey, a paragraph per line of `text`.
     private func caption(_ text: String) -> some View {
         let paragraphs = text.split(separator: "\n").map(String.init)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "info.circle")
-                .accessibilityHidden(true)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                    helpParagraph(paragraph)
-                        .font(.caption)
-                        .multilineTextAlignment(.leading)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        return VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                helpParagraph(paragraph)
+                    .font(.caption)
+                    .multilineTextAlignment(.leading)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
         }
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    /// A note under a section. A grouped form's footer stops short of the section's right edge,
-    /// so it reaches out by that much to line up with the box above.
+    /// Help text under a section, in line with the section's title and rows.
     private func footnote(_ text: String) -> some View {
         caption(text)
-            .padding(.trailing, -10)
+            .padding(.leading, 10)
     }
 
+    /// A paragraph that opens with a short label and a colon gets the label in a stronger weight.
     private func helpParagraph(_ paragraph: String) -> Text {
-        // A short heading before the colon is set in bold. English headings run longer than Chinese ones.
+        // English headings run longer than Chinese ones.
         if let colon = paragraph.range(of: L("：")),
            paragraph.distance(from: paragraph.startIndex, to: colon.lowerBound)
             <= (paragraph[..<colon.lowerBound].unicodeScalars.contains { $0.value >= 0x3000 } ? 8 : 24) {
-            return Text(paragraph[..<colon.upperBound]).fontWeight(.semibold).foregroundStyle(.primary)
+            return Text(paragraph[..<colon.upperBound]).fontWeight(.semibold).foregroundStyle(.secondary)
                 + Text(paragraph[colon.upperBound...]).foregroundStyle(.secondary)
         }
         return Text(paragraph).foregroundStyle(.secondary)
@@ -1320,6 +1307,9 @@ struct SettingsView: View {
                 .padding(.vertical, 2)
             }
             HStack {
+                if model.groups.isEmpty {
+                    Text(L("還沒有群組")).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(L("新增群組")) { model.addGroup() }
             }
@@ -1394,10 +1384,16 @@ struct SettingsView: View {
         homeAssistant
         Section {
             LabeledContent("yt-dlp") {
-                Text(model.ytdlpStatus)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.trailing)
+                HStack(spacing: 10) {
+                    Text(model.ytdlpStatus)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                    if !model.ytdlpInstalled {
+                        Button(L("安裝")) { model.installOrUpdateYTDLP() }
+                            .disabled(model.ytdlpBusy)
+                    }
+                }
             }
             .onAppear { model.refreshYTDLP() }
             // The daily update runs in the background, also while this page is open.
@@ -1407,13 +1403,12 @@ struct SettingsView: View {
                     Text(model.ytdlpVersion ?? "—").foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 LabeledContent(L("上次檢查更新")) {
-                    Text(model.ytdlpChecked ?? L("還沒檢查過")).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Text(model.ytdlpChecked ?? L("還沒檢查過")).foregroundStyle(.secondary)
+                        Button(L("立即更新")) { model.installOrUpdateYTDLP() }
+                            .disabled(model.ytdlpBusy)
+                    }
                 }
-            }
-            HStack {
-                Spacer()
-                Button(model.ytdlpInstalled ? L("立即更新") : L("安裝")) { model.installOrUpdateYTDLP() }
-                    .disabled(model.ytdlpBusy)
             }
         } header: {
             Text("YouTube")
@@ -1452,25 +1447,26 @@ struct SettingsView: View {
         }
         Section {
             LabeledContent(L("快取")) {
-                Text(model.cacheSize).foregroundStyle(.secondary)
-            }
-            HStack {
-                Spacer()
-                Button(L("清除快取")) { model.clearCaches() }
-            }
-            HStack {
-                Spacer()
-                Button(L("解除安裝 Porthole…"), role: .destructive) { model.uninstall() }
+                HStack(spacing: 10) {
+                    Text(model.cacheSize).foregroundStyle(.secondary)
+                    Button(L("清除快取")) { model.clearCaches() }
+                }
             }
         } header: {
             Text(L("儲存空間"))
         } footer: {
-            footnote(L("""
-            快取是下載過的網路圖片、各視窗最後的畫面和網頁快取，清掉後需要時會重新下載。
-            解除安裝會刪除 Porthole 在這台 Mac 上存的所有東西，再把 app 移到垃圾桶。
-            """))
+            footnote(L("快取是下載過的網路圖片、各視窗最後的畫面和網頁快取，清掉後需要時會重新下載。"))
         }
         .onAppear { model.measureCaches() }
+        // On its own, away from the button that only clears the caches.
+        Section {
+            HStack {
+                Spacer()
+                Button(L("解除安裝 Porthole…"), role: .destructive) { model.uninstall() }
+            }
+        } footer: {
+            footnote(L("解除安裝會刪除 Porthole 在這台 Mac 上存的所有東西，再把 app 移到垃圾桶。"))
+        }
     }
 
     private var homeAssistant: some View {
@@ -1507,54 +1503,50 @@ struct SettingsView: View {
     // MARK: - One window
 
     private func source(index: Int, id: UUID) -> some View {
-        // Scrolls when the help runs long, as it does in some languages, so the tabs and the Save button stay.
-        ScrollView {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L("名稱"))
-                .font(.headline)
-            HStack(spacing: 8) {
-                TextField(L("名稱"), text: $model.items[index].name, prompt: Text(L("客廳")))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                if model.canNameFromURL(id) {
-                    Button(L("用標題命名")) { model.nameFromURL(for: id) }
-                        .help(L("把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新"))
+        Form {
+            Section {
+                LabeledContent(L("名稱")) {
+                    HStack(spacing: 10) {
+                        TextField(L("名稱"), text: $model.items[index].name, prompt: Text(L("客廳")))
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                        if model.canNameFromURL(id) {
+                            Button(L("用標題命名")) { model.nameFromURL(for: id) }
+                                .help(L("把名稱換成 YouTube 上的影片標題或頻道名稱；之後換網址時名稱會跟著更新"))
+                        }
+                    }
                 }
             }
-
-            Text(L("網址"))
-                .font(.headline)
-                .padding(.top, 10)
             let lines = StreamPlan.lines(in: model.items[index].url)
-            AddressEditor(
-                text: $model.items[index].url,
-                invalidLines: Set(lines.filter { $0.kind == .invalid }.map(\.number))
-            )
-            .frame(height: 110)
-            // Made to look like the single-line fields around it: the same fill, corner and hairline.
-            .background(Color(nsColor: .quaternarySystemFill), in: RoundedRectangle(cornerRadius: 6))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
-            addressSummary(lines)
-            HStack(spacing: 8) {
-                Button(L("選擇清單檔案…")) { model.chooseListFile(for: id) }
-                Button(L("從 Protect 加入攝影機…")) { model.openProtectPicker(for: id) }
-                    .disabled(!model.protectReady)
-                    .help(model.protectReady ? L("列出 Protect 的攝影機，挑一台自動填好網址") : L("先在「一般 › 連線」填好 UniFi Protect 的主機和 API 金鑰"))
+            Section {
+                AddressEditor(
+                    text: $model.items[index].url,
+                    invalidLines: Set(lines.filter { $0.kind == .invalid }.map(\.number))
+                )
+                .frame(height: 110)
+                addressSummary(lines)
+                HStack(spacing: 8) {
+                    Button(L("選擇清單檔案…")) { model.chooseListFile(for: id) }
+                    Button(L("從 Protect 加入攝影機…")) { model.openProtectPicker(for: id) }
+                        .disabled(!model.protectReady)
+                        .help(model.protectReady ? L("列出 Protect 的攝影機，挑一台自動填好網址") : L("先在「一般 › 連線」填好 UniFi Protect 的主機和 API 金鑰"))
+                }
+            } header: {
+                Text(L("網址"))
+            } footer: {
+                VStack(alignment: .leading, spacing: 5) {
+                    footnote(L("名稱和網址要按「儲存並連線」才會生效。"))
+                    footnote(L("""
+                攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
+                YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
+                網頁：任何 https:// 網址。
+                圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。
+                清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
+                """))
+                }
             }
-            .controlSize(.small)
-            caption(L("""
-            攝影機：Protect 的 RTSPS 網址。rtsps://…:7441 會自動改用 rtsp://…:7447。同一台的高、中、低畫質網址寫在同一行、用空格隔開，會依視窗大小自動挑選。
-            YouTube：影片、直播或頻道（youtube.com/@帳號）的網址。頻道會列出它所有的直播。
-            網頁：任何 https:// 網址。
-            圖片：以 .jpg、.png、.gif 等結尾的網址，或本機圖片的路徑（例如 ~/Pictures/地圖.png）。其他網址如果回傳的是圖片，也會當成圖片。填資料夾的路徑會輪播裡面的圖片。
-            清單：一行一個網址，以上各種可以混用，網址後空一格可以寫名稱。太長的行不會折行，往右捲動來看。也可以填 .txt 或 .md 清單檔案的路徑。播完自動換下一個，雙擊視窗可以選台。
-            """))
-            caption(L("名稱和網址要按「儲存並連線」才會生效。"))
-                .padding(.top, 4)
         }
-        .padding(TabBar.contentInset)
-        }
+        .formStyle(.grouped)
         .sheet(isPresented: Binding(
             get: { model.protectPickerFor == id },
             set: { if !$0 { model.protectPickerFor = nil } }
@@ -1756,7 +1748,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section(L("聲音（YouTube）")) {
+                Section {
                     Toggle(L("靜音"), isOn: model.binding(id, \.muted))
                     HStack {
                         Image(systemName: VolumeIcon.name(volume: config.volume, muted: config.muted))
@@ -1770,9 +1762,10 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 40, alignment: .trailing)
                     }
-                }
-                Section {
-                    caption(L("這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。"))
+                } header: {
+                    Text(L("聲音（YouTube）"))
+                } footer: {
+                    footnote(L("這一頁的選項會立刻生效，和視窗右鍵選單裡的是同一組設定。"))
                 }
             }
             .formStyle(.grouped)
@@ -1797,53 +1790,41 @@ struct SettingsView: View {
     }
 
     private func mouse(index: Int, id: UUID) -> some View {
-        // Taller than the window at its usual size: it scrolls, or it would push the tabs and the
-        // Save button out of the window.
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if model.configs[id] == nil {
-                    Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
-                        .foregroundStyle(.secondary)
-                        .padding([.horizontal, .top], TabBar.contentInset)
-                        .padding(.bottom, 8)
-                } else {
-                    mouseActions(id: id)
+        Form {
+            if model.configs[id] == nil {
+                Section {
+                    caption(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
                 }
-                openSettings(index: index)
-                    .padding([.horizontal, .bottom], TabBar.contentInset)
+            } else {
+                mouseActions(id: id)
             }
+            openSettings(index: index)
         }
+        .formStyle(.grouped)
     }
 
     private func mouseActions(id: UUID) -> some View {
-        Form {
-            Section {
-                mousePicker(.click, id: id, \.onClick)
-                mousePicker(.doubleClick, id: id, \.onDoubleClick)
-                mousePicker(.hold, id: id, \.onHold)
-                if model.binding(id, \.onHold).wrappedValue == .zoom {
-                    Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
-                        ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
-                    }
+        Section {
+            mousePicker(.click, id: id, \.onClick)
+            mousePicker(.doubleClick, id: id, \.onDoubleClick)
+            mousePicker(.hold, id: id, \.onHold)
+            if model.binding(id, \.onHold).wrappedValue == .zoom {
+                Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
+                    ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
                 }
-            } footer: {
-                caption(L("""
-                單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
-                長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
-                這三項改了立刻生效。
-                """))
             }
+        } footer: {
+            footnote(L("""
+            單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。
+            長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。
+            這三項改了立刻生效。
+            """))
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .frame(height: model.binding(id, \.onHold).wrappedValue == .zoom ? 320 : 280)
     }
 
     /// What "open" opens. Kept with the other unsaved edits, so it is there for new windows too.
     private func openSettings(index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("「開啟 app、網址或檔案」開啟的項目"))
-                .font(.headline)
+        Section {
             HStack(spacing: 8) {
                 let action = model.items[index].doubleClick
                 if let icon = action.appIcon {
@@ -1867,15 +1848,16 @@ struct SettingsView: View {
             let profiles = found.profiles
             if let problem = found.problem {
                 // macOS will not let the list be read: the user can hand the file over, or type the folder.
-                HStack(spacing: 8) {
-                    Button(L("讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
-                    TextField("Profile", text: Binding(
-                        get: { model.items[index].doubleClick.profile ?? "" },
-                        set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
-                    ), prompt: Text(L("或直接填：Default、Profile 1…")))
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .frame(maxWidth: 220)
+                LabeledContent("Profile") {
+                    HStack(spacing: 10) {
+                        TextField("Profile", text: Binding(
+                            get: { model.items[index].doubleClick.profile ?? "" },
+                            set: { model.items[index].doubleClick.profile = $0.isEmpty ? nil : $0 }
+                        ), prompt: Text(L("或直接填：Default、Profile 1…")))
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                        Button(L("讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
+                    }
                 }
                 caption(L("""
                 %@
@@ -1890,23 +1872,24 @@ struct SettingsView: View {
                         Text(profile.name).tag(String?.some(profile.directory))
                     }
                 }
-                .frame(maxWidth: 320)
                 if found.remembered {
-                    Button(L("重新讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
-                        .controlSize(.small)
-                        .help(L("清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新"))
+                    HStack {
+                        Spacer()
+                        Button(L("重新讀取 profile 清單…")) { model.readBrowserProfiles(for: model.items[index].id) }
+                            .help(L("清單是上次讀取時記下來的。在瀏覽器新增或改名 profile 之後，按這裡更新"))
+                    }
                 }
             }
             TextField(L("網址或參數"), text: $model.items[index].doubleClick.argument,
                       prompt: Text("https://192.168.0.1/protect/dashboard"))
-                .textFieldStyle(.roundedBorder)
-                .labelsHidden()
-                .multilineTextAlignment(.leading)
             Toggle(L("執行前先確認"), isOn: Binding(
                 get: { model.items[index].doubleClick.confirm ?? false },
                 set: { model.items[index].doubleClick.confirm = $0 ? true : nil }
             ))
-            caption(L("""
+        } header: {
+            Text(L("「開啟 app、網址或檔案」開啟的項目"))
+        } footer: {
+            footnote(L("""
             網址或檔案路徑：用選擇的 app 開啟，沒選 app 就用系統預設的。
             其他文字：當成啟動參數傳給選擇的 app。
             都留空：頻道和清單視窗開選台視窗，YouTube 視窗開影片頁面，其他視窗沒有作用。
