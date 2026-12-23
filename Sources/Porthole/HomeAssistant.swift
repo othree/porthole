@@ -76,6 +76,7 @@ struct HomeAssistantWindow: Equatable {
     var shown = true
     /// On the screen now, so it can be enlarged or connect again.
     var visible = true
+    var enlarged = false
     var playing = false
     var canPlay = false
     var muted = true
@@ -86,7 +87,7 @@ struct HomeAssistantWindow: Equatable {
     fileprivate var state: [String: Any] {
         func onOff(_ value: Bool) -> String { value ? "ON" : "OFF" }
         return [
-            "show": onOff(shown), "play": onOff(playing), "mute": onOff(muted), "volume": volume,
+            "show": onOff(shown), "play": onOff(playing), "mute": onOff(muted), "zoom": onOff(enlarged), "volume": volume,
             "visible": visible, "can_play": canPlay, "has_sound": hasSound,
         ]
     }
@@ -99,9 +100,9 @@ enum HomeAssistantControl: String, CaseIterable {
     /// Home Assistant's kind of entity.
     fileprivate var component: String {
         switch self {
-        case .show, .play, .mute: "switch"
+        case .show, .play, .mute, .zoom: "switch"
         case .volume: "number"
-        case .zoom, .reconnect: "button"
+        case .reconnect: "button"
         }
     }
 

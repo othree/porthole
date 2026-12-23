@@ -431,7 +431,8 @@ private let calendar: Calendar = {
     }
     #expect(read("show", "OFF") == HomeAssistantCommand(window: id, control: .show, value: .on(false)))
     #expect(read("volume", "30") == HomeAssistantCommand(window: id, control: .volume, value: .volume(0.3)))
-    #expect(read("zoom", "PRESS") == HomeAssistantCommand(window: id, control: .zoom, value: .press))
+    #expect(read("zoom", "ON") == HomeAssistantCommand(window: id, control: .zoom, value: .on(true)))
+    #expect(read("reconnect", "PRESS") == HomeAssistantCommand(window: id, control: .reconnect, value: .press))
     #expect(read("volume", "101") == nil)
     #expect(read("volume", "nan") == nil)
     #expect(read("show", "maybe") == nil)

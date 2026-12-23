@@ -351,49 +351,49 @@
 /* Sources/Porthole/DoubleClickAction.swift:305 */
 "還是讀不到：%@" = "やはり読み込めません：%@";
 
-/* Sources/Porthole/HomeAssistant.swift:121 */
+/* Sources/Porthole/HomeAssistant.swift:122 */
 "%@ 顯示##ha" = "%@ 表示";
 
-/* Sources/Porthole/HomeAssistant.swift:122 */
+/* Sources/Porthole/HomeAssistant.swift:123 */
 "%@ 播放##ha" = "%@ 再生";
 
-/* Sources/Porthole/HomeAssistant.swift:123 */
+/* Sources/Porthole/HomeAssistant.swift:124 */
 "%@ 靜音##ha" = "%@ ミュート";
 
-/* Sources/Porthole/HomeAssistant.swift:124 */
+/* Sources/Porthole/HomeAssistant.swift:125 */
 "%@ 音量##ha" = "%@ 音量";
 
-/* Sources/Porthole/HomeAssistant.swift:125 */
+/* Sources/Porthole/HomeAssistant.swift:126 */
 "%@ 放大##ha" = "%@ 拡大";
 
-/* Sources/Porthole/HomeAssistant.swift:126 */
+/* Sources/Porthole/HomeAssistant.swift:127 */
 "%@ 重新連線##ha" = "%@ 再接続";
 
-/* Sources/Porthole/HomeAssistant.swift:351 */
+/* Sources/Porthole/HomeAssistant.swift:352 */
 "Home Assistant：已連上 MQTT broker" = "Home Assistant：MQTT ブローカーに接続しました";
 
-/* Sources/Porthole/HomeAssistant.swift:381 */
+/* Sources/Porthole/HomeAssistant.swift:382 */
 "Home Assistant：%@" = "Home Assistant：%@";
 
-/* Sources/Porthole/HomeAssistant.swift:407 */
+/* Sources/Porthole/HomeAssistant.swift:408 */
 "帳號或密碼不對" = "ユーザー名またはパスワードが違います";
 
-/* Sources/Porthole/HomeAssistant.swift:408 */
+/* Sources/Porthole/HomeAssistant.swift:409 */
 "broker 拒絕連線（代碼 %@）" = "ブローカーが接続を拒否しました（コード %@）";
 
-/* Sources/Porthole/HomeAssistant.swift:409 */
+/* Sources/Porthole/HomeAssistant.swift:410 */
 "這個帳號沒有訂閱主題的權限" = "このユーザーにはトピックを購読する権限がありません";
 
-/* Sources/Porthole/HomeAssistant.swift:410 */
+/* Sources/Porthole/HomeAssistant.swift:411 */
 "broker 沒有回應" = "ブローカーが応答しません";
 
-/* Sources/Porthole/HomeAssistant.swift:411 */
+/* Sources/Porthole/HomeAssistant.swift:412 */
 "對方不是 MQTT broker，請檢查主機和連接埠" = "MQTT ブローカーではありません。ホストとポートを確認してください";
 
-/* Sources/Porthole/HomeAssistant.swift:412 */
+/* Sources/Porthole/HomeAssistant.swift:413 */
 "broker 關閉了連線" = "ブローカーが接続を閉じました";
 
-/* Sources/Porthole/HomeAssistant.swift:413 */
+/* Sources/Porthole/HomeAssistant.swift:414 */
 "連不上 broker：%@" = "ブローカーに接続できません：%@";
 
 /* Sources/Porthole/Installer.swift:52 */
@@ -813,31 +813,31 @@
 /* Sources/Porthole/PlayerWindow.swift:20 */
 "網頁##in-sentence" = "Webページ";
 
-/* Sources/Porthole/PlayerWindow.swift:303 */
+/* Sources/Porthole/PlayerWindow.swift:305 */
 "[%@] 不在播放時段（%@），等時段到了再播" = "[%@] 再生時間帯外（%@）、時間帯になるまで待機";
 
-/* Sources/Porthole/PlayerWindow.swift:308 */
+/* Sources/Porthole/PlayerWindow.swift:310 */
 "[%@] 開始時螢幕看不到（%@），等螢幕回來再播" = "[%@] 開始時に画面が見えない（%@）、画面が戻るまで待機";
 
-/* Sources/Porthole/PlayerWindow.swift:407 */
+/* Sources/Porthole/PlayerWindow.swift:409 */
 "讀不到清單檔案" = "リストファイルを読み込めません";
 
-/* Sources/Porthole/PlayerWindow.swift:458 */
+/* Sources/Porthole/PlayerWindow.swift:460 */
 "%@ — 選擇串流" = "%@ — ストリームを選択";
 
-/* Sources/Porthole/PlayerWindow.swift:481 */
+/* Sources/Porthole/PlayerWindow.swift:483 */
 "要開啟「%@」設定的項目嗎？" = "「%@」に設定された項目を開きますか？";
 
-/* Sources/Porthole/PlayerWindow.swift:483 */
+/* Sources/Porthole/PlayerWindow.swift:485 */
 "執行" = "実行";
 
-/* Sources/Porthole/PlayerWindow.swift:487 */
+/* Sources/Porthole/PlayerWindow.swift:489 */
 "[%@] 開啟：使用者取消" = "[%@] 開く：ユーザがキャンセル";
 
-/* Sources/Porthole/PlayerWindow.swift:491 */
+/* Sources/Porthole/PlayerWindow.swift:493 */
 "[%@] 開啟：%@" = "[%@] 開く：%@";
 
-/* Sources/Porthole/PlayerWindow.swift:493 */
+/* Sources/Porthole/PlayerWindow.swift:495 */
 "[%@] 開啟失敗：%@" = "[%@] 開けませんでした：%@";
 
 /* Sources/Porthole/Poster.swift:67 */
@@ -996,10 +996,13 @@
 /* Sources/Porthole/Remote.swift:232 */
 "[%@] 回到畫面上" = "[%@] 画面に戻す";
 
-/* Sources/Porthole/Remote.swift:250 */
+/* Sources/Porthole/Remote.swift:253 */
+"[%@] 放大到 %@" = "[%@] %@ に拡大";
+
+/* Sources/Porthole/Remote.swift:267 */
 "[%@] 繼續放大，%@ 秒後復原" = "[%@] 拡大を延長、%@ 秒後に戻す";
 
-/* Sources/Porthole/Remote.swift:252 */
+/* Sources/Porthole/Remote.swift:269 */
 "[%@] 放大到 %@，%@ 秒後復原" = "[%@] %@ に拡大、%@ 秒後に戻す";
 
 /* Sources/Porthole/RunRecord.swift:84 */

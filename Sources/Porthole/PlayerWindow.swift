@@ -158,6 +158,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var concealments: Set<Concealment> = []
     /// Puts the window back after `zoom(to:for:)`.
     var zoomEnd: DispatchWorkItem?
+    /// Enlarged until told otherwise, rather than for a while.
+    var zoomStays = false
     /// The pulsing frame drawn when the window's camera sees something, and when it goes.
     var flashLayer: CALayer?
     var flashEnd: DispatchWorkItem?

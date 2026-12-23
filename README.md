@@ -95,7 +95,7 @@ Further down: the UniFi Protect connection, opening at login, **Clear Caches** a
 1. In Home Assistant, install the **Mosquitto broker** add-on, set up the **MQTT** integration, and add a user for Porthole.
 2. On Porthole's General page, turn on **Let Home Assistant control the windows**, enter Home Assistant's address and that user, and click **Save and Connect**.
 
-A Porthole device appears by itself, with switches for each window's visibility, playback and mute, its volume, and buttons to enlarge it for 10 seconds and to reconnect. Use them on dashboards and in automations, say to enlarge the front door when the bell rings. Turning the setting off removes the device.
+A Porthole device appears by itself, with switches for each window's visibility, playback, mute and enlarging, its volume, and a button to reconnect. An enlarged window goes back when you turn the switch off or click the window. Use them on dashboards and in automations, say to enlarge the front door when the bell rings. Turning the setting off removes the device.
 
 ## Control it from other apps
 

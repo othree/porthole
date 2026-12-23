@@ -1063,8 +1063,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     log(L("[%@] 沒有顯示在畫面上，不放大", player.config.name))
                     continue
                 }
-                let size = command.size ?? (player.config.holdZoom == .off ? .large : player.config.holdZoom)
-                player.zoom(to: size, for: command.seconds)
+                player.zoom(to: command.size ?? player.commandZoom, for: command.seconds)
             }
         case .unzoom:
             targets.forEach { $0.endZoom() }
@@ -1099,7 +1098,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let player = players[config.id] else { return nil }
             return HomeAssistantWindow(
                 id: config.id, name: config.name, shown: !config.hidden, visible: player.isVisible,
-                playing: player.isPlayingForGroup, canPlay: player.isVisible && player.canPause,
+                enlarged: player.frameBeforeZoom != nil, playing: player.isPlayingForGroup, canPlay: player.isVisible && player.canPause,
                 muted: config.muted, hasSound: player.hasSound || player.isYouTube,
                 volume: Int((config.volume * 100).rounded())
             )
@@ -1123,7 +1122,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return updateWindow(player.id) {
                 if volume < 0.03 { $0.muted = true } else { $0.volume = volume }
             }
-        case (.zoom, _): action = .zoom
+        case (.zoom, .on(true)): return player.zoom(to: player.commandZoom, for: nil)
+        case (.zoom, .on(false)): action = .unzoom
         case (.reconnect, _): action = .reconnect
         default: return
         }

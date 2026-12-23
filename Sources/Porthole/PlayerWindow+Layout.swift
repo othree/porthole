@@ -208,6 +208,7 @@ extension PlayerWindowController {
         zoomTimer = nil
         zoomEnd?.cancel()
         zoomEnd = nil
+        zoomStays = false
         guard let frame = frameBeforeZoom else { return false }
         frameBeforeZoom = nil
         setFrame(frame, animated: animated)

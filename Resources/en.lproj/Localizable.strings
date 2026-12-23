@@ -351,49 +351,49 @@
 /* Sources/Porthole/DoubleClickAction.swift:305 */
 "還是讀不到：%@" = "Still cannot read it: %@";
 
-/* Sources/Porthole/HomeAssistant.swift:121 */
+/* Sources/Porthole/HomeAssistant.swift:122 */
 "%@ 顯示##ha" = "%@ shown";
 
-/* Sources/Porthole/HomeAssistant.swift:122 */
+/* Sources/Porthole/HomeAssistant.swift:123 */
 "%@ 播放##ha" = "%@ playing";
 
-/* Sources/Porthole/HomeAssistant.swift:123 */
+/* Sources/Porthole/HomeAssistant.swift:124 */
 "%@ 靜音##ha" = "%@ muted";
 
-/* Sources/Porthole/HomeAssistant.swift:124 */
+/* Sources/Porthole/HomeAssistant.swift:125 */
 "%@ 音量##ha" = "%@ volume";
 
-/* Sources/Porthole/HomeAssistant.swift:125 */
-"%@ 放大##ha" = "%@ enlarge";
-
 /* Sources/Porthole/HomeAssistant.swift:126 */
+"%@ 放大##ha" = "%@ enlarged";
+
+/* Sources/Porthole/HomeAssistant.swift:127 */
 "%@ 重新連線##ha" = "%@ reconnect";
 
-/* Sources/Porthole/HomeAssistant.swift:351 */
+/* Sources/Porthole/HomeAssistant.swift:352 */
 "Home Assistant：已連上 MQTT broker" = "Home Assistant: connected to the MQTT broker";
 
-/* Sources/Porthole/HomeAssistant.swift:381 */
+/* Sources/Porthole/HomeAssistant.swift:382 */
 "Home Assistant：%@" = "Home Assistant: %@";
 
-/* Sources/Porthole/HomeAssistant.swift:407 */
+/* Sources/Porthole/HomeAssistant.swift:408 */
 "帳號或密碼不對" = "Wrong username or password";
 
-/* Sources/Porthole/HomeAssistant.swift:408 */
+/* Sources/Porthole/HomeAssistant.swift:409 */
 "broker 拒絕連線（代碼 %@）" = "The broker refused the connection (code %@)";
 
-/* Sources/Porthole/HomeAssistant.swift:409 */
+/* Sources/Porthole/HomeAssistant.swift:410 */
 "這個帳號沒有訂閱主題的權限" = "This user may not subscribe to the topics";
 
-/* Sources/Porthole/HomeAssistant.swift:410 */
+/* Sources/Porthole/HomeAssistant.swift:411 */
 "broker 沒有回應" = "The broker is not responding";
 
-/* Sources/Porthole/HomeAssistant.swift:411 */
+/* Sources/Porthole/HomeAssistant.swift:412 */
 "對方不是 MQTT broker，請檢查主機和連接埠" = "Not an MQTT broker; check the host and port";
 
-/* Sources/Porthole/HomeAssistant.swift:412 */
+/* Sources/Porthole/HomeAssistant.swift:413 */
 "broker 關閉了連線" = "The broker closed the connection";
 
-/* Sources/Porthole/HomeAssistant.swift:413 */
+/* Sources/Porthole/HomeAssistant.swift:414 */
 "連不上 broker：%@" = "Can’t reach the broker: %@";
 
 /* Sources/Porthole/Installer.swift:52 */
@@ -813,31 +813,31 @@
 /* Sources/Porthole/PlayerWindow.swift:20 */
 "網頁##in-sentence" = "web page";
 
-/* Sources/Porthole/PlayerWindow.swift:303 */
+/* Sources/Porthole/PlayerWindow.swift:305 */
 "[%@] 不在播放時段（%@），等時段到了再播" = "[%@] Outside the scheduled times (%@), will play when they come";
 
-/* Sources/Porthole/PlayerWindow.swift:308 */
+/* Sources/Porthole/PlayerWindow.swift:310 */
 "[%@] 開始時螢幕看不到（%@），等螢幕回來再播" = "[%@] Screen not visible at start (%@), will play when it comes back";
 
-/* Sources/Porthole/PlayerWindow.swift:407 */
+/* Sources/Porthole/PlayerWindow.swift:409 */
 "讀不到清單檔案" = "Cannot read the list file";
 
-/* Sources/Porthole/PlayerWindow.swift:458 */
+/* Sources/Porthole/PlayerWindow.swift:460 */
 "%@ — 選擇串流" = "%@ — Choose Stream";
 
-/* Sources/Porthole/PlayerWindow.swift:481 */
+/* Sources/Porthole/PlayerWindow.swift:483 */
 "要開啟「%@」設定的項目嗎？" = "Open what “%@” is set to open?";
 
-/* Sources/Porthole/PlayerWindow.swift:483 */
+/* Sources/Porthole/PlayerWindow.swift:485 */
 "執行" = "Open";
 
-/* Sources/Porthole/PlayerWindow.swift:487 */
+/* Sources/Porthole/PlayerWindow.swift:489 */
 "[%@] 開啟：使用者取消" = "[%@] Open: canceled by user";
 
-/* Sources/Porthole/PlayerWindow.swift:491 */
+/* Sources/Porthole/PlayerWindow.swift:493 */
 "[%@] 開啟：%@" = "[%@] Open: %@";
 
-/* Sources/Porthole/PlayerWindow.swift:493 */
+/* Sources/Porthole/PlayerWindow.swift:495 */
 "[%@] 開啟失敗：%@" = "[%@] Open failed: %@";
 
 /* Sources/Porthole/Poster.swift:67 */
@@ -996,10 +996,13 @@
 /* Sources/Porthole/Remote.swift:232 */
 "[%@] 回到畫面上" = "[%@] Back on screen";
 
-/* Sources/Porthole/Remote.swift:250 */
+/* Sources/Porthole/Remote.swift:253 */
+"[%@] 放大到 %@" = "[%@] Enlarged to %@";
+
+/* Sources/Porthole/Remote.swift:267 */
 "[%@] 繼續放大，%@ 秒後復原" = "[%@] Stays enlarged, back to size in %@ s";
 
-/* Sources/Porthole/Remote.swift:252 */
+/* Sources/Porthole/Remote.swift:269 */
 "[%@] 放大到 %@，%@ 秒後復原" = "[%@] Enlarged to %@, back to size in %@ s";
 
 /* Sources/Porthole/RunRecord.swift:84 */
