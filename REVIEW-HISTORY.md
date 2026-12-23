@@ -4,6 +4,68 @@
 
 ---
 
+## 第 7 輪（已於 `7f95d81` 處理）
+
+處理結果：第 1、2、3、5、6 項與前兩個小細節依建議修正。以下兩項做法不同：
+
+- **第 4 項**：不停止重試，改為每 5 分鐘一次。會向 Home Assistant 查帳號的 broker，在 Home Assistant 啟動期間可能拒絕所有人，停掉就不會自己恢復。
+- **結束時送 `offline`**：未修改。行程結束時連線隨即關閉，沒有收到 `DISCONNECT` 的 broker 會送出遺囑訊息（`offline`）。
+
+同時自行審查，另外修正：
+
+- **沒有訂閱權限時每 2 秒重連一次**：broker 先接受連線、再拒絕訂閱，每次連上都把等待時間重設為 2 秒，還會重新送出所有實體。
+- **持續放大的視窗讓被蓋住的視窗不會暫停**：「看不到時暫停」在有視窗放大時一律略過，這原本是給短暫放大用的；從選單或 Home Assistant 放大可以一直維持。
+
+驗證：`swift test` 全部通過；以假的 broker 實測第 2、3、6 項與訂閱被拒的重試。第 1、5 項、被蓋住視窗的暫停和更換連接埠未實測。
+
+本輪審查涵蓋 `519c8dc..b38f77b`：**聲音淡入淡出**、**Home Assistant MQTT 整合（`MQTTKit` 與 `HomeAssistantLink`）**、**設定頁分頁與重整**、**放大時解除靜音與選單放大／恢復**（`python3 Scripts/l10n.py check`：650 keys, 0 problems）。
+
+### 高優先（行為失效／狀態錯誤）
+
+#### 1. 關閉「聲音淡入淡出」後，`VolumeFader.isPausing` 會在暫停時卡在 `true`
+- **位置**：[VolumeFader.swift](Sources/Porthole/VolumeFader.swift#L20-L28)、[PlayerWindow+Sound.swift](Sources/Porthole/PlayerWindow+Sound.swift#L100-L102)
+- **問題**：`fade(_:to:pausing:done:)` 在檢查 `guard Preferences.fadeSound, abs(start - target) > 0.001` 之前就把 `isPausing = pausing` 設成 `true`。當淡入淡出關閉（或音量已為 0）而提早 `return` 時，`isPausing` 不會重設，後續 `fadeSound` 遇到 `if fader.isPausing { return }` 會靜默略過所有音量與靜音變更，直到下一次 `fader.cancel()`。
+- **修法**：將 `isPausing = pausing` 移到 `guard` 之後。
+
+#### 2. `porthole://unmute` 與 Home Assistant 解除靜音會把「放大中發聲」的視窗反而靜音
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1116-L1125)、[PlayerWindow+Sound.swift](Sources/Porthole/PlayerWindow+Sound.swift#L44-L47)
+- **問題**：`case .unmute` 第 1119 行檢查的是 `$0.config.muted` 而非 `$0.isMuted`。當視窗原本靜音（`config.muted == true`）但因放大而正在發聲（`heardWhileLarge == true`）時，`porthole://unmute/<名稱>`、`porthole://unmute/all` 或 Home Assistant 送出 `mute: OFF` 會呼叫 `toggleMute()`，命中第 44 行 `if heardWhileLarge, config.muted { setHeardWhileLarge(false) }`，反而把視窗靜音。
+- **修法**：第 1119 行改用 `$0.isMuted`（與第 1115 行 `case .mute` 保持一致）。
+
+#### 3. Home Assistant 將「放大中發聲」的視窗音量調到 0% 不會靜音
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1161-L1164)
+- **問題**：當視窗原本 `config.muted == true` 且因放大正在發聲（`heardWhileLarge == true`）時，Home Assistant 把音量滑桿拉到 `< 3%`，`updateWindow` 只寫 `$0.muted = true`（與 `old.muted` 相同），不會呼叫 `setHeardWhileLarge(false)`，視窗會繼續發聲。
+- **修法**：`volume < 0.03` 時改呼叫 `player.setMuted(true)`。
+
+---
+
+### 中優先（可靠性與安全性）
+
+#### 4. `HomeAssistantLink` 在帳密錯誤或無權限時仍無限重試
+- **位置**：[HomeAssistant.swift](Sources/Porthole/HomeAssistant.swift#L379-L391)
+- **問題**：收到 `.refused`（帳號密碼不對）、`.notAllowed`（沒有訂閱權限）或 `.notMQTT` 時，`didEnd` 仍每 2→4→…→60 秒持續重試，可能洗爆 broker 記錄或觸發 fail2ban 封鎖。
+- **修法**：比照 `ProtectClient`，對 `.refused`、`.notAllowed`（與 `.notMQTT`）停止自動重試，等修改設定或手動重連再試。
+
+#### 5. 解除安裝未等 `HomeAssistantLink.withdraw()` 送完封包就結束行程
+- **位置**：[Uninstaller.swift](Sources/Porthole/Uninstaller.swift#L88-L103)、[HomeAssistant.swift](Sources/Porthole/HomeAssistant.swift#L289-L301)
+- **問題**：`withdraw()` 的保留空訊息與 `DISCONNECT` 是透過 `NWConnection` 非同步送出，`Uninstaller` 沒有等 `completion` 就直接 `exit(0)`，可能在封包送出前就終止行程，讓 Home Assistant 殘留孤立實體。
+- **修法**：在 `Uninstaller` 等待 `withdraw` 的 `completion`（加上 1–1.5 秒逾時保護）後再結束。
+
+#### 6. `MQTTClient` 僅使用明文 TCP，輸入 `mqtts://` 或 8883 埠會明文送出帳密或失敗
+- **位置**：[MQTTClient.swift](Sources/MQTTKit/MQTTClient.swift#L40)、[HomeAssistant.swift](Sources/Porthole/HomeAssistant.swift#L28-L39)
+- **問題**：`HomeAssistantAccount.endpoint` 接受 `mqtts://` 與自訂連接埠，但 `MQTTClient` 寫死 `using: .tcp`。若使用者填入 `mqtts://broker:8883`，會走明文 TCP 並在 CONNECT 封包送出明文帳密（或被 TLS broker 拒絕）。
+- **修法**：對 `mqtts://`（或 8883 埠）啟用 `.tls`，或於 `endpoint` 明確拒絕 `mqtts://` 並提示不支援 TLS。
+
+---
+
+### 小細節與整理
+
+- **已放大中切換「放大時解除靜音」不會立刻生效**（[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L1105-L1108)）：`updateWindow` 未檢查 `old.unmuteWhenLarge != new.unmuteWhenLarge`，若視窗正處於放大狀態，需縮回再放大才會套用。
+- **只變更 MQTT 連接埠時不會先撤回舊 broker 的實體**（[HomeAssistant.swift](Sources/Porthole/HomeAssistant.swift#L270)）：`new.endpoint?.host != account.endpoint?.host` 建議一併比對 `port`。
+- **正常結束 app 時未主動送出 MQTT `offline`**（[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L58-L82)）：目前仰賴 TCP 中斷由 broker 觸發 LWT（可能延遲）；可在 `applicationShouldTerminate` 的 `DispatchGroup` 一併呼叫 `HomeAssistantLink` 送出 `offline` + `DISCONNECT`，讓 Home Assistant 立即顯示離線。
+
+---
+
 ## 第 6 輪（全部已於 `ec61042` 修正）
 
 驗證：`swift test` 全部通過、`python3 Scripts/l10n.py check`：608 keys, 0 problems。第 1 項（切回「跟隨系統」立即生效）與第 3 項（空群組標題與佔位框之間的高亮）需要實際操作，尚未以滑鼠實測。同一 commit 也把空群組的佔位列改成較大的虛線框。
