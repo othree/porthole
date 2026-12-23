@@ -220,63 +220,66 @@
 "放大尺寸##menu" = "拡大サイズ";
 
 /* Sources/Porthole/AppDelegate.swift:931 */
+"放大時解除靜音" = "拡大中はミュートを解除";
+
+/* Sources/Porthole/AppDelegate.swift:937 */
 "設定此視窗…" = "このウインドウを設定…";
 
-/* Sources/Porthole/AppDelegate.swift:932 */
+/* Sources/Porthole/AppDelegate.swift:938 */
 "移除此視窗…" = "このウインドウを削除…";
 
-/* Sources/Porthole/AppDelegate.swift:951 */
+/* Sources/Porthole/AppDelegate.swift:957 */
 "全部暫停：%@ 個視窗" = "すべて一時停止：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:958 */
+/* Sources/Porthole/AppDelegate.swift:964 */
 "全部恢復播放：%@ 個視窗" = "すべて再開：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:970 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "暫時隱藏全部視窗" = "すべてのウインドウを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:970 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "顯示暫時隱藏的視窗" = "一時的に隠したウインドウを表示";
 
-/* Sources/Porthole/AppDelegate.swift:976 */
+/* Sources/Porthole/AppDelegate.swift:982 */
 "暫時隱藏攝影機" = "カメラを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:976 */
+/* Sources/Porthole/AppDelegate.swift:982 */
 "顯示暫時隱藏的攝影機" = "一時的に隠したカメラを表示";
 
-/* Sources/Porthole/AppDelegate.swift:1036 */
+/* Sources/Porthole/AppDelegate.swift:1042 */
 "看不懂的指令：%@" = "解釈できないコマンド：%@";
 
-/* Sources/Porthole/AppDelegate.swift:1048 */
+/* Sources/Porthole/AppDelegate.swift:1054 */
 "指令 %@：沒有叫「%@」的視窗" = "コマンド %@：「%@」という名前のウインドウはありません";
 
-/* Sources/Porthole/AppDelegate.swift:1052 */
+/* Sources/Porthole/AppDelegate.swift:1058 */
 "指令 %@：%@" = "コマンド %@：%@";
 
-/* Sources/Porthole/AppDelegate.swift:1073 */
+/* Sources/Porthole/AppDelegate.swift:1079 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] 画面に表示されていないため拡大しない";
 
-/* Sources/Porthole/AppDelegate.swift:1246 */
+/* Sources/Porthole/AppDelegate.swift:1252 */
 "編輯" = "編集";
 
-/* Sources/Porthole/AppDelegate.swift:1247 */
+/* Sources/Porthole/AppDelegate.swift:1253 */
 "還原" = "取り消す";
 
-/* Sources/Porthole/AppDelegate.swift:1248 */
+/* Sources/Porthole/AppDelegate.swift:1254 */
 "重做" = "やり直す";
 
-/* Sources/Porthole/AppDelegate.swift:1250 */
+/* Sources/Porthole/AppDelegate.swift:1256 */
 "剪下" = "カット";
 
-/* Sources/Porthole/AppDelegate.swift:1251 */
+/* Sources/Porthole/AppDelegate.swift:1257 */
 "拷貝" = "コピー";
 
-/* Sources/Porthole/AppDelegate.swift:1252 */
+/* Sources/Porthole/AppDelegate.swift:1258 */
 "貼上" = "ペースト";
 
-/* Sources/Porthole/AppDelegate.swift:1253 */
+/* Sources/Porthole/AppDelegate.swift:1259 */
 "全選" = "すべてを選択";
 
-/* Sources/Porthole/AppDelegate.swift:1257 */
+/* Sources/Porthole/AppDelegate.swift:1263 */
 "視窗##singular" = "ウインドウ";
 
 /* Sources/Porthole/DebugLog.swift:67 */
@@ -673,12 +676,18 @@
 "[%@] 網頁的行程結束了，重新載入" = "[%@] Webページのプロセスが終了したため、再読み込み";
 
 /* Sources/Porthole/PlayerWindow+Sound.swift:22 */
+"[%@] 放大時有聲音" = "[%@] 拡大中は音声を再生";
+
+/* Sources/Porthole/PlayerWindow+Sound.swift:22 */
+"[%@] 放大時的聲音結束" = "[%@] 拡大中の音声再生を終了";
+
+/* Sources/Porthole/PlayerWindow+Sound.swift:32 */
 "[%@] 要回聲音" = "[%@] サウンドを取り戻す";
 
-/* Sources/Porthole/PlayerWindow+Sound.swift:27 */
+/* Sources/Porthole/PlayerWindow+Sound.swift:42 */
 "[%@] 開了聲音" = "[%@] サウンドをオン";
 
-/* Sources/Porthole/PlayerWindow+Sound.swift:56 */
+/* Sources/Porthole/PlayerWindow+Sound.swift:75 */
 "[%@] 調音量時開了聲音" = "[%@] 音量の変更でサウンドがオンに";
 
 /* Sources/Porthole/PlayerWindow+Status.swift:42 */
@@ -816,31 +825,31 @@
 /* Sources/Porthole/PlayerWindow.swift:20 */
 "網頁##in-sentence" = "Webページ";
 
-/* Sources/Porthole/PlayerWindow.swift:305 */
+/* Sources/Porthole/PlayerWindow.swift:308 */
 "[%@] 不在播放時段（%@），等時段到了再播" = "[%@] 再生時間帯外（%@）、時間帯になるまで待機";
 
-/* Sources/Porthole/PlayerWindow.swift:310 */
+/* Sources/Porthole/PlayerWindow.swift:313 */
 "[%@] 開始時螢幕看不到（%@），等螢幕回來再播" = "[%@] 開始時に画面が見えない（%@）、画面が戻るまで待機";
 
-/* Sources/Porthole/PlayerWindow.swift:409 */
+/* Sources/Porthole/PlayerWindow.swift:412 */
 "讀不到清單檔案" = "リストファイルを読み込めません";
 
-/* Sources/Porthole/PlayerWindow.swift:460 */
+/* Sources/Porthole/PlayerWindow.swift:463 */
 "%@ — 選擇串流" = "%@ — ストリームを選択";
 
-/* Sources/Porthole/PlayerWindow.swift:483 */
+/* Sources/Porthole/PlayerWindow.swift:486 */
 "要開啟「%@」設定的項目嗎？" = "「%@」に設定された項目を開きますか？";
 
-/* Sources/Porthole/PlayerWindow.swift:485 */
+/* Sources/Porthole/PlayerWindow.swift:488 */
 "執行" = "実行";
 
-/* Sources/Porthole/PlayerWindow.swift:489 */
+/* Sources/Porthole/PlayerWindow.swift:492 */
 "[%@] 開啟：使用者取消" = "[%@] 開く：ユーザがキャンセル";
 
-/* Sources/Porthole/PlayerWindow.swift:493 */
+/* Sources/Porthole/PlayerWindow.swift:496 */
 "[%@] 開啟：%@" = "[%@] 開く：%@";
 
-/* Sources/Porthole/PlayerWindow.swift:495 */
+/* Sources/Porthole/PlayerWindow.swift:498 */
 "[%@] 開啟失敗：%@" = "[%@] 開けませんでした：%@";
 
 /* Sources/Porthole/Poster.swift:67 */
@@ -1056,10 +1065,10 @@
 /* Sources/Porthole/Settings.swift:87 */
 "特大" = "特大";
 
-/* Sources/Porthole/Settings.swift:206 */
+/* Sources/Porthole/Settings.swift:209 */
 "攝影機 1" = "カメラ 1";
 
-/* Sources/Porthole/Settings.swift:246 */
+/* Sources/Porthole/Settings.swift:249 */
 "攝影機 %@" = "カメラ %@";
 
 /* Sources/Porthole/SettingsModel+HomeAssistant.swift:22 */
@@ -1677,10 +1686,10 @@
 /* Sources/Porthole/SoundFocus.swift:143 */
 "[%@] 同群組的「%@」在播放，暫停這個" = "[%@] 同じグループの「%@」が再生中なので一時停止";
 
-/* Sources/Porthole/SoundFocus.swift:168 */
+/* Sources/Porthole/SoundFocus.swift:169 */
 "[%@] 讓出聲音給「%@」" = "[%@] サウンドを「%@」に譲る";
 
-/* Sources/Porthole/SoundFocus.swift:170 */
+/* Sources/Porthole/SoundFocus.swift:171 */
 "[%@] 拿到聲音" = "[%@] サウンドを取得";
 
 /* Sources/Porthole/StillImage.swift:119 */

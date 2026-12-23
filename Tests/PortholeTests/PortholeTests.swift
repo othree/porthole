@@ -457,3 +457,11 @@ private let calendar: Calendar = {
     }
     #expect(Set(ids).count == ids.count)
 }
+
+@Test func aWindowShownLargerIsHeardFirst() {
+    let (a, b, c) = (UUID(), UUID(), UUID())
+    #expect(SoundFocus.placingFirst([], in: [a, b]) == [a, b])
+    #expect(SoundFocus.placingFirst([b], in: [a, b, c]) == [b, a, c])
+    // One that never had the sound still comes first.
+    #expect(SoundFocus.placingFirst([c], in: [a, b]) == [c, a, b])
+}

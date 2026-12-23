@@ -54,11 +54,14 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var pendingClick: DispatchWorkItem?
     /// The sound plays while the button is held, whatever the mute setting.
     var listening = false
+    /// Heard because it is shown larger, whatever the saved mute setting; muting it by hand ends this.
+    var heardWhileLarge = false
     /// While the window is shown larger: the frame to go back to.
     var frameBeforeZoom: CGRect? {
         didSet {
             if (oldValue == nil) != (frameBeforeZoom == nil) {
                 Self.enlargedWindows += frameBeforeZoom == nil ? -1 : 1
+                setHeardWhileLarge(frameBeforeZoom != nil && config.unmuteWhenLarge)
             }
         }
     }

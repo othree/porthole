@@ -105,6 +105,8 @@ struct WindowConfig: Codable, Identifiable, Equatable {
     var showInfo = false
     /// Holding the mouse button down on the window shows it this large until the button is let go.
     var holdZoom: HoldZoom = .large
+    /// The window is heard while it is shown larger, even when muted.
+    var unmuteWhenLarge = false
     var cameraDetail: CameraDetail = .auto
     /// How often a picture from the web is fetched again; by default only when there is no copy on this Mac.
     var imageUpdate: ImageRefresh = .never
@@ -155,6 +157,7 @@ struct WindowConfig: Codable, Identifiable, Equatable {
         fillMode = try values.decodeIfPresent(FillMode.self, forKey: .fillMode) ?? .fill
         showInfo = try values.decodeIfPresent(Bool.self, forKey: .showInfo) ?? false
         holdZoom = (try? values.decodeIfPresent(HoldZoom.self, forKey: .holdZoom)) ?? .large
+        unmuteWhenLarge = (try? values.decodeIfPresent(Bool.self, forKey: .unmuteWhenLarge)) ?? false
         cameraDetail = (try? values.decodeIfPresent(CameraDetail.self, forKey: .cameraDetail)) ?? .auto
         imageUpdate = (try? values.decodeIfPresent(ImageRefresh.self, forKey: .imageUpdate)) ?? .never
         slideInterval = (try? values.decodeIfPresent(SlideInterval.self, forKey: .slideInterval)) ?? .tenSeconds

@@ -14,6 +14,16 @@ extension PlayerWindowController {
         player != nil || youtubeMode == .embedded
     }
 
+    /// Gives a window shown larger its sound, or puts back what was there before: its own mute
+    /// setting is not touched, and a window that was heard in its group gets the sound back.
+    func setHeardWhileLarge(_ on: Bool) {
+        guard heardWhileLarge != on else { return }
+        heardWhileLarge = on
+        log(on ? L("[%@] 放大時有聲音", config.name) : L("[%@] 放大時的聲音結束", config.name))
+        SoundFocus.shared.refresh()
+        soundFocusChanged()
+    }
+
     /// Mutes or unmutes. A window that yielded its sound to another takes it back instead.
     /// Returns the new state.
     @discardableResult
@@ -23,6 +33,11 @@ extension PlayerWindowController {
             SoundFocus.shared.take(self)
             return (config.volume, false)
         }
+        // Heard only because it is shown larger: the speaker shows sound, so this silences it.
+        if heardWhileLarge, config.muted {
+            setHeardWhileLarge(false)
+            return (config.volume, true)
+        }
         settings.update(id) { $0.muted.toggle() }
         if !config.muted { log(L("[%@] 開了聲音", config.name)) }
         soundSettingsChanged()
@@ -31,6 +46,7 @@ extension PlayerWindowController {
 
     /// Mutes or unmutes, whatever the speaker shows: a window that yielded its sound is muted too.
     func setMuted(_ muted: Bool) {
+        if muted { setHeardWhileLarge(false) }
         guard config.muted != muted else { return }
         settings.update(id) { $0.muted = muted }
         if !muted { log(L("[%@] 開了聲音", config.name)) }
@@ -42,6 +58,9 @@ extension PlayerWindowController {
     @discardableResult
     func setVolume(_ value: Double) -> (volume: Double, muted: Bool) {
         let wasMuted = config.muted
+        if value < 0.03 { setHeardWhileLarge(false) }
+        // Heard only while shown larger: the volume changes, and it is muted again afterwards.
+        let staysMuted = heardWhileLarge && wasMuted
         // Turning up a window that yielded its sound asks for it back.
         if value >= 0.03, hasYieldedSound { SoundFocus.shared.take(self) }
         settings.update(id, debounced: true) {
@@ -49,13 +68,13 @@ extension PlayerWindowController {
                 $0.muted = true
             } else {
                 $0.volume = min(value, 1)
-                $0.muted = false
+                $0.muted = staysMuted
             }
         }
         // Which way the sound came on, for when it was not meant to.
         if wasMuted, !config.muted { log(L("[%@] 調音量時開了聲音", config.name)) }
         soundSettingsChanged()
-        return (config.volume, config.muted)
+        return (config.volume, isMuted)
     }
 
     /// Brings the system player's sound to the saved volume, or to silence. Coming on or going
@@ -121,7 +140,7 @@ extension PlayerWindowController {
         let config = config
         let muted = isSilent && !listening
         let volume = muted ? 0 : config.volume
-        videoView.volumeControl.update(volume: config.volume, muted: config.muted, yielded: hasYieldedSound)
+        videoView.volumeControl.update(volume: config.volume, muted: isMuted, yielded: hasYieldedSound)
         videoView.setSoundAvailable(hasSound)
         if let player { fadeSound(of: player, silent: muted || firstPlayObservation != nil) }
         guard youtubeMode == .embedded, webView != nil else { return }

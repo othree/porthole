@@ -1848,11 +1848,11 @@ struct SettingsView: View {
             mousePicker(.click, id: id, \.onClick)
             mousePicker(.doubleClick, id: id, \.onDoubleClick)
             mousePicker(.hold, id: id, \.onHold)
-            if model.binding(id, \.onHold).wrappedValue == .zoom {
-                Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
-                    ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
-                }
+            // The window menu and Home Assistant enlarge too, whatever a hold does.
+            Picker(L("放大尺寸"), selection: model.binding(id, \.holdZoom)) {
+                ForEach(HoldZoom.sizes, id: \.self) { Text($0.title).tag($0) }
             }
+            Toggle(L("放大時解除靜音"), isOn: model.binding(id, \.unmuteWhenLarge))
         } footer: {
             footnote(L("長按是按住約 0.3 秒不動。這幾項改了立刻生效。"), more: L("""
             單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。

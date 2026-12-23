@@ -147,7 +147,8 @@ final class SoundFocus {
             let generalOneSound = enabled()
             let next = Self.heard(
                 keyed.map { ($0.window.id, $0.key, $0.window.canBeHeard) },
-                order: order,
+                // A window heard while shown larger comes first, without changing the saved order.
+                order: Self.placingFirst(all.filter(\.heardWhileLarge).map(\.id), in: order),
                 oneSound: { key in
                     guard let key else { return generalOneSound }
                     return groupByID[key]?.oneSound ?? false
@@ -189,6 +190,13 @@ final class SoundFocus {
         return result
     }
 
+    /// The order with these windows ahead of the rest, for as long as they are to be heard first.
+    static func placingFirst(_ ids: [UUID], in order: [UUID]) -> [UUID] {
+        guard !ids.isEmpty else { return order }
+        let first = order.filter(ids.contains) + ids.filter { !order.contains($0) }
+        return first + order.filter { !ids.contains($0) }
+    }
+
     /// The windows to pause, each with the one that plays on in its group: in each group where only
     /// one plays, all but the one played last by hand, or else the first in the settings' order.
     static func toPause(_ windows: [(id: UUID, group: UUID?, playing: Bool)], order: [UUID],
@@ -215,9 +223,12 @@ final class SoundFocus {
 }
 
 extension PlayerWindowController {
+    /// Whether the window is muted now: by the person's choice, unless it is heard while shown larger.
+    var isMuted: Bool { config.muted && !heardWhileLarge }
+
     /// Whether the window's sound is on, by the person's choice, and it is a window that has sound.
     var wantsSound: Bool {
-        !config.muted && (hasSound || isYouTube)
+        !isMuted && (hasSound || isYouTube)
     }
 
     /// Whether the window could be the one heard: its sound is on and it is playing, or would be
@@ -238,7 +249,7 @@ extension PlayerWindowController {
 
     /// Whether nothing is to be heard from the window: muted, or yielded to another.
     var isSilent: Bool {
-        config.muted || hasYieldedSound
+        isMuted || hasYieldedSound
     }
 
     /// The window heard changed: plays aloud or quietly to match, and a window that cannot be seen

@@ -230,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // --sound-log writes who is heard whenever it changes, for testing.
             if TestHooks.flag("--sound-log"), let self {
                 let state = self.settings.windows.compactMap { self.players[$0.id] }.map { player in
-                    let sound = player.config.muted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard(beside: player) == player.id ? "HEARD" : "on"
+                    let sound = player.isMuted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard(beside: player) == player.id ? "HEARD" : "on"
                     return "\(player.config.name)=\(player.userPaused ? "paused" : "playing")/\(sound)"
                 }.joined(separator: " ")
                 if state != self.lastSoundLog { log("(test) " + state); self.lastSoundLog = state }
@@ -909,9 +909,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if player.hasYieldedSound {
                 menu.addItem(ActionItem(L("改聽這個視窗")) { SoundFocus.shared.take(player) })
             }
-            menu.addItem(ActionItem(L("靜音"), checked: window.muted) {
+            menu.addItem(ActionItem(L("靜音"), checked: player.isMuted) {
                 // Muting, not asking for the sound back, whatever the state of the speaker.
-                player.setMuted(!window.muted)
+                player.setMuted(!player.isMuted)
             })
             menu.addItem(.separator())
         }
@@ -927,6 +927,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 settings.update(id) { $0.holdZoom = choice }
             })
         }
+        zoom.submenu?.addItem(.separator())
+        zoom.submenu?.addItem(ActionItem(L("放大時解除靜音"), checked: window.unmuteWhenLarge) { [self] in
+            settings.update(id) { $0.unmuteWhenLarge.toggle() }
+            // Already shown larger: at once.
+            if player.frameBeforeZoom != nil { player.setHeardWhileLarge(player.config.unmuteWhenLarge) }
+        })
         menu.addItem(zoom)
         menu.addItem(ActionItem(L("設定此視窗…")) { [self] in openSettings(selecting: id) })
         menu.addItem(ActionItem(L("移除此視窗…")) { [self] in remove(id) })
@@ -1081,7 +1087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             targets.forEach { $0.reconnect() }
         case .mute:
             // Muting, even a window that yielded its sound, which toggling would ask the sound back for.
-            targets.filter { !$0.config.muted }.forEach { $0.setMuted(true) }
+            targets.filter { !$0.isMuted }.forEach { $0.setMuted(true) }
         case .unmute:
             // Only windows that can make a sound; the others would just silence the one that does.
             // By name, a window that yielded its sound asks for it back, as its speaker would.
@@ -1109,7 +1115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return HomeAssistantWindow(
                 id: config.id, name: config.name, shown: !config.hidden, visible: player.isVisible,
                 enlarged: player.frameBeforeZoom != nil, playing: player.isPlayingForGroup, canPlay: player.isVisible && player.canPause,
-                muted: config.muted, hasSound: player.hasSound || player.isYouTube,
+                muted: player.isMuted, hasSound: player.hasSound || player.isYouTube,
                 volume: Int((config.volume * 100).rounded())
             )
         }
