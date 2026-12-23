@@ -174,103 +174,109 @@
 /* Sources/Porthole/AppDelegate.swift:843 */
 "暫停" = "Pause";
 
-/* Sources/Porthole/AppDelegate.swift:845 */
-"重新連線" = "Reconnect";
-
-/* Sources/Porthole/AppDelegate.swift:846 */
-"[%@] 手動重新連線" = "[%@] Reconnecting by hand";
+/* Sources/Porthole/AppDelegate.swift:848 */
+"還原大小" = "Restore Size";
 
 /* Sources/Porthole/AppDelegate.swift:850 */
+"放大##menu" = "Enlarge";
+
+/* Sources/Porthole/AppDelegate.swift:853 */
+"重新連線" = "Reconnect";
+
+/* Sources/Porthole/AppDelegate.swift:854 */
+"[%@] 手動重新連線" = "[%@] Reconnecting by hand";
+
+/* Sources/Porthole/AppDelegate.swift:858 */
 "選擇串流…" = "Choose Stream…";
 
-/* Sources/Porthole/AppDelegate.swift:851 */
+/* Sources/Porthole/AppDelegate.swift:859 */
 "切換串流" = "Switch Stream";
 
-/* Sources/Porthole/AppDelegate.swift:856 */
+/* Sources/Porthole/AppDelegate.swift:864 */
 "顯示在所有桌面##menu" = "Show on All Desktops";
 
-/* Sources/Porthole/AppDelegate.swift:860 */
+/* Sources/Porthole/AppDelegate.swift:868 */
 "視窗層級##menu" = "Window Level";
 
-/* Sources/Porthole/AppDelegate.swift:870 */
+/* Sources/Porthole/AppDelegate.swift:878 */
 "尺寸" = "Size";
 
-/* Sources/Porthole/AppDelegate.swift:875 */
+/* Sources/Porthole/AppDelegate.swift:883 */
 "%@ × %@（%@ × %@ px）" = "%@ × %@ (%@ × %@ px)";
 
-/* Sources/Porthole/AppDelegate.swift:883 */
+/* Sources/Porthole/AppDelegate.swift:891 */
 "畫面##menu" = "Fill Mode";
 
-/* Sources/Porthole/AppDelegate.swift:902 */
+/* Sources/Porthole/AppDelegate.swift:910 */
 "改聽這個視窗" = "Listen to This Window";
 
-/* Sources/Porthole/AppDelegate.swift:904 */
+/* Sources/Porthole/AppDelegate.swift:912 */
 "靜音" = "Mute";
 
-/* Sources/Porthole/AppDelegate.swift:911 */
+/* Sources/Porthole/AppDelegate.swift:919 */
 "顯示串流資訊##menu" = "Show Stream Details";
 
-/* Sources/Porthole/AppDelegate.swift:915 */
+/* Sources/Porthole/AppDelegate.swift:923 */
 "放大尺寸##menu" = "Enlarge To";
 
-/* Sources/Porthole/AppDelegate.swift:923 */
+/* Sources/Porthole/AppDelegate.swift:931 */
 "設定此視窗…" = "Settings for This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:924 */
+/* Sources/Porthole/AppDelegate.swift:932 */
 "移除此視窗…" = "Remove This Window…";
 
-/* Sources/Porthole/AppDelegate.swift:943 */
+/* Sources/Porthole/AppDelegate.swift:951 */
 "全部暫停：%@ 個視窗" = "Pause all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:950 */
+/* Sources/Porthole/AppDelegate.swift:958 */
 "全部恢復播放：%@ 個視窗" = "Resume all: %@ windows";
 
-/* Sources/Porthole/AppDelegate.swift:962 */
+/* Sources/Porthole/AppDelegate.swift:970 */
 "暫時隱藏全部視窗" = "Put all windows away for now";
 
-/* Sources/Porthole/AppDelegate.swift:962 */
+/* Sources/Porthole/AppDelegate.swift:970 */
 "顯示暫時隱藏的視窗" = "Bringing back windows put away";
 
-/* Sources/Porthole/AppDelegate.swift:968 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "暫時隱藏攝影機" = "Put cameras away for now";
 
-/* Sources/Porthole/AppDelegate.swift:968 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "顯示暫時隱藏的攝影機" = "Bringing back cameras put away";
 
-/* Sources/Porthole/AppDelegate.swift:1028 */
+/* Sources/Porthole/AppDelegate.swift:1036 */
 "看不懂的指令：%@" = "Unknown command: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1040 */
+/* Sources/Porthole/AppDelegate.swift:1048 */
 "指令 %@：沒有叫「%@」的視窗" = "Command %@: no window named “%@”";
 
-/* Sources/Porthole/AppDelegate.swift:1044 */
+/* Sources/Porthole/AppDelegate.swift:1052 */
 "指令 %@：%@" = "Command %@: %@";
 
-/* Sources/Porthole/AppDelegate.swift:1065 */
+/* Sources/Porthole/AppDelegate.swift:1073 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] Not on screen, not enlarging";
 
-/* Sources/Porthole/AppDelegate.swift:1238 */
+/* Sources/Porthole/AppDelegate.swift:1246 */
 "編輯" = "Edit";
 
-/* Sources/Porthole/AppDelegate.swift:1239 */
+/* Sources/Porthole/AppDelegate.swift:1247 */
 "還原" = "Undo";
 
-/* Sources/Porthole/AppDelegate.swift:1240 */
+/* Sources/Porthole/AppDelegate.swift:1248 */
 "重做" = "Redo";
 
-/* Sources/Porthole/AppDelegate.swift:1242 */
+/* Sources/Porthole/AppDelegate.swift:1250 */
 "剪下" = "Cut";
 
-/* Sources/Porthole/AppDelegate.swift:1243 */
+/* Sources/Porthole/AppDelegate.swift:1251 */
 "拷貝" = "Copy";
 
-/* Sources/Porthole/AppDelegate.swift:1244 */
+/* Sources/Porthole/AppDelegate.swift:1252 */
 "貼上" = "Paste";
 
-/* Sources/Porthole/AppDelegate.swift:1245 */
+/* Sources/Porthole/AppDelegate.swift:1253 */
 "全選" = "Select All";
 
-/* Sources/Porthole/AppDelegate.swift:1249 */
+/* Sources/Porthole/AppDelegate.swift:1257 */
 "視窗##singular" = "Window";
 
 /* Sources/Porthole/DebugLog.swift:67 */

@@ -842,6 +842,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if player.isVisible, player.canPause {
             menu.addItem(ActionItem(player.userPaused || player.schedulePaused ? L("播放") : L("暫停")) { player.togglePause() })
         }
+        if player.isVisible {
+            // Stays large until this is chosen again, or the window is clicked.
+            if player.frameBeforeZoom != nil {
+                menu.addItem(ActionItem(L("還原大小")) { player.endZoom() })
+            } else {
+                menu.addItem(ActionItem(L("放大##menu")) { player.zoom(to: player.commandZoom, for: nil) })
+            }
+        }
         menu.addItem(ActionItem(L("重新連線")) {
             log(L("[%@] 手動重新連線", window.name))
             player.reconnect()

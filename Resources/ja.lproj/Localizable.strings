@@ -174,103 +174,109 @@
 /* Sources/Porthole/AppDelegate.swift:843 */
 "暫停" = "一時停止";
 
-/* Sources/Porthole/AppDelegate.swift:845 */
-"重新連線" = "再接続";
-
-/* Sources/Porthole/AppDelegate.swift:846 */
-"[%@] 手動重新連線" = "[%@] 手動で再接続";
+/* Sources/Porthole/AppDelegate.swift:848 */
+"還原大小" = "元のサイズに戻す";
 
 /* Sources/Porthole/AppDelegate.swift:850 */
+"放大##menu" = "拡大";
+
+/* Sources/Porthole/AppDelegate.swift:853 */
+"重新連線" = "再接続";
+
+/* Sources/Porthole/AppDelegate.swift:854 */
+"[%@] 手動重新連線" = "[%@] 手動で再接続";
+
+/* Sources/Porthole/AppDelegate.swift:858 */
 "選擇串流…" = "ストリームを選択…";
 
-/* Sources/Porthole/AppDelegate.swift:851 */
+/* Sources/Porthole/AppDelegate.swift:859 */
 "切換串流" = "ストリームを切り替え";
 
-/* Sources/Porthole/AppDelegate.swift:856 */
+/* Sources/Porthole/AppDelegate.swift:864 */
 "顯示在所有桌面##menu" = "すべてのデスクトップに表示";
 
-/* Sources/Porthole/AppDelegate.swift:860 */
+/* Sources/Porthole/AppDelegate.swift:868 */
 "視窗層級##menu" = "ウインドウのレベル";
 
-/* Sources/Porthole/AppDelegate.swift:870 */
+/* Sources/Porthole/AppDelegate.swift:878 */
 "尺寸" = "サイズ";
 
-/* Sources/Porthole/AppDelegate.swift:875 */
+/* Sources/Porthole/AppDelegate.swift:883 */
 "%@ × %@（%@ × %@ px）" = "%@ × %@（%@ × %@ px）";
 
-/* Sources/Porthole/AppDelegate.swift:883 */
+/* Sources/Porthole/AppDelegate.swift:891 */
 "畫面##menu" = "表示方法";
 
-/* Sources/Porthole/AppDelegate.swift:902 */
+/* Sources/Porthole/AppDelegate.swift:910 */
 "改聽這個視窗" = "このウインドウを聞く";
 
-/* Sources/Porthole/AppDelegate.swift:904 */
+/* Sources/Porthole/AppDelegate.swift:912 */
 "靜音" = "消音";
 
-/* Sources/Porthole/AppDelegate.swift:911 */
+/* Sources/Porthole/AppDelegate.swift:919 */
 "顯示串流資訊##menu" = "ストリーム情報を表示";
 
-/* Sources/Porthole/AppDelegate.swift:915 */
+/* Sources/Porthole/AppDelegate.swift:923 */
 "放大尺寸##menu" = "拡大サイズ";
 
-/* Sources/Porthole/AppDelegate.swift:923 */
+/* Sources/Porthole/AppDelegate.swift:931 */
 "設定此視窗…" = "このウインドウを設定…";
 
-/* Sources/Porthole/AppDelegate.swift:924 */
+/* Sources/Porthole/AppDelegate.swift:932 */
 "移除此視窗…" = "このウインドウを削除…";
 
-/* Sources/Porthole/AppDelegate.swift:943 */
+/* Sources/Porthole/AppDelegate.swift:951 */
 "全部暫停：%@ 個視窗" = "すべて一時停止：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:950 */
+/* Sources/Porthole/AppDelegate.swift:958 */
 "全部恢復播放：%@ 個視窗" = "すべて再開：ウインドウ %@ 個";
 
-/* Sources/Porthole/AppDelegate.swift:962 */
+/* Sources/Porthole/AppDelegate.swift:970 */
 "暫時隱藏全部視窗" = "すべてのウインドウを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:962 */
+/* Sources/Porthole/AppDelegate.swift:970 */
 "顯示暫時隱藏的視窗" = "一時的に隠したウインドウを表示";
 
-/* Sources/Porthole/AppDelegate.swift:968 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "暫時隱藏攝影機" = "カメラを一時的に隠す";
 
-/* Sources/Porthole/AppDelegate.swift:968 */
+/* Sources/Porthole/AppDelegate.swift:976 */
 "顯示暫時隱藏的攝影機" = "一時的に隠したカメラを表示";
 
-/* Sources/Porthole/AppDelegate.swift:1028 */
+/* Sources/Porthole/AppDelegate.swift:1036 */
 "看不懂的指令：%@" = "解釈できないコマンド：%@";
 
-/* Sources/Porthole/AppDelegate.swift:1040 */
+/* Sources/Porthole/AppDelegate.swift:1048 */
 "指令 %@：沒有叫「%@」的視窗" = "コマンド %@：「%@」という名前のウインドウはありません";
 
-/* Sources/Porthole/AppDelegate.swift:1044 */
+/* Sources/Porthole/AppDelegate.swift:1052 */
 "指令 %@：%@" = "コマンド %@：%@";
 
-/* Sources/Porthole/AppDelegate.swift:1065 */
+/* Sources/Porthole/AppDelegate.swift:1073 */
 "[%@] 沒有顯示在畫面上，不放大" = "[%@] 画面に表示されていないため拡大しない";
 
-/* Sources/Porthole/AppDelegate.swift:1238 */
+/* Sources/Porthole/AppDelegate.swift:1246 */
 "編輯" = "編集";
 
-/* Sources/Porthole/AppDelegate.swift:1239 */
+/* Sources/Porthole/AppDelegate.swift:1247 */
 "還原" = "取り消す";
 
-/* Sources/Porthole/AppDelegate.swift:1240 */
+/* Sources/Porthole/AppDelegate.swift:1248 */
 "重做" = "やり直す";
 
-/* Sources/Porthole/AppDelegate.swift:1242 */
+/* Sources/Porthole/AppDelegate.swift:1250 */
 "剪下" = "カット";
 
-/* Sources/Porthole/AppDelegate.swift:1243 */
+/* Sources/Porthole/AppDelegate.swift:1251 */
 "拷貝" = "コピー";
 
-/* Sources/Porthole/AppDelegate.swift:1244 */
+/* Sources/Porthole/AppDelegate.swift:1252 */
 "貼上" = "ペースト";
 
-/* Sources/Porthole/AppDelegate.swift:1245 */
+/* Sources/Porthole/AppDelegate.swift:1253 */
 "全選" = "すべてを選択";
 
-/* Sources/Porthole/AppDelegate.swift:1249 */
+/* Sources/Porthole/AppDelegate.swift:1257 */
 "視窗##singular" = "ウインドウ";
 
 /* Sources/Porthole/DebugLog.swift:67 */
