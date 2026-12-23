@@ -49,6 +49,18 @@ final class YTDLP {
 
     var isManaged: Bool { locate() == managedURL }
 
+    /// The version of the yt-dlp in use, asked from the tool itself, since Homebrew may have
+    /// replaced it. `completion` runs on the main thread, with nil when it cannot be told.
+    func version(completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            var version: String?
+            if let tool = locate(), let output = run(tool, ["--version"], timeout: 30), output.status == 0 {
+                version = output.stdout.split(whereSeparator: \.isNewline).first.map(String.init)
+            }
+            DispatchQueue.main.async { completion(version) }
+        }
+    }
+
     // MARK: - Stream lookup
 
     /// Looks up the stream URL of a YouTube page. `completion` runs on the main thread.

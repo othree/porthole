@@ -142,6 +142,9 @@ final class SettingsModel: ObservableObject {
     /// The saved settings of each window, for the options that take effect at once.
     @Published private(set) var configs: [UUID: WindowConfig] = [:]
     @Published private(set) var ytdlpBusy = false
+    /// Nil until yt-dlp has answered, or when it cannot tell.
+    @Published private(set) var ytdlpVersion: String?
+    @Published private(set) var ytdlpChecked: String?
     // Protect: the account as typed, and the camera picker.
     @Published var protectHost = ProtectClient.shared.account.host
     @Published var protectKey = ProtectClient.shared.account.apiKey
@@ -427,16 +430,26 @@ final class SettingsModel: ObservableObject {
         return YTDLP.shared.isManaged ? L("已安裝（app 自己的副本）") : L("使用系統的 %@", tool.path)
     }
 
+    /// Reads yt-dlp's version and when it was last checked for an update.
+    func refreshYTDLP() {
+        let checked = Preferences.ytdlpLastUpdate
+        ytdlpChecked = checked.timeIntervalSince1970 > 0
+            ? DateFormatter.localizedString(from: checked, dateStyle: .medium, timeStyle: .short) : nil
+        YTDLP.shared.version { [weak self] in self?.ytdlpVersion = $0 }
+    }
+
     func installOrUpdateYTDLP() {
         ytdlpBusy = true
         if ytdlpInstalled {
             YTDLP.shared.update { [weak self] succeeded in
                 self?.ytdlpBusy = false
+                self?.refreshYTDLP()
                 self?.message = succeeded ? L("yt-dlp 已是最新或已更新") : L("yt-dlp 沒有更新，詳細原因請看「除錯訊息」")
             }
         } else {
             YTDLP.shared.install { [weak self] error in
                 self?.ytdlpBusy = false
+                self?.refreshYTDLP()
                 self?.message = error.map { L("yt-dlp 安裝失敗：%@", $0) } ?? L("yt-dlp 已安裝")
             }
         }
@@ -1377,6 +1390,17 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
+            }
+            .onAppear { model.refreshYTDLP() }
+            // The daily update runs in the background, also while this page is open.
+            .onReceive(NotificationCenter.default.publisher(for: YTDLP.didChange)) { _ in model.refreshYTDLP() }
+            if model.ytdlpInstalled {
+                LabeledContent(L("版本")) {
+                    Text(model.ytdlpVersion ?? "—").foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                LabeledContent(L("上次檢查更新")) {
+                    Text(model.ytdlpChecked ?? L("還沒檢查過")).foregroundStyle(.secondary)
+                }
             }
             HStack {
                 Spacer()
