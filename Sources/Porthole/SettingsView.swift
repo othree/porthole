@@ -826,6 +826,23 @@ final class SettingsModel: ObservableObject {
     }
 }
 
+/// The tabs above a page of the settings: the same place, and the same room below, on every page.
+private struct TabBar: ViewModifier {
+    /// The room a grouped form keeps around its contents, for the pages that are not one.
+    static let contentInset: CGFloat = 20
+    let width: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: width)
+            .frame(maxWidth: .infinity)
+            // Below too, so what scrolls does not run up against the tabs.
+            .padding(.vertical, 12)
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
@@ -1039,11 +1056,7 @@ struct SettingsView: View {
                     Text(L("顯示")).tag(SettingsModel.Tab.display)
                     Text(L("滑鼠")).tag(SettingsModel.Tab.mouse)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 260)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+                .modifier(TabBar(width: 260))
 
                 Group {
                     switch model.tab {
@@ -1052,7 +1065,6 @@ struct SettingsView: View {
                     case .mouse: mouse(index: index, id: id)
                     }
                 }
-                .padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .onChange(of: model.items[index].url) { model.urlChanged(for: id) }
@@ -1242,11 +1254,7 @@ struct SettingsView: View {
                 Text(L("連線##tab")).tag(SettingsModel.GeneralTab.connections)
                 Text("App").tag(SettingsModel.GeneralTab.app)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 380)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 12)
+            .modifier(TabBar(width: 380))
 
             Form {
                 switch model.generalTab {
@@ -1545,6 +1553,7 @@ struct SettingsView: View {
             caption(L("名稱和網址要按「儲存並連線」才會生效。"))
                 .padding(.top, 4)
         }
+        .padding(TabBar.contentInset)
         }
         .sheet(isPresented: Binding(
             get: { model.protectPickerFor == id },
@@ -1767,7 +1776,6 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
-            .padding(-16)
         } else {
             Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定顯示方式。"))
                 .foregroundStyle(.secondary)
@@ -1796,11 +1804,13 @@ struct SettingsView: View {
                 if model.configs[id] == nil {
                     Text(L("這個視窗還沒儲存。按「儲存並連線」之後就能設定單擊、雙擊和長按。"))
                         .foregroundStyle(.secondary)
+                        .padding([.horizontal, .top], TabBar.contentInset)
                         .padding(.bottom, 8)
                 } else {
                     mouseActions(id: id)
                 }
                 openSettings(index: index)
+                    .padding([.horizontal, .bottom], TabBar.contentInset)
             }
         }
     }
