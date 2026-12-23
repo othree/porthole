@@ -119,7 +119,7 @@ These work in debug builds only, for testing without clicking (several also work
 | `PORTHOLE_PICK=open\|camera-id` | With `--settings`: opens the Protect camera picker, or picks that camera. |
 | `--picker` | Opens every window's stream picker. |
 | `PORTHOLE_OPEN="5:porthole://pause/all 9:porthole://resume/all"` | Runs `porthole://` commands at those seconds. |
-| `PORTHOLE_MOUSE="5:click 8:double 12:hold"` | Clicks, double-clicks or holds (for 2 s) the first window. |
+| `PORTHOLE_MOUSE="5:click 8:double 12:hold"` | Clicks, double-clicks or holds (for 2 s) the first window. Also `enlarge` (as from its menu), `speaker` (its mute button), and `quiet` or `loud` (its slider). |
 | `PORTHOLE_CLEAR_CACHES=seconds` | Clears the caches after that many seconds. |
 | `--sound-log` | Logs which window is heard, and every window's play and sound state, whenever it changes. |
 | `PORTHOLE_DROP=seconds:menu\|settings:path,path` | Drops files or addresses on the menu bar icon (through a pasteboard) or on the settings window's list of windows after that many seconds. Real drags still need a person. |

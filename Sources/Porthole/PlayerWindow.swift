@@ -56,11 +56,14 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var listening = false
     /// Heard because it is shown larger, whatever the saved mute setting; muting it by hand ends this.
     var heardWhileLarge = false
+    /// Whether the window was muted when it was enlarged, and so is to be muted again afterwards.
+    var mutedWhenEnlarged = false
     /// While the window is shown larger: the frame to go back to.
     var frameBeforeZoom: CGRect? {
         didSet {
             if (oldValue == nil) != (frameBeforeZoom == nil) {
                 Self.enlargedWindows += frameBeforeZoom == nil ? -1 : 1
+                if frameBeforeZoom != nil { mutedWhenEnlarged = config.muted }
                 setHeardWhileLarge(frameBeforeZoom != nil && config.unmuteWhenLarge)
             }
         }

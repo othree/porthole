@@ -231,7 +231,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if TestHooks.flag("--sound-log"), let self {
                 let state = self.settings.windows.compactMap { self.players[$0.id] }.map { player in
                     let sound = player.isMuted ? "muted" : player.hasYieldedSound ? "yielded" : SoundFocus.shared.heard(beside: player) == player.id ? "HEARD" : "on"
-                    return "\(player.config.name)=\(player.userPaused ? "paused" : "playing")/\(sound)"
+                    // What the system player really does, not only what it was told.
+                    let real = player.player.map { $0.isMuted ? "/silent" : String(format: "/%.2f", $0.volume) } ?? ""
+                    return "\(player.config.name)=\(player.userPaused ? "paused" : "playing")/\(sound)\(real)"
                 }.joined(separator: " ")
                 if state != self.lastSoundLog { log("(test) " + state); self.lastSoundLog = state }
             }
@@ -313,6 +315,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
                 guard let player = self?.settings.windows.first.flatMap({ self?.players[$0.id] }) else { return }
                 switch bits[1] {
+                case "enlarge":
+                    player.zoom(to: player.commandZoom, for: nil)
+                case "speaker":
+                    player.toggleMute()
+                case "quiet", "loud":
+                    player.setVolume(bits[1] == "loud" ? 0.04 : 0)
                 case "click":
                     player.dragBegan(); if !player.dragEnded() { player.clicked(count: 1) }
                 case "double":

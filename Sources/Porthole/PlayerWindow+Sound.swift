@@ -24,6 +24,13 @@ extension PlayerWindowController {
         soundFocusChanged()
     }
 
+    /// Whether turning the sound on now is only for as long as the window is shown larger: it was
+    /// muted before, and is to be heard only while large. Muting and unmuting it meanwhile must
+    /// not leave the sound on afterwards.
+    private var unmutesOnlyWhileLarge: Bool {
+        frameBeforeZoom != nil && config.unmuteWhenLarge && mutedWhenEnlarged && config.muted
+    }
+
     /// Mutes or unmutes. A window that yielded its sound to another takes it back instead.
     /// Returns the new state.
     @discardableResult
@@ -38,6 +45,12 @@ extension PlayerWindowController {
             setHeardWhileLarge(false)
             return (config.volume, true)
         }
+        if unmutesOnlyWhileLarge {
+            setHeardWhileLarge(true)
+            return (config.volume, false)
+        }
+        // Being shown larger must not keep a window heard that is being muted.
+        if !config.muted { setHeardWhileLarge(false) }
         settings.update(id) { $0.muted.toggle() }
         if !config.muted { log(L("[%@] 開了聲音", config.name)) }
         soundSettingsChanged()
@@ -47,6 +60,7 @@ extension PlayerWindowController {
     /// Mutes or unmutes, whatever the speaker shows: a window that yielded its sound is muted too.
     func setMuted(_ muted: Bool) {
         if muted { setHeardWhileLarge(false) }
+        if !muted, unmutesOnlyWhileLarge { return setHeardWhileLarge(true) }
         guard config.muted != muted else { return }
         settings.update(id) { $0.muted = muted }
         if !muted { log(L("[%@] 開了聲音", config.name)) }
@@ -58,7 +72,11 @@ extension PlayerWindowController {
     @discardableResult
     func setVolume(_ value: Double) -> (volume: Double, muted: Bool) {
         let wasMuted = config.muted
-        if value < 0.03 { setHeardWhileLarge(false) }
+        if value < 0.03 {
+            setHeardWhileLarge(false)
+        } else if unmutesOnlyWhileLarge {
+            setHeardWhileLarge(true)
+        }
         // Heard only while shown larger: the volume changes, and it is muted again afterwards.
         let staysMuted = heardWhileLarge && wasMuted
         // Turning up a window that yielded its sound asks for it back.
