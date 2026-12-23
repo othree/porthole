@@ -102,7 +102,7 @@ These work in debug builds only, for testing without clicking (several also work
 | --- | --- |
 | `--log-stdout` | Also prints the log to standard output. |
 | `--ignore-screen` | Plays even while the screen is off or locked. |
-| `--settings`, `PORTHOLE_SETTINGS_PAGE=general\|source\|display\|mouse` | Opens the settings on that page. `PORTHOLE_SETTINGS_HEIGHT` sets the window's height. |
+| `--settings`, `PORTHOLE_SETTINGS_PAGE=general\|shortcuts\|connections\|app\|source\|display\|mouse` | Opens the settings on that page. `PORTHOLE_SETTINGS_HEIGHT` sets the window's height. |
 | `PORTHOLE_SNAPSHOT=path.png` | With `--settings`: draws the settings window into a picture. |
 | `PORTHOLE_WINDOW_SNAPSHOT=folder:5,10` | Draws each window into `folder/windowN-5.png` and so on at those seconds. |
 | `PORTHOLE_RECORD=toggleAll\|toggleCameras\|pauseAll` | With `--settings`: starts recording that shortcut. |

@@ -389,7 +389,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
                 let page = TestHooks.value("PORTHOLE_SETTINGS_PAGE") ?? "general"
                 openSettings(selecting: page == "general" ? nil : settings.windows.first?.id)
-                settingsModel?.showGeneral = page == "general"
+                let general = SettingsModel.GeneralTab(rawValue: page)
+                settingsModel?.showGeneral = general != nil
+                if let general { settingsModel?.generalTab = general }
                 settingsModel?.tab = page == "display" ? .display : page == "mouse" ? .mouse : .source
                 if let action = TestHooks.value("PORTHOLE_RECORD").flatMap(HotKeyAction.init) {
                     settingsModel?.startRecording(action)

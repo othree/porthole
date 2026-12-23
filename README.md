@@ -18,7 +18,7 @@ Little video windows for your Mac desktop, shaped like widgets. Each one shows a
 - **Stays out of the way**: starts muted, pauses when hidden, and only one window is heard at a time.
 - **Menu bar app**: no Dock icon.
 
-The interface is in English, Japanese and Traditional Chinese. It follows your Mac's language, or pick one at the top of the General page.
+The interface is in English, Japanese and Traditional Chinese. It follows your Mac's language, or pick one under General › App.
 
 ## Install
 
@@ -49,7 +49,7 @@ To build it yourself instead, see [DEVELOPMENT.md](DEVELOPMENT.md).
 | Several lines | A list, played in turn |
 | Any other `https://` address | The web page |
 
-With a UniFi Protect API key (on the General page), **Add from Protect…** fills in a camera's addresses for you.
+With a UniFi Protect API key (under General › Connections), **Add from Protect…** fills in a camera's addresses for you.
 
 ## Use it
 
@@ -76,11 +76,11 @@ Choose what a click, a double-click and a hold do: pause, sound on or off, next 
 
 Only one window is heard at a time: the one you played or unmuted last. The others go quiet, and get their sound back when it stops. Windows you muted yourself stay muted. Your keyboard's play/pause and next keys control the window you hear.
 
-**Groups** (General page) keep their own rules: in a group, only one window plays (the others pause and stay paused), only one is heard, or both. Pick a window's group on its Display page, where **New Group…** makes one on the spot, or drag it between groups in the settings sidebar.
+**Groups** (General › Windows) keep their own rules: in a group, only one window plays (the others pause and stay paused), only one is heard, or both. Pick a window's group on its Display page, where **New Group…** makes one on the spot, or drag it between groups in the settings sidebar.
 
 ### General
 
-<img src="docs/settings-general.png" width="560" alt="The General page: language and window options">
+<img src="docs/settings-general.png" width="560" alt="The General page: tabs for windows, shortcuts, connections and the app">
 
 | Default shortcut | Action |
 | --- | --- |
@@ -88,12 +88,12 @@ Only one window is heard at a time: the one you played or unmuted last. The othe
 | ⌃⌥⌘C | Put camera windows away, say before sharing your screen |
 | ⌃⌥⌘P | Pause all, or resume |
 
-Further down: the UniFi Protect connection, opening at login, **Clear Caches** and **Uninstall Porthole…**.
+**Shortcuts** changes these keys. **Connections** has UniFi Protect, Home Assistant and yt-dlp; **App** has the language, opening at login, **Clear Caches** and **Uninstall Porthole…**.
 
 ## Control it from Home Assistant
 
 1. In Home Assistant, install the **Mosquitto broker** add-on, set up the **MQTT** integration, and add a user for Porthole.
-2. On Porthole's General page, turn on **Let Home Assistant control the windows**, enter Home Assistant's address and that user, and click **Save and Connect**.
+2. In Porthole, under General › Connections, turn on **Let Home Assistant control the windows**, enter Home Assistant's address and that user, and click **Save and Connect**.
 
 A Porthole device appears by itself, with switches for each window's visibility, playback, mute and enlarging, its volume, and a button to reconnect. An enlarged window goes back when you turn the switch off or click the window. Use them on dashboards and in automations, say to enlarge the front door when the bell rings. Turning the setting off removes the device.
 
@@ -129,7 +129,7 @@ Use `all` as the name for every window. These cannot change addresses or setting
 - You cannot click inside web or YouTube pages: the whole window is for dragging.
 - Screen sharing still shows camera windows. Press ⌃⌥⌘C first.
 - If YouTube stops playing, yt-dlp may need an update: menu › **Update yt-dlp**.
-- To remove Porthole and everything it keeps, use **Uninstall Porthole…** on the General page. Dragging it to the Trash leaves its files behind.
+- To remove Porthole and everything it keeps, use **Uninstall Porthole…** under General › App. Dragging it to the Trash leaves its files behind.
 - When something goes wrong, the menu's **Debug Log** shows what each window is doing. If Porthole quit unexpectedly, the menu offers the crash report the next time.
 
 ## License
