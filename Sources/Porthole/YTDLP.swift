@@ -247,13 +247,7 @@ final class YTDLP {
         let resolved = tool.resolvingSymlinksInPath().path
 
         if tool == managedURL {
-            // The standalone build replaces itself.
-            guard let output = run(tool, ["--update"], timeout: 180) else {
-                log(L("yt-dlp：更新逾時"))
-                return false
-            }
-            log(L("yt-dlp：%@", output.stdout.split(separator: "\n").last.map(String.init) ?? L("更新結束，代碼 %@", output.status)))
-            return updateEnded(output.status)
+            return updateManaged()
         }
         if resolved.contains("/Cellar/") {
             // Installed with Homebrew, which is the only thing allowed to replace it.
@@ -272,6 +266,33 @@ final class YTDLP {
         }
         log(L("yt-dlp：%@ 不是由本 app 或 Homebrew 安裝的，無法自動更新", tool.path))
         return false
+    }
+
+    /// Updates this app's own copy the way it was installed: the old one stays in use until the
+    /// new one is there, checked and working. Call on `queue`, holding `updateLock`.
+    private func updateManaged() -> Bool {
+        guard let latest = latestTag() else {
+            log(L("yt-dlp：查不到最新版本，沒有更新"))
+            return false
+        }
+        let current = run(managedURL, ["--version"], timeout: 60).flatMap { $0.status == 0 ? $0.stdout : nil }?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let current, Self.isCurrent(current, latest: latest) {
+            log(L("yt-dlp：%@ 已經是最新版", current))
+            return updateEnded(0)
+        }
+        do {
+            try download(tag: latest)
+            return true
+        } catch {
+            log(L("yt-dlp：更新失敗，繼續用原本的版本：%@", error.localizedDescription))
+            return false
+        }
+    }
+
+    /// Whether a version, such as "2026.12.12", is the latest release or something newer.
+    static func isCurrent(_ version: String, latest: String) -> Bool {
+        version.compare(latest, options: .numeric) != .orderedAscending
     }
 
     private func updateEnded(_ status: Int32) -> Bool {
@@ -312,101 +333,100 @@ final class YTDLP {
         guard !busy else {
             return DispatchQueue.main.async { completion(L("yt-dlp 正在安裝中")) }
         }
-        log(L("yt-dlp：從 GitHub 下載官方版本"))
-        let finish: (String?) -> Void = { [self] message in
-            stateLock.lock()
-            installing = false
-            stateLock.unlock()
-            if let message {
-                log(L("yt-dlp：安裝失敗：%@", message))
+        queue.async { [self] in
+            var message: String?
+            do {
+                // Not while an update is doing the same.
+                try updateLock.withLock { try download(tag: latestTag()) }
+                Preferences.ytdlpLastUpdate = Date()
+            } catch {
+                message = error.localizedDescription
+                log(L("yt-dlp：安裝失敗：%@", error.localizedDescription))
             }
-            DispatchQueue.main.async {
+            stateLock.withLock { installing = false }
+            DispatchQueue.main.async { [message] in
                 if message == nil {
                     NotificationCenter.default.post(name: Self.didChange, object: nil)
                 }
                 completion(message)
             }
         }
-        // Ask which release is the latest first, and take both the checksums and the tool
-        // from that one. Asking for "latest" twice could straddle a new release, and the
-        // checksum would then be for a different file.
-        latestTag { [self] tag in
-            let base = tag.map { Self.releases.appendingPathComponent("download").appendingPathComponent($0) }
-                ?? Self.releases.appendingPathComponent("latest/download")
-            fetch(base.appendingPathComponent("SHA2-256SUMS")) { [self] sums, problem in
-                guard let sums, let text = try? String(contentsOf: sums, encoding: .utf8),
-                      let expected = Self.checksum(for: Self.assetName, in: text) else {
-                    return finish(problem ?? L("讀不到官方的校驗碼，沒有安裝"))
-                }
-                fetch(base.appendingPathComponent(Self.assetName)) { [self] file, problem in
-                    guard let file else { return finish(problem) }
-                    do {
-                        let actual = try Self.sha256(of: file)
-                        guard actual == expected else {
-                            try? FileManager.default.removeItem(at: file)
-                            return finish(L("下載的檔案和官方校驗碼不符，沒有安裝"))
-                        }
-                        // The download goes away when this returns, so it is moved first. Putting it
-                        // in place may have to wait for an update, which must not hold up every
-                        // other download of the app.
-                        let staged = try stage(file)
-                        queue.async { [self] in
-                            do {
-                                try place(staged)
-                                Preferences.ytdlpLastUpdate = Date()
-                                log(L("yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@", tag ?? L("最新版"), actual.prefix(12), managedURL.path))
-                                finish(nil)
-                            } catch {
-                                finish(error.localizedDescription)
-                            }
-                        }
-                    } catch {
-                        finish(error.localizedDescription)
-                    }
-                }
-            }
-        }
     }
 
-    /// Moves a verified download next to where the tool lives.
-    private func stage(_ file: URL) throws -> URL {
+    private struct DownloadError: LocalizedError {
+        var errorDescription: String?
+    }
+
+    /// Downloads a release, checks it, tries it, and only then puts it where the tool lives, in
+    /// one step: a lookup at that moment runs either the old tool or the new one, never a missing
+    /// or half-written file. Call on `queue`, holding `updateLock`.
+    ///
+    /// The checksums and the tool are taken from the same tag. Asking for "latest" twice could
+    /// straddle a new release, and the checksum would then be for a different file.
+    private func download(tag: String?) throws {
+        log(L("yt-dlp：從 GitHub 下載官方版本"))
         let manager = FileManager.default
         let folder = managedURL.deletingLastPathComponent()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Left behind if the app quit in the middle of an earlier one.
+        for name in (try? manager.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(Self.stagedPrefix) {
+            try? manager.removeItem(at: folder.appendingPathComponent(name))
+        }
         // Staged in the same folder, so the final step is a rename on one volume.
-        let staged = folder.appendingPathComponent(".yt-dlp.\(UUID().uuidString)")
-        try manager.moveItem(at: file, to: staged)
-        return staged
+        let staged = folder.appendingPathComponent(Self.stagedPrefix + UUID().uuidString)
+        let sums = folder.appendingPathComponent(Self.stagedPrefix + UUID().uuidString)
+        defer {
+            try? manager.removeItem(at: staged)
+            try? manager.removeItem(at: sums)
+        }
+
+        let base = tag.map { Self.releases.appendingPathComponent("download").appendingPathComponent($0) }
+            ?? Self.releases.appendingPathComponent("latest/download")
+        try fetch(base.appendingPathComponent("SHA2-256SUMS"), to: sums)
+        guard let text = try? String(contentsOf: sums, encoding: .utf8),
+              let expected = Self.checksum(for: Self.assetName, in: text) else {
+            throw DownloadError(errorDescription: L("讀不到官方的校驗碼，沒有安裝"))
+        }
+        try fetch(base.appendingPathComponent(Self.assetName), to: staged)
+        let actual = try Self.sha256(of: staged)
+        guard actual == expected else {
+            throw DownloadError(errorDescription: L("下載的檔案和官方校驗碼不符，沒有安裝"))
+        }
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
+        // The right file may still not run here, on a macOS it no longer supports.
+        guard run(staged, ["--version"], timeout: 120)?.status == 0 else {
+            throw DownloadError(errorDescription: L("下載的版本在這台 Mac 上無法執行，沒有安裝"))
+        }
+        guard rename(staged.path, managedURL.path) == 0 else {
+            throw DownloadError(errorDescription: String(cString: strerror(errno)))
+        }
+        stateLock.withLock { updates += 1 }
+        log(L("yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@", tag ?? L("最新版"), actual.prefix(12), managedURL.path))
     }
 
-    /// Puts a staged download where the tool lives, in one step: a lookup running at that
-    /// moment sees either the old tool or the new one, never a missing or half-written file.
-    private func place(_ staged: URL) throws {
-        let manager = FileManager.default
-        do {
-            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
-            // Not while an update is rewriting the same file.
-            updateLock.lock()
-            defer { updateLock.unlock() }
-            if manager.fileExists(atPath: managedURL.path) {
-                _ = try manager.replaceItemAt(managedURL, withItemAt: staged)
-            } else {
-                try manager.moveItem(at: staged, to: managedURL)
-            }
-        } catch {
-            try? manager.removeItem(at: staged)
-            throw error
-        }
-    }
+    private static let stagedPrefix = ".yt-dlp."
+
+    /// For the downloads, which are waited for: one that only trickles in is given up.
+    private static let downloads: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 300
+        return URLSession(configuration: configuration)
+    }()
 
     /// The tag of the latest release, read from where GitHub sends a request for "latest".
-    /// Nil when it cannot be told.
-    private func latestTag(completion: @escaping (String?) -> Void) {
+    /// Nil when it cannot be told. Waits for the answer: call on `queue`.
+    private func latestTag() -> String? {
         var request = URLRequest(url: Self.releases.appendingPathComponent("latest"))
         request.httpMethod = "HEAD"
-        URLSession.shared.dataTask(with: request) { _, response, _ in
-            completion(response?.url.flatMap(Self.tag(inReleasePage:)))
+        var tag: String?
+        let done = DispatchSemaphore(value: 0)
+        Self.downloads.dataTask(with: request) { _, response, _ in
+            tag = response?.url.flatMap(Self.tag(inReleasePage:))
+            done.signal()
         }.resume()
+        done.wait()
+        return tag
     }
 
     /// "…/releases/tag/2026.12.12" → "2026.12.12".
@@ -418,17 +438,26 @@ final class YTDLP {
         return tag
     }
 
-    /// Downloads to a temporary file that lasts until `completion` returns.
-    private func fetch(_ url: URL, completion: @escaping (URL?, String?) -> Void) {
-        URLSession.shared.downloadTask(with: url) { file, response, error in
+    /// Downloads to a file, and waits for it: call on `queue`.
+    private func fetch(_ url: URL, to destination: URL) throws {
+        var problem: Error?
+        let done = DispatchSemaphore(value: 0)
+        Self.downloads.downloadTask(with: url) { file, response, error in
+            defer { done.signal() }
             if let error {
-                completion(nil, error.localizedDescription)
-            } else if (response as? HTTPURLResponse)?.statusCode != 200 {
-                completion(nil, L("下載失敗（HTTP %@）", (response as? HTTPURLResponse)?.statusCode ?? 0))
-            } else {
-                completion(file, nil)
+                problem = error
+                return
             }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200, let file else {
+                problem = DownloadError(errorDescription: L("下載失敗（HTTP %@）", status))
+                return
+            }
+            // The download goes away when this returns.
+            do { try FileManager.default.moveItem(at: file, to: destination) } catch { problem = error }
         }.resume()
+        done.wait()
+        if let problem { throw problem }
     }
 
     /// The checksum listed for a file in a `SHA2-256SUMS` text: lines of "<hex>  <name>".

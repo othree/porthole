@@ -484,3 +484,11 @@ private let calendar: Calendar = {
     // One that never had the sound still comes first.
     #expect(SoundFocus.placingFirst([c], in: [a, b]) == [c, a, b])
 }
+
+@Test func ytdlpVersionsAreComparedByNumber() {
+    #expect(YTDLP.isCurrent("2026.12.12", latest: "2026.12.12"))
+    #expect(!YTDLP.isCurrent("2026.9.30", latest: "2026.12.12"))
+    #expect(!YTDLP.isCurrent("2026.12.12", latest: "2026.12.12.1"))
+    // A nightly build newer than the release is left alone.
+    #expect(YTDLP.isCurrent("2026.12.20.232815", latest: "2026.12.12"))
+}

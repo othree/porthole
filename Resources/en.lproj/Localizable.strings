@@ -1854,52 +1854,55 @@
 /* Sources/Porthole/YTDLP.swift:163 */
 "結束代碼 %@" = "exit code %@";
 
-/* Sources/Porthole/YTDLP.swift:252 */
-"yt-dlp：更新逾時" = "yt-dlp: update timed out";
-
-/* Sources/Porthole/YTDLP.swift:255 */
-"yt-dlp：%@" = "yt-dlp: %@";
-
-/* Sources/Porthole/YTDLP.swift:255 */
-"更新結束，代碼 %@" = "update finished, code %@";
-
-/* Sources/Porthole/YTDLP.swift:262 */
+/* Sources/Porthole/YTDLP.swift:256 */
 "yt-dlp：是 Homebrew 安裝的，但找不到 brew，無法自動更新" = "yt-dlp: installed with Homebrew, but brew was not found. Cannot update automatically";
 
-/* Sources/Porthole/YTDLP.swift:265 */
+/* Sources/Porthole/YTDLP.swift:259 */
 "yt-dlp：執行 brew upgrade yt-dlp" = "yt-dlp: running brew upgrade yt-dlp";
 
-/* Sources/Porthole/YTDLP.swift:267 */
+/* Sources/Porthole/YTDLP.swift:261 */
 "yt-dlp：brew 更新逾時" = "yt-dlp: brew upgrade timed out";
 
-/* Sources/Porthole/YTDLP.swift:270 */
+/* Sources/Porthole/YTDLP.swift:264 */
 "yt-dlp：brew upgrade 結束，代碼 %@" = "yt-dlp: brew upgrade finished, code %@";
 
-/* Sources/Porthole/YTDLP.swift:273 */
+/* Sources/Porthole/YTDLP.swift:267 */
 "yt-dlp：%@ 不是由本 app 或 Homebrew 安裝的，無法自動更新" = "yt-dlp: %@ was not installed by this app or Homebrew. Cannot update automatically";
 
-/* Sources/Porthole/YTDLP.swift:306 */
+/* Sources/Porthole/YTDLP.swift:275 */
+"yt-dlp：查不到最新版本，沒有更新" = "yt-dlp: could not find the latest version, not updated";
+
+/* Sources/Porthole/YTDLP.swift:281 */
+"yt-dlp：%@ 已經是最新版" = "yt-dlp: %@ is the latest version";
+
+/* Sources/Porthole/YTDLP.swift:288 */
+"yt-dlp：更新失敗，繼續用原本的版本：%@" = "yt-dlp: the update failed, keeping the current version: %@";
+
+/* Sources/Porthole/YTDLP.swift:334 */
 "yt-dlp 正在安裝中" = "yt-dlp is being installed";
 
-/* Sources/Porthole/YTDLP.swift:308 */
-"yt-dlp：從 GitHub 下載官方版本" = "yt-dlp: downloading the official build from GitHub";
-
-/* Sources/Porthole/YTDLP.swift:314 */
+/* Sources/Porthole/YTDLP.swift:344 */
 "yt-dlp：安裝失敗：%@" = "yt-dlp: install failed: %@";
 
-/* Sources/Porthole/YTDLP.swift:332 */
+/* Sources/Porthole/YTDLP.swift:367 */
+"yt-dlp：從 GitHub 下載官方版本" = "yt-dlp: downloading the official build from GitHub";
+
+/* Sources/Porthole/YTDLP.swift:388 */
 "讀不到官方的校驗碼，沒有安裝" = "Could not read the official checksum. Not installed";
 
-/* Sources/Porthole/YTDLP.swift:340 */
+/* Sources/Porthole/YTDLP.swift:393 */
 "下載的檔案和官方校驗碼不符，沒有安裝" = "The download does not match the official checksum. Not installed";
 
-/* Sources/Porthole/YTDLP.swift:350 */
+/* Sources/Porthole/YTDLP.swift:398 */
+"下載的版本在這台 Mac 上無法執行，沒有安裝" = "The downloaded version does not run on this Mac, so it was not installed";
+
+/* Sources/Porthole/YTDLP.swift:404 */
 "yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@" = "yt-dlp: %@ checksum matches (SHA-256 %@…), installed in %@";
 
-/* Sources/Porthole/YTDLP.swift:350 */
+/* Sources/Porthole/YTDLP.swift:404 */
 "最新版" = "latest";
 
-/* Sources/Porthole/YTDLP.swift:420 */
+/* Sources/Porthole/YTDLP.swift:453 */
 "下載失敗（HTTP %@）" = "Download failed (HTTP %@)";
 
 /* Sources/RTSPKit/RTPVideoPipeline.swift:15 */
