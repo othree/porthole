@@ -12,13 +12,14 @@ struct DoubleClickAction: Codable, Equatable {
     /// Ask before running. Optional so that settings saved before this existed still load.
     var confirm: Bool?
 
-    /// What the action will do, for the confirmation question.
-    var explanation: String {
+    /// The confirmation, in one line: the address or file, or the app when there is none.
+    var question: String {
         let text = argument.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch (appName, text.isEmpty) {
-        case (let app?, true): return L("開啟 %@", app)
-        case (let app?, false): return L("用 %@ 開啟：\n%@", app, text)
-        case (nil, _): return L("開啟：\n%@", text)
+        switch (Self.interpret(argument), appName) {
+        case (.none, let app): return L("要開啟 %@ 嗎？", app ?? "")
+        case (.arguments, let app?): return L("要開啟 %@ 嗎？", "\(app) \(text)")
+        // Only an endless address is shortened, keeping where it goes and how it ends.
+        default: return L("要開啟 %@ 嗎？", text.count > 120 ? "\(text.prefix(80))…\(text.suffix(30))" : text)
         }
     }
 

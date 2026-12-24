@@ -301,63 +301,60 @@
 "在 Finder 顯示存下來的記錄，包括上次結束前的" = "保存されたログを Finder で表示します（前回終了前のものを含む）";
 
 /* Sources/Porthole/DoubleClickAction.swift:19 */
-"開啟 %@" = "%@ を開く";
+"要開啟 %@ 嗎？" = "%@ を開きますか？";
 
-/* Sources/Porthole/DoubleClickAction.swift:20 */
-"用 %@ 開啟：\n%@" = "%@ で開く：\n%@";
-
-/* Sources/Porthole/DoubleClickAction.swift:21 */
-"開啟：\n%@" = "開く：\n%@";
-
-/* Sources/Porthole/DoubleClickAction.swift:39 */
+/* Sources/Porthole/DoubleClickAction.swift:40 */
 "預設 app" = "デフォルトの App";
 
-/* Sources/Porthole/DoubleClickAction.swift:39 */
+/* Sources/Porthole/DoubleClickAction.swift:40 */
 "（指定 profile）" = "（プロファイル指定）";
 
 /* Sources/Porthole/DoubleClickAction.swift:42 */
-"用 %@ 開啟網址或檔案" = "%@ で URL またはファイルを開く";
+"開啟 %@" = "%@ を開く";
 
 /* Sources/Porthole/DoubleClickAction.swift:43 */
+"用 %@ 開啟網址或檔案" = "%@ で URL またはファイルを開く";
+
+/* Sources/Porthole/DoubleClickAction.swift:44 */
 "啟動 %@，帶 %@ 個參數" = "%@ を引数 %@ 個で起動";
 
-/* Sources/Porthole/DoubleClickAction.swift:148 */
+/* Sources/Porthole/DoubleClickAction.swift:149 */
 "這段文字不是網址也不是檔案，需要先選擇一個 app" = "このテキストは URL でもファイルでもありません。先に App を選択してください";
 
-/* Sources/Porthole/DoubleClickAction.swift:178 */
+/* Sources/Porthole/DoubleClickAction.swift:179 */
 "開啟：%.2f 秒交給 %@" = "開く：%1$.2f 秒で %2$@ に渡しました";
 
-/* Sources/Porthole/DoubleClickAction.swift:178 */
+/* Sources/Porthole/DoubleClickAction.swift:179 */
 "瀏覽器" = "ブラウザ";
 
-/* Sources/Porthole/DoubleClickAction.swift:180 */
+/* Sources/Porthole/DoubleClickAction.swift:181 */
 "瀏覽器沒有接手（結束碼 %@）" = "ブラウザが引き継ぎませんでした（終了コード %@）";
 
-/* Sources/Porthole/DoubleClickAction.swift:193 */
+/* Sources/Porthole/DoubleClickAction.swift:194 */
 "瀏覽器 15 秒沒有接手" = "ブラウザが 15 秒以内に引き継ぎませんでした";
 
-/* Sources/Porthole/DoubleClickAction.swift:264 */
+/* Sources/Porthole/DoubleClickAction.swift:265 */
 "這個瀏覽器的設定檔裡找不到 profile 清單。" = "このブラウザの設定ファイルにプロファイルのリストが見つかりません。";
 
-/* Sources/Porthole/DoubleClickAction.swift:275 */
+/* Sources/Porthole/DoubleClickAction.swift:276 */
 "讀不到 %@：%@" = "%@ を読み込めません：%@";
 
-/* Sources/Porthole/DoubleClickAction.swift:277 */
+/* Sources/Porthole/DoubleClickAction.swift:278 */
 "macOS 不讓 app 直接讀其他 app 的資料，所以還沒有這個瀏覽器的 profile 清單。" = "macOS では App がほかの App のデータを直接読み込めないため、このブラウザのプロファイルのリストはまだありません。";
 
-/* Sources/Porthole/DoubleClickAction.swift:285 */
+/* Sources/Porthole/DoubleClickAction.swift:286 */
 "這個 app 不是支援的瀏覽器" = "この App は対応しているブラウザではありません";
 
-/* Sources/Porthole/DoubleClickAction.swift:293 */
+/* Sources/Porthole/DoubleClickAction.swift:294 */
 "選擇「%@」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。" = "「%@」ファイルを選択すると、Porthole がプロファイルのリストを読み込みます。読み込むのはこのファイル内のプロファイル名だけです。";
 
-/* Sources/Porthole/DoubleClickAction.swift:294 */
+/* Sources/Porthole/DoubleClickAction.swift:295 */
 "讀取" = "読み込む";
 
-/* Sources/Porthole/DoubleClickAction.swift:301 */
+/* Sources/Porthole/DoubleClickAction.swift:302 */
 "這個檔案裡沒有 profile 清單" = "このファイルにはプロファイルのリストがありません";
 
-/* Sources/Porthole/DoubleClickAction.swift:305 */
+/* Sources/Porthole/DoubleClickAction.swift:306 */
 "還是讀不到：%@" = "やはり読み込めません：%@";
 
 /* Sources/Porthole/HomeAssistant.swift:129 */
@@ -840,19 +837,16 @@
 /* Sources/Porthole/PlayerWindow.swift:477 */
 "%@ — 選擇串流" = "%@ — ストリームを選択";
 
-/* Sources/Porthole/PlayerWindow.swift:500 */
-"要開啟「%@」設定的項目嗎？" = "「%@」に設定された項目を開きますか？";
+/* Sources/Porthole/PlayerWindow.swift:501 */
+"開啟##button" = "開く";
 
-/* Sources/Porthole/PlayerWindow.swift:502 */
-"執行" = "実行";
-
-/* Sources/Porthole/PlayerWindow.swift:506 */
+/* Sources/Porthole/PlayerWindow.swift:505 */
 "[%@] 開啟：使用者取消" = "[%@] 開く：ユーザがキャンセル";
 
-/* Sources/Porthole/PlayerWindow.swift:510 */
+/* Sources/Porthole/PlayerWindow.swift:509 */
 "[%@] 開啟：%@" = "[%@] 開く：%@";
 
-/* Sources/Porthole/PlayerWindow.swift:512 */
+/* Sources/Porthole/PlayerWindow.swift:511 */
 "[%@] 開啟失敗：%@" = "[%@] 開けませんでした：%@";
 
 /* Sources/Porthole/Poster.swift:67 */

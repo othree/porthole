@@ -497,9 +497,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         guard !action.isEmpty else { return }
         if action.confirm == true {
             let alert = NSAlert()
-            alert.messageText = L("要開啟「%@」設定的項目嗎？", config.name)
-            alert.informativeText = action.explanation
-            alert.addButton(withTitle: L("執行"))
+            alert.messageText = action.question
+            alert.addButton(withTitle: L("開啟##button"))
             alert.addButton(withTitle: L("取消"))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertFirstButtonReturn else {

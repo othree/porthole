@@ -301,63 +301,60 @@
 "在 Finder 顯示存下來的記錄，包括上次結束前的" = "Show the saved logs in Finder, including the one from before the last quit";
 
 /* Sources/Porthole/DoubleClickAction.swift:19 */
-"開啟 %@" = "Open %@";
+"要開啟 %@ 嗎？" = "Open %@?";
 
-/* Sources/Porthole/DoubleClickAction.swift:20 */
-"用 %@ 開啟：\n%@" = "Open with %@:\n%@";
-
-/* Sources/Porthole/DoubleClickAction.swift:21 */
-"開啟：\n%@" = "Open:\n%@";
-
-/* Sources/Porthole/DoubleClickAction.swift:39 */
+/* Sources/Porthole/DoubleClickAction.swift:40 */
 "預設 app" = "default app";
 
-/* Sources/Porthole/DoubleClickAction.swift:39 */
+/* Sources/Porthole/DoubleClickAction.swift:40 */
 "（指定 profile）" = " (chosen profile)";
 
 /* Sources/Porthole/DoubleClickAction.swift:42 */
-"用 %@ 開啟網址或檔案" = "Open address or file with %@";
+"開啟 %@" = "Open %@";
 
 /* Sources/Porthole/DoubleClickAction.swift:43 */
+"用 %@ 開啟網址或檔案" = "Open address or file with %@";
+
+/* Sources/Porthole/DoubleClickAction.swift:44 */
 "啟動 %@，帶 %@ 個參數" = "Open %@ with %@ arguments";
 
-/* Sources/Porthole/DoubleClickAction.swift:148 */
+/* Sources/Porthole/DoubleClickAction.swift:149 */
 "這段文字不是網址也不是檔案，需要先選擇一個 app" = "This text is neither an address nor a file. Choose an app first";
 
-/* Sources/Porthole/DoubleClickAction.swift:178 */
+/* Sources/Porthole/DoubleClickAction.swift:179 */
 "開啟：%.2f 秒交給 %@" = "Open: handed to %2$@ in %1$.2f s";
 
-/* Sources/Porthole/DoubleClickAction.swift:178 */
+/* Sources/Porthole/DoubleClickAction.swift:179 */
 "瀏覽器" = "the browser";
 
-/* Sources/Porthole/DoubleClickAction.swift:180 */
+/* Sources/Porthole/DoubleClickAction.swift:181 */
 "瀏覽器沒有接手（結束碼 %@）" = "The browser did not take over (exit code %@)";
 
-/* Sources/Porthole/DoubleClickAction.swift:193 */
+/* Sources/Porthole/DoubleClickAction.swift:194 */
 "瀏覽器 15 秒沒有接手" = "The browser did not take over within 15 seconds";
 
-/* Sources/Porthole/DoubleClickAction.swift:264 */
+/* Sources/Porthole/DoubleClickAction.swift:265 */
 "這個瀏覽器的設定檔裡找不到 profile 清單。" = "No profile list was found in this browser's settings.";
 
-/* Sources/Porthole/DoubleClickAction.swift:275 */
+/* Sources/Porthole/DoubleClickAction.swift:276 */
 "讀不到 %@：%@" = "Cannot read %@: %@";
 
-/* Sources/Porthole/DoubleClickAction.swift:277 */
+/* Sources/Porthole/DoubleClickAction.swift:278 */
 "macOS 不讓 app 直接讀其他 app 的資料，所以還沒有這個瀏覽器的 profile 清單。" = "macOS does not let apps read other apps' data, so there is no profile list for this browser yet.";
 
-/* Sources/Porthole/DoubleClickAction.swift:285 */
+/* Sources/Porthole/DoubleClickAction.swift:286 */
 "這個 app 不是支援的瀏覽器" = "This app is not a supported browser";
 
-/* Sources/Porthole/DoubleClickAction.swift:293 */
+/* Sources/Porthole/DoubleClickAction.swift:294 */
 "選擇「%@」檔案，讓 Porthole 讀取 profile 清單。只會讀這一個檔案裡的 profile 名稱。" = "Choose the “%@” file so Porthole can read the profile list. Only the profile names in this one file are read.";
 
-/* Sources/Porthole/DoubleClickAction.swift:294 */
+/* Sources/Porthole/DoubleClickAction.swift:295 */
 "讀取" = "Read";
 
-/* Sources/Porthole/DoubleClickAction.swift:301 */
+/* Sources/Porthole/DoubleClickAction.swift:302 */
 "這個檔案裡沒有 profile 清單" = "This file has no profile list";
 
-/* Sources/Porthole/DoubleClickAction.swift:305 */
+/* Sources/Porthole/DoubleClickAction.swift:306 */
 "還是讀不到：%@" = "Still cannot read it: %@";
 
 /* Sources/Porthole/HomeAssistant.swift:129 */
@@ -840,19 +837,16 @@
 /* Sources/Porthole/PlayerWindow.swift:477 */
 "%@ — 選擇串流" = "%@ — Choose Stream";
 
-/* Sources/Porthole/PlayerWindow.swift:500 */
-"要開啟「%@」設定的項目嗎？" = "Open what “%@” is set to open?";
+/* Sources/Porthole/PlayerWindow.swift:501 */
+"開啟##button" = "Open";
 
-/* Sources/Porthole/PlayerWindow.swift:502 */
-"執行" = "Open";
-
-/* Sources/Porthole/PlayerWindow.swift:506 */
+/* Sources/Porthole/PlayerWindow.swift:505 */
 "[%@] 開啟：使用者取消" = "[%@] Open: canceled by user";
 
-/* Sources/Porthole/PlayerWindow.swift:510 */
+/* Sources/Porthole/PlayerWindow.swift:509 */
 "[%@] 開啟：%@" = "[%@] Open: %@";
 
-/* Sources/Porthole/PlayerWindow.swift:512 */
+/* Sources/Porthole/PlayerWindow.swift:511 */
 "[%@] 開啟失敗：%@" = "[%@] Open failed: %@";
 
 /* Sources/Porthole/Poster.swift:67 */
