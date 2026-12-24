@@ -289,8 +289,15 @@ final class YTDLP {
         let first = !installStarted
         installStarted = true
         stateLock.unlock()
-        guard first, locate() == nil else { return }
-        install { _ in }
+        guard first else { return }
+        queue.async { [self] in
+            // An update takes the tool away for a moment: only what is missing after it is missing.
+            guard updateLock.withLock({ locate() == nil }) else {
+                stateLock.withLock { installStarted = false }
+                return
+            }
+            install { _ in }
+        }
     }
 
     /// Downloads the official standalone build into this app's own folder, and keeps it only
