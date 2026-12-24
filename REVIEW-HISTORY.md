@@ -4,6 +4,73 @@
 
 ---
 
+## 第 9 輪：穩定性與效能（已於 `95943ea` 處理）
+
+處理結果：第 1、3、4、6 項修正，第 2 項部分修正並補上兩個相關問題。其他：
+
+- **第 2 項**：`place(_:)` 改在 `queue` 上執行，不再擋住 `URLSession` 的回呼。查詢執行緒仍會等更新完成：它們需要更新的結果，數量最多等於 YouTube 視窗數。另外修正兩個審查沒提到的問題：`installIfMissing()` 和 `install()` 在主執行緒上搶同一把 `updateLock`，更新期間可能卡住整個 app，改用另一把只短暫持有的 `stateLock`；等待中的視窗在別人更新完後其實沒有重試，現在會重試。
+- **第 5 項**：未修改。實測一次 SHA-256 加 `stat` 約 27 微秒，單純 `stat` 約 1 微秒。快取會讓畫面在圖片下載完成或資料夾出現後仍顯示舊的結果。
+- **第 7 項**：未修改。實測 200 個封包的影格組合約 15.1 微秒，先保留容量後約 14.3 微秒。
+- **第 8 項**：未修改。實測 10 個視窗時線性掃描 0.064 微秒，用字典索引 0.069 微秒，沒有比較快。
+
+驗證：`swift test` 全部通過。以更新後才能用的假 yt-dlp 實測，三個同時失敗的視窗在一次更新後都重試成功；清單標題查到並存檔；選台視窗關閉後釋放，可再次開啟。睡眠喚醒和安裝時的等待沒有實測。
+
+本輪聚焦於 24/7 長時間執行的**穩定性**（休眠喚醒、併發鎖競爭、請求風暴、資源釋放）與**效能**（背景計時器喚醒、主執行緒 I/O、記憶體與熱路徑配置）。
+
+### 穩定性（Stability）
+
+#### 1. `ProtectClient` 喚醒後未主動重連，睡眠恢復後可能漏接事件長達 45 秒以上（高～中）
+- **位置**：[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L221-L223)、[Protect.swift](Sources/Porthole/Protect.swift#L395-L446)
+- **問題**：`AppDelegate` 在 `NSWorkspace.didWakeNotification` 會主動重連 `HomeAssistantLink`，但沒有通知 `ProtectClient`。Mac 休眠期間 Protect 主控台的 WebSocket TCP 連線常已半開失效，需等到下一次 45 秒 `pingTimer` 觸發且 `sendPing` 逾時後才會偵測斷線並重連，這段期間門鈴／人車偵測事件都會漏接。
+- **修法**：在 `NSWorkspace.didWakeNotification` 一併呼叫 `ProtectClient.shared.networkChanged()`（或新增 `didWake()`，在 `account.isSet && !refused` 時立刻重連）。
+
+#### 2. `YTDLP.streamURL` 在多視窗同時失敗時會讓多條 GCD 執行緒阻塞於 `updateLock`（中）
+- **位置**：[YTDLP.swift](Sources/Porthole/YTDLP.swift#L68-L83)、[YTDLP.swift](Sources/Porthole/YTDLP.swift#L233-L264)、[YTDLP.swift](Sources/Porthole/YTDLP.swift#L349-L355)
+- **問題**：`queue` 為併發佇列，當多個 YouTube 視窗因網路瞬斷或 YouTube 異常同時失敗時，所有失敗的查詢執行緒都會卡在 `updateLock.lock()` 上等待第一個執行 `updateNow()`（`yt-dlp --update` 最長 180 秒，`brew upgrade yt-dlp` 最長 600 秒）；同時 `place(_:)` 也在 `URLSession` 的完成回呼執行緒上搶同一把 `updateLock`，可能阻塞 `URLSession` 共用佇列。
+- **修法**：更新改用非阻塞狀態旗標（例如正在更新時記住等待中的回呼，更新完成後統一觸發重試），避免讓多條執行緒同步睡在 `NSLock` 上；`place(_:)` 替換檔案改在 `queue` 上執行，不阻塞 `URLSession` 回呼執行緒。
+
+#### 3. `PlayerWindow.fetchTitles` 對清單內無名稱的 YouTube 項目無上限併發請求，且缺少去重與批次寫入（中）
+- **位置**：[PlayerWindow+Streams.swift](Sources/Porthole/PlayerWindow+Streams.swift#L272-L290)
+- **問題**：
+  - 若清單檔有數十筆未命名 YouTube 網址，`fetchTitles` 會瞬間同時建立數十個 `Task` 並發呼叫 `URLSession.shared.data(from:)`。
+  - 沒有記錄「查詢中（in-flight）」集合：每次 `rebuildChoices()`（例如頻道每 10 分鐘更新、或清單更新）都會對尚未查到或失敗的網址再重發一次整批請求。
+  - 每查回一筆標題就在主執行緒覆寫整個 `Preferences.streamTitles` 字典到 `UserDefaults`。
+- **修法**：加入 `fetchingTitles: Set<String>` 避免重複查詢、限制同時查詢數（例如一次 2–4 筆），並將 `Preferences.streamTitles` 寫入改為合併或防抖儲存。
+
+---
+
+### 效能（Performance）
+
+#### 4. 多個背景常駐計時器未設 `tolerance`，且 Reduce Motion 下選單 `badgeTimer` 仍每 0.3 秒重繪（中）
+- **位置**：[PlayerWindow+Recovery.swift](Sources/Porthole/PlayerWindow+Recovery.swift#L160)、[Protect.swift](Sources/Porthole/Protect.swift#L439)、[PlayerWindow+Streams.swift](Sources/Porthole/PlayerWindow+Streams.swift#L118)、[AppDelegate.swift](Sources/Porthole/AppDelegate.swift#L593-L601)
+- **問題**：
+  - 每個播放中的 YouTube 視窗都有一個 5 秒 `stallTimer`（未設 `tolerance`）、`ProtectClient` 有 45 秒 `pingTimer`（未設 `tolerance`）、清單視窗有 10 分鐘 `listTimer`（未設 `tolerance`），無法讓 macOS 進行 Timer Coalescing 節電。
+  - 選單開啟時的 `badgeTimer` 每 0.3 秒跑一次波形動畫；當系統開啟 Reduce Motion 時波形已固定靜止，仍以 3.3 Hz 重建所有視窗的 `NSImage` symbol。
+- **修法**：為 `stallTimer`（`1.0`）、`pingTimer`（`5.0`）、`listTimer`（`30.0`）補上 `tolerance`；Reduce Motion 開啟時將 `badgeTimer` 間隔放寬至 1–2 秒。
+
+#### 5. `SettingsView` 重繪時仍在主執行緒反覆執行 `StreamPlan.parse`、SHA256 與磁碟 `stat()`（中）
+- **位置**：[SettingsView.swift](Sources/Porthole/SettingsView.swift#L259-L298)、[SettingsView.swift](Sources/Porthole/SettingsView.swift#L956-L970)
+- **問題**：在設定視窗任何欄位輸入文字時，SwiftUI 重繪側邊欄與詳細頁：
+  - 側邊欄每列呼叫 `symbol(for:)` → `StreamPlan.parse(item.url)`，對本機路徑呼叫 `FileManager.fileExists`（主執行緒磁碟 `stat`）。
+  - 「顯示」頁重繪時呼叫 `showsWebImage(id)` 與 `showsSlideshow(id)` → 重跑 `StreamPlan.parse`、對每個網頁網址做 SHA256 雜湊並 `FileManager.fileExists`。
+- **修法**：在 `SettingsModel` 依 `(id, url)` 快取 `symbol`、`showsWebImage` 與 `showsSlideshow`，只在該視窗網址變動時重算。
+
+#### 6. `StreamPickerWindow` 關閉後仍常駐所有縮圖視圖樹在記憶體中（低～中）
+- **位置**：[StreamPicker.swift](Sources/Porthole/StreamPicker.swift#L118-L130)、[StreamPicker.swift](Sources/Porthole/StreamPicker.swift#L154-L179)
+- **問題**：`StreamPickerWindow` 設為 `isReleasedWhenClosed = false` 且關閉時只做 `orderOut(nil)`，若頻道有 40–60 個直播，`AsyncImage` 下載解碼的縮圖與整個 `NSHostingController` 視圖樹會長期常駐在記憶體中，即使使用者不再開啟選台視窗。
+- **修法**：可在視窗關閉時釋放 `window`（下次 `show` 再重建），或於 `windowWillClose` 回收已開啟的 `NSHostingController`。
+
+#### 7. `Depacketizer` 處理 H.264/H.265 切片（FU-A / FU）時頻繁重新配置陣列（低）
+- **位置**：[Depacketizer.swift](Sources/RTSPKit/Depacketizer.swift#L156)、[Depacketizer.swift](Sources/RTSPKit/Depacketizer.swift#L182)
+- **問題**：高畫質攝影機幾乎每個影格都由數十個 FU-A / FU 封包組成，目前每次新建 `fragment` 都從 1–2 bytes 起跳並動態倍增拷貝，造成高頻 heap reallocation。
+- **修法**：建立 `fragment` 時先 `reserveCapacity(max(payload.count * 4, 4096))`（或沿用上一幀大小作上限預估），減少配置與拷貝次數。
+
+#### 8. `SettingsStore.window(_:)` 每次存取線性掃描 `windows` 陣列（低）
+- **位置**：[Settings.swift](Sources/Porthole/Settings.swift#L213-L215)、[PlayerWindow.swift](Sources/Porthole/PlayerWindow.swift#L206-L208)
+- **問題**：`PlayerWindowController.config` 是高頻 computed property，每次存取都線性掃描 `windows.first { $0.id == id }`。視窗數少時影響極小，但維護 `private var indexByID: [UUID: Int]` 即可零成本改為 O(1)。
+
+---
+
 ## 第 8 輪：安全性與強健性（已於 `9261455` 處理）
 
 處理結果：第 1、2、5、7 項修正。其他：
