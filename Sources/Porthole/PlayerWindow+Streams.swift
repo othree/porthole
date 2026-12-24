@@ -19,6 +19,8 @@ extension PlayerWindowController {
 
         var loaded: Date
         var items: [Item]
+        /// What the channel calls itself. Missing in lists saved by older versions.
+        var name: String?
     }
 
     func saveChannelLists() {
@@ -55,6 +57,7 @@ extension PlayerWindowController {
             live: { [channelLists] channel in
                 (channelLists[channel.streams.absoluteString]?.items ?? []).map { .init(id: $0.id, title: $0.title) }
             },
+            channelName: { [channelLists] in channelLists[$0.streams.absoluteString]?.name },
             title: { [fetchedTitles] in fetchedTitles[$0] }
         )
         fetchTitles(for: entries.filter { $0.channel == nil })
@@ -151,7 +154,9 @@ extension PlayerWindowController {
                 case .success(let list):
                     self.channelLists[channel.streams.absoluteString] = SavedChannel(
                         loaded: Date(),
-                        items: list.map { .init(id: $0.id, title: StreamSource.windowName(fromTitle: $0.title, limit: 48)) }
+                        items: list.map { .init(id: $0.id, title: StreamSource.windowName(fromTitle: $0.title, limit: 48)) },
+                        // A channel with nothing on air does not tell its name; keep the one known.
+                        name: list.first?.channel ?? self.channelLists[channel.streams.absoluteString]?.name
                     )
                     log(L("[%@] %@ 有 %@ 個直播", name, channel.name, list.count))
                 case .failure(let error):
@@ -254,10 +259,16 @@ extension PlayerWindowController {
             item.isEnabled = false
             menu.addItem(item)
         }
-        for choice in choices {
-            menu.addItem(ActionItem(choice.title, checked: choice.key == currentKey) { [weak self] in
-                self?.select(choice.key)
-            })
+        let sections = StreamChoice.sections(of: choices)
+        for section in sections {
+            if sections.count > 1 {
+                menu.addItem(.sectionHeader(title: section.heading))
+            }
+            for choice in section.choices {
+                menu.addItem(ActionItem(choice.title, checked: choice.key == currentKey) { [weak self] in
+                    self?.select(choice.key)
+                })
+            }
         }
         if channel != nil {
             menu.addItem(.separator())

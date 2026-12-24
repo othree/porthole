@@ -6,11 +6,47 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
     public var key: String
     public var title: String
     public var source: StreamSource
+    /// The channel it was found on. Nil for a stream that was listed itself.
+    public var channel: ChannelRef?
 
-    public init(key: String, title: String, source: StreamSource) {
+    public init(key: String, title: String, source: StreamSource, channel: ChannelRef? = nil) {
         self.key = key
         self.title = title
         self.source = source
+        self.channel = channel
+    }
+
+    /// Tells channels apart by address, since two may go by the same name.
+    public struct ChannelRef: Hashable, Sendable {
+        public var id: String
+        public var name: String
+
+        public init(id: String, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    /// Choices shown together under one heading.
+    public struct Section: Identifiable, Equatable, Sendable {
+        /// Nil for the streams that were listed themselves.
+        public var channel: ChannelRef?
+        public var choices: [StreamChoice]
+        public var id: String { channel?.id ?? "" }
+    }
+
+    /// The choices by channel, in the order the channels are listed, with the streams that
+    /// were listed themselves last.
+    public static func sections(of choices: [StreamChoice]) -> [Section] {
+        var sections: [Section] = []
+        for choice in choices {
+            if let index = sections.firstIndex(where: { $0.channel == choice.channel }) {
+                sections[index].choices.append(choice)
+            } else {
+                sections.append(Section(channel: choice.channel, choices: [choice]))
+            }
+        }
+        return sections.filter { $0.channel != nil } + sections.filter { $0.channel == nil }
     }
 
     public var id: String { key }
@@ -56,10 +92,12 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
     ///   - canListChannels: whether the tool that lists a channel's streams is there. Without it
     ///     a channel stands for whatever it is broadcasting now.
     ///   - live: the streams last found on a channel.
+    ///   - channelName: what a channel calls itself, if known; its handle is used otherwise.
     ///   - title: a title looked up for an entry that was given no name, by the entry's text.
     public static func build(
         from entries: [StreamPlan.Entry], canListChannels: Bool,
-        live: (StreamPlan.Channel) -> [Live], title: (String) -> String?
+        live: (StreamPlan.Channel) -> [Live], channelName: (StreamPlan.Channel) -> String? = { _ in nil },
+        title: (String) -> String?
     ) -> [StreamChoice] {
         var result: [StreamChoice] = []
         for entry in entries {
@@ -76,10 +114,11 @@ public struct StreamChoice: Identifiable, Equatable, Sendable {
                 ))
                 continue
             }
+            let ref = ChannelRef(id: channel.streams.absoluteString, name: entry.name ?? channelName(channel) ?? channel.name)
             for item in live(channel) {
                 let source = StreamSource.parse("https://www.youtube.com/watch?v=\(item.id)")
                 guard case .youtube = source else { continue }
-                result.append(StreamChoice(key: item.id, title: item.title, source: source))
+                result.append(StreamChoice(key: item.id, title: item.title, source: source, channel: ref))
             }
         }
         var seen = Set<String>()

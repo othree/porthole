@@ -139,6 +139,8 @@ final class YTDLP {
     struct LiveStream {
         var id: String
         var title: String
+        /// What the channel calls itself, when yt-dlp tells.
+        var channel: String?
     }
 
     /// Lists what a channel is broadcasting right now, from its "live" tab. `completion` runs on the main thread.
@@ -154,7 +156,7 @@ final class YTDLP {
         // The tab is newest first with the live ones on top, so the first page is enough.
         let output = run(tool, [
             "--flat-playlist", "--playlist-end", "60", "--no-warnings",
-            "--print", "%(id)s\t%(live_status)s\t%(title)s", streamsPage.absoluteString,
+            "--print", "%(id)s\t%(live_status)s\t%(playlist_channel)s\t%(title)s", streamsPage.absoluteString,
         ], timeout: 60)
         guard let output else { return .failure(.timedOut) }
         guard output.status == 0 else {
@@ -162,9 +164,12 @@ final class YTDLP {
             return .failure(.failed(reason))
         }
         return .success(output.stdout.split(separator: "\n").compactMap { line in
-            let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
-            guard fields.count == 3, fields[1] == "is_live" else { return nil }
-            return LiveStream(id: String(fields[0]), title: String(fields[2]))
+            let fields = line.split(separator: "\t", maxSplits: 3, omittingEmptySubsequences: false)
+            guard fields.count == 4, fields[1] == "is_live" else { return nil }
+            return LiveStream(
+                id: String(fields[0]), title: String(fields[3]),
+                channel: fields[2].isEmpty || fields[2] == "NA" ? nil : String(fields[2])
+            )
         })
     }
 

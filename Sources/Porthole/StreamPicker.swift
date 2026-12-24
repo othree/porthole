@@ -12,6 +12,11 @@ final class StreamPickerModel: ObservableObject {
     var onPick: (String) -> Void = { _ in }
 }
 
+extension StreamChoice.Section {
+    /// The channel's name, or what the streams that belong to no listed channel go under.
+    var heading: String { channel?.name ?? L("個別加入") }
+}
+
 /// A grid of the streams a window can switch to, each with its cover image.
 struct StreamPickerView: View {
     @ObservedObject var model: StreamPickerModel
@@ -27,34 +32,20 @@ struct StreamPickerView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 80)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 14)], spacing: 14) {
-                    ForEach(model.choices) { choice in
-                        Button { model.onPick(choice.key) } label: {
-                            StreamCard(choice: choice, isCurrent: choice.key == model.current)
-                        }
-                        .buttonStyle(.plain)
-                        .focused($focused, equals: choice.key)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(Color.accentColor, lineWidth: 3)
-                                .padding(-3)
-                                .opacity(focused == choice.key ? 1 : 0)
-                        )
-                        .accessibilityAddTraits(choice.key == model.current ? .isSelected : [])
-                        .contextMenu {
-                            if let url = choice.url {
-                                Button(choice.isCamera ? L("用預設 app 開啟串流") : L("在瀏覽器開啟")) {
-                                    if !NSWorkspace.shared.open(url) {
-                                        log(L("無法開啟 %@ 網址：沒有可以處理它的 app", url.scheme ?? ""))
-                                    }
-                                }
-                                Button(L("拷貝網址")) {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
-                                }
-                                Divider()
+                let sections = StreamChoice.sections(of: model.choices)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 240), spacing: 14)], alignment: .leading, spacing: 14) {
+                    ForEach(sections) { section in
+                        Section {
+                            ForEach(section.choices) { card($0) }
+                        } header: {
+                            // One channel, or one plain list, needs no heading.
+                            if sections.count > 1 {
+                                Text(section.heading)
+                                    .font(.headline)
+                                    .lineLimit(1)
+                                    .padding(.top, section.id == sections.first?.id ? 0 : 10)
+                                    .accessibilityAddTraits(.isHeader)
                             }
-                            Button(L("在視窗播放")) { model.onPick(choice.key) }
                         }
                     }
                 }
@@ -78,6 +69,36 @@ struct StreamPickerView: View {
             }
         }
         .frame(minWidth: 400, minHeight: 300)
+    }
+
+    private func card(_ choice: StreamChoice) -> some View {
+        Button { model.onPick(choice.key) } label: {
+            StreamCard(choice: choice, isCurrent: choice.key == model.current)
+        }
+        .buttonStyle(.plain)
+        .focused($focused, equals: choice.key)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color.accentColor, lineWidth: 3)
+                .padding(-3)
+                .opacity(focused == choice.key ? 1 : 0)
+        )
+        .accessibilityAddTraits(choice.key == model.current ? .isSelected : [])
+        .contextMenu {
+            if let url = choice.url {
+                Button(choice.isCamera ? L("用預設 app 開啟串流") : L("在瀏覽器開啟")) {
+                    if !NSWorkspace.shared.open(url) {
+                        log(L("無法開啟 %@ 網址：沒有可以處理它的 app", url.scheme ?? ""))
+                    }
+                }
+                Button(L("拷貝網址")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                }
+                Divider()
+            }
+            Button(L("在視窗播放")) { model.onPick(choice.key) }
+        }
     }
 }
 

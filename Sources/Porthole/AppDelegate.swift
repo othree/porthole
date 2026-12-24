@@ -791,7 +791,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
             settingsModel?.add()
         })
-        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings(general: true) })
+        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in
+            // In a window's own menu, its page; in the menu bar menu, the General page.
+            openSettings(selecting: id, general: id == nil)
+        })
         // The general switches, also in the settings.
         let options = NSMenuItem(title: L("選項"), action: nil, keyEquivalent: "")
         options.submenu = NSMenu()

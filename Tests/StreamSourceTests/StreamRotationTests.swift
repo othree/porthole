@@ -104,6 +104,28 @@ import Testing
         #expect(choices[3].thumbnail == nil)
     }
 
+    @Test func choicesAreGroupedByChannelWithTheRestLast() {
+        guard case .list(let list) = StreamPlan.parse("""
+        https://www.youtube.com/watch?v=aqz-KE-bpKQ Bunny
+        https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow
+        https://www.youtube.com/@NASA
+        https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ Space
+        rtsp://192.168.0.9:7447/abc
+        """) else { return #expect(Bool(false)) }
+        var next = 0
+        let choices = StreamChoice.build(
+            from: list, canListChannels: true,
+            live: { _ in next += 1; return [.init(id: "jfKfPfyJRd\(next)", title: "a"), .init(id: "4xDzrJKXOO\(next)", title: "b")] },
+            channelName: { $0.name == "NASA" ? nil : "Known" }, title: { _ in nil }
+        )
+        // What plays next still follows the list.
+        #expect(choices.first?.title == "Bunny")
+        let sections = StreamChoice.sections(of: choices)
+        #expect(sections.map(\.channel?.name) == ["Known", "NASA", "Space", nil])
+        #expect(sections.map(\.choices.count) == [2, 2, 2, 2])
+        #expect(Set(sections.map(\.id)).count == 4)
+    }
+
     @Test func withoutTheListingToolAChannelStandsForItsCurrentStream() {
         let choices = StreamChoice.build(from: entries(), canListChannels: false, live: { _ in [] }, title: { _ in nil })
         #expect(choices.count == 4)
