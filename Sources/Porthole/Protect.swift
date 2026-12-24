@@ -331,7 +331,6 @@ final class ProtectClient: NSObject, URLSessionTaskDelegate, URLSessionWebSocket
         return cameras.first { $0.id == id } ?? ProtectCamera(id: id, name: nil, state: nil)
     }
 
-    /// Lists the cameras and learns their stream names.
     /// Lists the cameras and learns their stream names. A newer connection's answer wins over this one's.
     private func learnCameras(generation: Int) async {
         do {
@@ -406,6 +405,15 @@ final class ProtectClient: NSObject, URLSessionTaskDelegate, URLSessionWebSocket
         restart()
     }
 
+    /// The console dropped the connection while the Mac slept, which only the next ping would
+    /// tell; events until then would be missed.
+    func didWake() {
+        guard account.isSet, !refused else { return }
+        log(L("Protect：電腦醒來，重新連線"))
+        retryDelay = 5
+        restart()
+    }
+
     private func receive(on task: URLSessionWebSocketTask, generation: Int) {
         task.receive { [weak self] result in
             DispatchQueue.main.async {
@@ -443,6 +451,7 @@ final class ProtectClient: NSObject, URLSessionTaskDelegate, URLSessionWebSocket
                 DispatchQueue.main.async { self?.lost(task, because: error) }
             }
         }
+        pingTimer?.tolerance = 5
     }
 
     private func lost(_ task: URLSessionWebSocketTask, because error: Error) {

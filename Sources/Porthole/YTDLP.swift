@@ -25,10 +25,15 @@ final class YTDLP {
     static let shared = YTDLP()
     /// Lookups for several windows run side by side; each takes many seconds.
     private let queue = DispatchQueue(label: "porthole.ytdlp", qos: .userInitiated, attributes: .concurrent)
-    /// Only one update or install at a time.
+    /// Only one update at a time. Held for as long as it takes, which can be minutes, so
+    /// it is only ever waited for on `queue`.
     private let updateLock = NSLock()
+    /// Guards the three below, and is never held for long: the main thread takes it too.
+    private let stateLock = NSLock()
     private var installStarted = false
     private var installing = false
+    /// How many updates have worked, for a lookup to tell that one did while it ran.
+    private var updates = 0
     /// Posted on the main thread after yt-dlp was installed or updated, so YouTube windows can try it.
     static let didChange = Notification.Name("PortholeYTDLPDidChange")
     private static let updateInterval: TimeInterval = 24 * 3600
@@ -67,12 +72,13 @@ final class YTDLP {
     /// When the lookup fails and yt-dlp has not been updated lately, it is updated and tried once more.
     func streamURL(for page: URL, completion: @escaping (Result<Stream, YTDLPError>) -> Void) {
         queue.async { [self] in
+            let before = stateLock.withLock { updates }
             var result = lookUp(page)
             if case .failure(let error) = result {
                 // Several windows may fail at once; only the first one updates, the others wait and retry.
                 updateLock.lock()
-                var updated = false
-                if shouldUpdate(after: Self.retryUpdateInterval) {
+                var updated = stateLock.withLock { updates } != before
+                if !updated, shouldUpdate(after: Self.retryUpdateInterval) {
                     log(L("yt-dlp：%@，先更新再試一次", error.localizedDescription))
                     updated = updateNow()
                 }
@@ -242,7 +248,7 @@ final class YTDLP {
                 return false
             }
             log(L("yt-dlp：%@", output.stdout.split(separator: "\n").last.map(String.init) ?? L("更新結束，代碼 %@", output.status)))
-            return output.status == 0
+            return updateEnded(output.status)
         }
         if resolved.contains("/Cellar/") {
             // Installed with Homebrew, which is the only thing allowed to replace it.
@@ -257,10 +263,16 @@ final class YTDLP {
                 return false
             }
             log(L("yt-dlp：brew upgrade 結束，代碼 %@", output.status))
-            return output.status == 0
+            return updateEnded(output.status)
         }
         log(L("yt-dlp：%@ 不是由本 app 或 Homebrew 安裝的，無法自動更新", tool.path))
         return false
+    }
+
+    private func updateEnded(_ status: Int32) -> Bool {
+        guard status == 0 else { return false }
+        stateLock.withLock { updates += 1 }
+        return true
     }
 
     // MARK: - Installing
@@ -268,10 +280,10 @@ final class YTDLP {
     /// Installs yt-dlp when there is none, at most once per launch. Called when a YouTube
     /// window finds nothing to look its stream up with.
     func installIfMissing() {
-        updateLock.lock()
+        stateLock.lock()
         let first = !installStarted
         installStarted = true
-        updateLock.unlock()
+        stateLock.unlock()
         guard first, locate() == nil else { return }
         install { _ in }
     }
@@ -281,18 +293,18 @@ final class YTDLP {
     /// `completion` runs on the main thread with an error message, or nil on success.
     func install(completion: @escaping (String?) -> Void) {
         // One install at a time: the automatic one and the button in the settings may meet.
-        updateLock.lock()
+        stateLock.lock()
         let busy = installing
         installing = true
-        updateLock.unlock()
+        stateLock.unlock()
         guard !busy else {
             return DispatchQueue.main.async { completion(L("yt-dlp 正在安裝中")) }
         }
         log(L("yt-dlp：從 GitHub 下載官方版本"))
         let finish: (String?) -> Void = { [self] message in
-            updateLock.lock()
+            stateLock.lock()
             installing = false
-            updateLock.unlock()
+            stateLock.unlock()
             if let message {
                 log(L("yt-dlp：安裝失敗：%@", message))
             }
@@ -322,10 +334,20 @@ final class YTDLP {
                             try? FileManager.default.removeItem(at: file)
                             return finish(L("下載的檔案和官方校驗碼不符，沒有安裝"))
                         }
-                        try place(file)
-                        Preferences.ytdlpLastUpdate = Date()
-                        log(L("yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@", tag ?? L("最新版"), actual.prefix(12), managedURL.path))
-                        finish(nil)
+                        // The download goes away when this returns, so it is moved first. Putting it
+                        // in place may have to wait for an update, which must not hold up every
+                        // other download of the app.
+                        let staged = try stage(file)
+                        queue.async { [self] in
+                            do {
+                                try place(staged)
+                                Preferences.ytdlpLastUpdate = Date()
+                                log(L("yt-dlp：%@ 校驗碼相符（SHA-256 %@…），已安裝到 %@", tag ?? L("最新版"), actual.prefix(12), managedURL.path))
+                                finish(nil)
+                            } catch {
+                                finish(error.localizedDescription)
+                            }
+                        }
                     } catch {
                         finish(error.localizedDescription)
                     }
@@ -334,15 +356,21 @@ final class YTDLP {
         }
     }
 
-    /// Puts a verified download where the tool lives, in one step: a lookup running at that
-    /// moment sees either the old tool or the new one, never a missing or half-written file.
-    private func place(_ file: URL) throws {
+    /// Moves a verified download next to where the tool lives.
+    private func stage(_ file: URL) throws -> URL {
         let manager = FileManager.default
         let folder = managedURL.deletingLastPathComponent()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         // Staged in the same folder, so the final step is a rename on one volume.
         let staged = folder.appendingPathComponent(".yt-dlp.\(UUID().uuidString)")
         try manager.moveItem(at: file, to: staged)
+        return staged
+    }
+
+    /// Puts a staged download where the tool lives, in one step: a lookup running at that
+    /// moment sees either the old tool or the new one, never a missing or half-written file.
+    private func place(_ staged: URL) throws {
+        let manager = FileManager.default
         do {
             try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
             // Not while an update is rewriting the same file.

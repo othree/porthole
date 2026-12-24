@@ -218,8 +218,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HomeAssistantLink.shared.windows = { [weak self] in self?.homeAssistantWindows ?? [] }
         HomeAssistantLink.shared.perform = { [weak self] in self?.run($0) }
         HomeAssistantLink.shared.start()
-        // The broker gave up on the connection while the Mac slept.
+        // The console and the broker gave up on their connections while the Mac slept.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            ProtectClient.shared.didWake()
             HomeAssistantLink.shared.reconnect()
         }
         // Play/pause, next and previous keys go to the window playing with sound on.
@@ -620,7 +621,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         guard menu === statusItem.menu, badgeTimer == nil else { return }
         // In the common modes, or it would stand still while the menu is open.
-        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+        // With Reduce Motion on nothing moves, and the timer only keeps the states current.
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let timer = Timer(timeInterval: still ? 1 : 0.3, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.badgeFrame += 1
             // Also keeps the states current while the menu stays open.
@@ -788,7 +791,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
             settingsModel?.add()
         })
-        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings() })
+        menu.addItem(ActionItem(L("設定…"), key: ",") { [self] in openSettings(general: true) })
         // The general switches, also in the settings.
         let options = NSMenuItem(title: L("選項"), action: nil, keyEquivalent: "")
         options.submenu = NSMenu()
@@ -1205,7 +1208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if old.group != new.group { SoundFocus.shared.refresh() }
     }
 
-    private func openSettings(selecting id: UUID? = nil) {
+    /// Opens the settings on a window's page, on the General page, or where they were left.
+    private func openSettings(selecting id: UUID? = nil, general: Bool = false) {
         if settingsWindow == nil {
             let model = SettingsModel(store: settings) { [weak self] changed in
                 guard let self else { return }
@@ -1248,8 +1252,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let id {
             settingsModel?.showGeneral = false
             settingsModel?.selection = id
-        } else if settingsModel?.selection == nil {
+        } else if general || settingsModel?.selection == nil {
             settingsModel?.showGeneral = true
+            settingsModel?.selection = nil
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)

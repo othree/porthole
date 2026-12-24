@@ -157,7 +157,7 @@ extension PlayerWindowController {
     func watchForStall(_ player: AVPlayer) {
         stallTimer?.invalidate()
         stalledSince = nil
-        stallTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self, weak player] _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self, weak player] _ in
             guard let self, let player, self.player === player else { return }
             guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
                   !self.isPaused, self.darkReasons.isEmpty, self.panel.isVisible
@@ -177,6 +177,8 @@ extension PlayerWindowController {
             self.forgetRememberedStream()
             self.play(self.current.source)
         }
+        timer.tolerance = 1
+        stallTimer = timer
     }
 
     func stopWatchingForStall() {

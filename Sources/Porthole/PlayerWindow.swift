@@ -215,6 +215,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
         TestHooks.value("PORTHOLE_TRUSTED_PAUSE").flatMap(Double.init) ?? 60
     /// Titles looked up for list entries that have no name.
     var fetchedTitles: [String: String] = [:]
+    /// The entries whose titles are being looked up now.
+    var titlesLoading: Set<String> = []
     /// A channel's list is refreshed this often, and when a stream ends.
     static let listRefreshInterval: TimeInterval = 600
 

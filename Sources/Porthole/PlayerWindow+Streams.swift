@@ -130,6 +130,7 @@ extension PlayerWindowController {
                 self.playIfIdle()
             }
         }
+        listTimer?.tolerance = 30
     }
 
     /// Fetches the live streams of every channel, side by side. A channel whose fetch fails keeps its old list.
@@ -268,23 +269,38 @@ extension PlayerWindowController {
         return menu
     }
 
-    /// Looks up the titles of YouTube entries that were given no name, for the menu.
+    /// Looks up the titles of YouTube entries that were given no name, for the menu. One after
+    /// the other, since a list may have dozens, and none that is already being looked up.
     func fetchTitles(for entries: [StreamPlan.Entry]) {
+        var wanted: [(key: String, lookup: URL)] = []
         for entry in entries where entry.name == nil && fetchedTitles[entry.text] == nil {
             guard case .youtube(_, let page) = entry.source,
-                  let lookup = StreamSource.youtubeTitleLookupURL(forPage: page)
+                  let lookup = StreamSource.youtubeTitleLookupURL(forPage: page),
+                  titlesLoading.insert(entry.text).inserted
             else { continue }
-            Task { @MainActor [weak self] in
-                guard let (data, _) = try? await URLSession.shared.data(from: lookup),
+            wanted.append((entry.text, lookup))
+        }
+        guard !wanted.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            var found: [String: String] = [:]
+            for (key, lookup) in wanted {
+                let answer = try? await URLSession.shared.data(for: URLRequest(url: lookup, timeoutInterval: 15))
+                guard let self else { break }
+                self.titlesLoading.remove(key)
+                guard let data = answer?.0,
                       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let title = object["title"] as? String, let self
-                else { return }
+                      let title = object["title"] as? String
+                else { continue }
                 let short = StreamSource.windowName(fromTitle: title, limit: 48)
-                self.fetchedTitles[entry.text] = short
-                Preferences.streamTitles[entry.text] = short
-                if let index = self.choices.firstIndex(where: { $0.key == entry.text }) {
+                found[key] = short
+                self.fetchedTitles[key] = short
+                if let index = self.choices.firstIndex(where: { $0.key == key }) {
                     self.choices[index].title = short
                 }
+            }
+            // Written once, not per title.
+            if !found.isEmpty {
+                Preferences.streamTitles.merge(found) { $1 }
             }
         }
     }

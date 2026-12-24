@@ -150,10 +150,13 @@ private struct StreamCard: View {
     }
 }
 
-/// The picker's window. One per video window, created when first asked for.
-final class StreamPickerWindow: NSObject {
+/// The picker's window. One per video window, made when asked for and let go when closed,
+/// with the covers of what may be dozens of streams.
+final class StreamPickerWindow: NSObject, NSWindowDelegate {
     let model = StreamPickerModel()
     private var window: NSWindow?
+    /// Where it was when last closed, to open there again.
+    private var lastFrame: NSRect?
 
     var isOpen: Bool { window?.isVisible == true }
 
@@ -166,7 +169,12 @@ final class StreamPickerWindow: NSObject {
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: StreamPickerView(model: model))
             window.setContentSize(NSSize(width: 600, height: 460))
-            window.center()
+            if let lastFrame {
+                window.setFrame(lastFrame, display: false)
+            } else {
+                window.center()
+            }
+            window.delegate = self
             self.window = window
         }
         window?.title = title
@@ -175,6 +183,14 @@ final class StreamPickerWindow: NSObject {
     }
 
     func close() {
-        window?.orderOut(nil)
+        window?.close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = window else { return }
+        lastFrame = closing.frame
+        window = nil
+        // It may be closing from a click on one of its own buttons, so it outlives this turn.
+        DispatchQueue.main.async { withExtendedLifetime(closing) {} }
     }
 }
