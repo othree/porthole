@@ -275,4 +275,41 @@ extension PlayerWindowController {
         if dragMoved { savePosition() }
         return held || dragMoved
     }
+
+    // MARK: - Enlarged by a command or an event
+
+    /// The size a command enlarges the window to when it names none.
+    var commandZoom: HoldZoom { config.holdZoom == .off ? .large : config.holdZoom }
+
+    /// Shows the window larger for a while, as holding the mouse on it does, or with no time
+    /// given until `endZoom()`: by a command, or a click on the window.
+    func zoom(to size: HoldZoom, for seconds: TimeInterval?) {
+        guard panel.isVisible, let cells = size.cells else { return }
+        guard let seconds else {
+            // Held with the mouse: it goes back when let go.
+            if frameBeforeZoom != nil, zoomEnd == nil { return }
+            log(L("[%@] 放大到 %@", config.name, size.title))
+            zoomEnd?.cancel()
+            // Never run; it marks the window as enlarged by a command.
+            zoomEnd = DispatchWorkItem {}
+            if frameBeforeZoom == nil { enlarge(to: cells) }
+            zoomStays = frameBeforeZoom != nil
+            return
+        }
+        // Something that enlarges for a while does not shrink a window meant to stay large.
+        if zoomStays { return }
+        if frameBeforeZoom != nil {
+            // Held with the mouse: it goes back when let go.
+            guard zoomEnd != nil else { return }
+            // Already enlarged by a command or an event: it stays, and goes back later.
+            log(L("[%@] 繼續放大，%@ 秒後復原", config.name, Int(seconds)))
+        } else {
+            log(L("[%@] 放大到 %@，%@ 秒後復原", config.name, size.title, Int(seconds)))
+            enlarge(to: cells)
+        }
+        zoomEnd?.cancel()
+        let end = DispatchWorkItem { [weak self] in self?.endZoom() }
+        zoomEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: end)
+    }
 }

@@ -42,6 +42,16 @@ defaults delete Porthole; rm -rf ~/Library/Application\ Support/Porthole-dev
 | `Scripts/` | Building the app, the test stream, icons, translations. |
 | `Tests/` | Unit tests (Swift Testing) for the libraries and the app's model code. |
 
+The app itself, in `Sources/Porthole`:
+
+| Folder | What it holds |
+| --- | --- |
+| `App/` | Starting and quitting (`AppDelegate`), and in its extensions the windows, the menus, the commands from outside (shortcuts, `porthole://`, Home Assistant) and the test hooks. Installing, uninstalling, media keys, traffic. |
+| `Player/` | One window and what it plays. `PlayerWindow.swift` holds the state; each `PlayerWindow+….swift` is one concern: playback, lists of streams, pausing, sound, layout, recovery. |
+| `Settings/` | What is stored (`SettingsStore`, `WindowConfig`, `Preferences`) and the settings window: `SettingsModel` with one extension per subject, `SettingsView` with one per page. |
+| `Services/` | What the app talks to: yt-dlp, UniFi Protect, Home Assistant, and the network's state. |
+| `Support/` | The log, translations, private files, and the test hooks' switches. |
+
 Design notes and the history of decisions are in [PLAN.md](PLAN.md) (in Chinese).
 
 ## Where things are kept at run time
