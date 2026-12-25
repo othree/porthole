@@ -225,7 +225,12 @@ extension PlayerWindowController {
 
     /// Switches to one of the choices: the user's pick, or the next one after a stream ended.
     func select(_ key: String, byUser: Bool = true) {
-        guard choices.contains(where: { $0.key == key }) else { return }
+        guard let choice = choices.first(where: { $0.key == key }) else { return }
+        // Picking what is already on does not start it over, unless it is in trouble.
+        if byUser, key == currentKey, choice.source == current.source, !needsRecovery {
+            if userPaused { return togglePause() }
+            if !isPaused { return }
+        }
         currentKey = key
         settings.update(id) { $0.selectedStream = key }
         nativeFailures = 0

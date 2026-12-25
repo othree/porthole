@@ -51,8 +51,8 @@ extension PlayerWindowController {
         stream.displayLayer.videoGravity = gravity
         playerLayer?.videoGravity = gravity
         stillImage?.fill = config.fillMode == .fill
-        // The YouTube page bakes the fill mode into its layout.
-        if webView != nil, panel.isVisible {
+        // The YouTube page bakes the fill mode into its layout; other pages know nothing of it.
+        if webView != nil, youtubeMode == .embedded, panel.isVisible {
             startSource()
         }
         updatePreferredResolution()

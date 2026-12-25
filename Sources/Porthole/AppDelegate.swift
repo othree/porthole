@@ -333,6 +333,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     player.zoom(to: player.commandZoom, for: nil)
                 case "speaker":
                     player.toggleMute()
+                case "pause":
+                    player.togglePause()
+                case "pick":
+                    if let key = player.currentKey { player.select(key) }
+                case "fill":
+                    self?.updateWindow(player.id) { $0.fillMode = $0.fillMode == .fill ? .fit : .fill }
                 case "quiet", "loud":
                     player.setVolume(bits[1] == "loud" ? 0.04 : 0)
                 case "click":
