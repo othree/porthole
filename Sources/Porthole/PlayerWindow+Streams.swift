@@ -94,6 +94,46 @@ extension PlayerWindowController {
         }
     }
 
+    /// The window's address was edited. While what is playing is still in it, only the list
+    /// changes and playback goes on; otherwise the window starts over.
+    func addressChanged() {
+        guard panel.isVisible, !idle, current.source != .empty, current.source != .invalid else { return reconnect() }
+        let list: [StreamPlan.Entry]
+        switch StreamPlan.parse(settings.url(for: id)) {
+        case .single(let source):
+            guard source == current.source else { return reconnect() }
+            list = []
+        case .list(let entries):
+            list = entries
+        case .channel(let channel):
+            list = [StreamPlan.Entry(channel: channel, name: nil, text: channel.home.absoluteString, source: .empty)]
+        case .file:
+            return reconnect()
+        }
+        entries = list
+        rebuildChoices()
+        let playing = choices.first { $0.key == currentKey && $0.source == current.source }
+            ?? choices.first { $0.source == current.source }
+        guard list.isEmpty || playing != nil else { return reconnect() }
+
+        currentKey = playing?.key
+        listFile = nil
+        skipped = 0
+        // Listings on their way are for the old list.
+        listGeneration += 1
+        picker.model.refreshing = false
+        listTimer?.invalidate()
+        listTimer = nil
+        log(L("[%@] 清單有更新，繼續播放", config.name))
+        scheduleSlide()
+        guard !list.isEmpty else { return }
+        startListTimer()
+        // A channel just added has no list yet.
+        if channel != nil, -(choicesLoaded ?? .distantPast).timeIntervalSinceNow >= Self.listRefreshInterval {
+            loadChannels { [weak self] in self?.playIfIdle() }
+        }
+    }
+
     func playIfIdle() {
         // Not while nobody can see the screen; the timer asks again later.
         guard idle, panel.isVisible, darkReasons.isEmpty, !schedulePaused else { return }

@@ -118,6 +118,7 @@ These work in debug builds only, for testing without clicking (several also work
 | `PORTHOLE_RECORD=toggleAll\|toggleCameras\|pauseAll` | With `--settings`: starts recording that shortcut. |
 | `PORTHOLE_PICK=open\|camera-id` | With `--settings`: opens the Protect camera picker, or picks that camera. |
 | `--picker` | Opens every window's stream picker. |
+| `PORTHOLE_EDIT="3:=address 20:+address"` | Replaces (`=`) the first window's address, or adds a line to it (`+`), and saves, at those seconds. |
 | `PORTHOLE_OPEN="5:porthole://pause/all 9:porthole://resume/all"` | Runs `porthole://` commands at those seconds. |
 | `PORTHOLE_MOUSE="5:click 8:double 12:hold"` | Clicks, double-clicks or holds (for 2 s) the first window. Also `enlarge` (as from its menu), `speaker` (its mute button), and `quiet` or `loud` (its slider). |
 | `PORTHOLE_CLEAR_CACHES=seconds` | Clears the caches after that many seconds. |

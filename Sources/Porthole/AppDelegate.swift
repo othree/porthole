@@ -255,6 +255,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Windows come and go with their schedules. Checked often, so a change shows within the minute.
         let scheduleTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.applySchedules() }
         scheduleTimer.tolerance = 3
+        // PORTHOLE_EDIT="seconds:+address seconds:=address" adds a line to the first window's address, or
+        // replaces it, and saves, as the settings window would, for testing.
+        for part in (TestHooks.value("PORTHOLE_EDIT") ?? "").split(separator: " ") {
+            guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]) else { continue }
+            let edit = part[part.index(after: colon)...]
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
+                openSettings()
+                guard let model = settingsModel, !model.items.isEmpty else { return }
+                let address = String(edit.dropFirst())
+                model.items[0].url = edit.hasPrefix("+") ? model.items[0].url + "\n" + address : address
+                model.save()
+            }
+        }
         // PORTHOLE_OPEN="seconds:address seconds:address" runs porthole:// commands, as `open` would, for testing.
         for part in (TestHooks.value("PORTHOLE_OPEN") ?? "").split(separator: " ") {
             guard let colon = part.firstIndex(of: ":"), let seconds = Double(part[..<colon]),
@@ -1220,7 +1233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let existing = Set(self.players.keys)
                 self.syncWindows()
                 for id in changed where existing.contains(id) {
-                    self.players[id]?.reconnect()
+                    self.players[id]?.addressChanged()
                 }
                 // A window may have gained or lost a camera.
                 if self.camerasConcealed { self.setCamerasConcealed(true) }

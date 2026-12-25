@@ -787,6 +787,7 @@
 "[%@] 讀不到清單檔案 %@" = "[%@] リストファイル %@ を読み込めません";
 
 /* Sources/Porthole/PlayerWindow+Streams.swift:127 */
+"[%@] 清單有更新，繼續播放" = "[%@] リストが更新されました。再生を続けます";
 "[%@] 清單檔案有更新，現在 %@ 個串流" = "[%@] リストファイルが更新され、ストリームは %@ 個";
 
 /* Sources/Porthole/PlayerWindow+Streams.swift:161 */
