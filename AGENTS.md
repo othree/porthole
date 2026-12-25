@@ -20,3 +20,18 @@ Scripts/build-app.sh --run         # release build; replaces the installed copy 
 - **Testing changes in the app.** Use the debug build with the debug-only launch options in DEVELOPMENT.md (`--log-stdout`, `PORTHOLE_URL`, `PORTHOLE_MOUSE`, `PORTHOLE_SNAPSHOT`, `PORTHOLE_WINDOW_SNAPSHOT` and others); most work with the screen off. Use `Scripts/test-stream.py` instead of a real camera. Afterwards clean up: `defaults delete Porthole; rm -rf ~/Library/Application\ Support/Porthole-dev`, and stop only the processes you started.
 - **The installed app** (`/Applications/Porthole.app`, defaults domain `local.porthole.app`) is the person's own, in daily use. Change its settings only when asked.
 - **Git.** Do not commit `REVIEW.md` (local review notes). Do not push unless asked.
+
+## Structure
+
+Keep the code sorted as you go, so it never needs a big clean-up. The folders are described in DEVELOPMENT.md.
+
+- **Put new code where its subject is**: `App/`, `Player/`, `Settings/`, `Services/` or `Support/`. Nothing goes directly in `Sources/Porthole`.
+- **One subject per file**, named after it. A type that has nothing to do with the rest of a file gets its own file.
+- **Large types are split into extensions by concern**: `PlayerWindow+Pause.swift`, `SettingsView+Display.swift`, `SettingsModel+Groups.swift`. A new concern is a new extension file; a new settings page is a new `SettingsView+….swift`.
+- **`AppDelegate.swift` only starts and quits the app.** Windows, menus and commands go in its extensions. Launching is a list of named steps: add a step, not lines to an existing one.
+- **Test hooks** (`PORTHOLE_…`, `--…`) go in `AppDelegate+TestHooks.swift`, never among the app's own code, and in the table in DEVELOPMENT.md.
+- **Sizes to watch**: at about 400 lines a file, or 60 lines a function, look for a split before adding more. A few older files are over; do not make them longer without reason.
+- **State that belongs together becomes a type** (`TrafficMeter`, `VolumeFader`) rather than more variables on `AppDelegate` or `PlayerWindowController`.
+- **`private` unless another file needs it.**
+- **Moving code and changing behaviour are separate commits.** For a move, compare the code and the settings pictures (`PORTHOLE_SNAPSHOT`) before and after.
+- **Do not restart playback for a change that does not need it.** Before calling `reconnect()`, `startSource()` or `play()`, check whether what is playing can go on (see `addressChanged()`).
