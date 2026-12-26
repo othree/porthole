@@ -294,7 +294,7 @@ extension AppDelegate {
         size.submenu = NSMenu()
         for widget in WidgetSize.allCases {
             // Grid cells across × down, then the size in points (a Retina screen draws each with 2 × 2 pixels).
-            let points = GridSpec().size(widget)
+            let points = WidgetGrid.shared.spec.size(widget)
             let title = L("%@ × %@（%@ × %@ px）", widget.columns, widget.rows, Int(points.width), Int(points.height))
             size.submenu?.addItem(ActionItem(title, checked: window.widgetSize == widget) { [self] in
                 settings.update(id) { $0.widgetSize = widget }

@@ -210,4 +210,17 @@ final class SettingsStore {
         get { Preferences.snapEnabled }
         set { Preferences.snapEnabled = newValue }
     }
+
+    var defaultGridOnly: Bool {
+        get { Preferences.defaultGridOnly }
+        set { Preferences.defaultGridOnly = newValue }
+    }
+
+    /// Keeps every window in its cell when the grid changes.
+    func movePositions(from old: GridSpec, to new: GridSpec) {
+        for index in windows.indices {
+            windows[index].positions = windows[index].positions.mapValues { $0.moved(from: old, to: new) }
+        }
+        saveWindows()
+    }
 }

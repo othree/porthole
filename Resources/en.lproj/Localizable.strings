@@ -1307,7 +1307,7 @@
 "看不到超過 3 秒的視窗會暫停，有聲音的除外。" = "Windows out of sight for more than 3 seconds pause, unless their sound is on.";
 
 /* Sources/Porthole/SettingsView.swift:1318 */
-"視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。\n聲音開著的視窗不會被暫停。\n全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。\n同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。群組裡的視窗改用群組的設定。" = "Windows on another desktop or fully covered for more than 3 seconds pause, and resume when they can be seen again.\nWindows with their sound on are never paused.\nA video or app played full screen covers windows kept on top on the same screen. They come back on top when it ends.\nOnly one window is heard at a time: the one played or unmuted last. Other windows with sound on give it up for now and get it back when that one stops. A window you muted yourself stays muted. Windows in a group follow the group's settings instead.";
+"視窗尺寸和格線會配合桌面上的小工具自動測量；桌面沒有小工具時沿用上次量到的尺寸。打開「一律使用預設尺寸」就不測量，固定用一格 180 點。\n視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。\n聲音開著的視窗不會被暫停。\n全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。\n同時只有一個視窗有聲音：最後播放或開聲音的那個。其他開著聲音的視窗暫時讓出，它停下來時就拿回聲音；你自己按的靜音不會被改動。群組裡的視窗改用群組的設定。" = "Window sizes and the grid follow the widgets on your desktop. With no widgets there, the last measured size is kept. Turn on “Always use the default size” to skip measuring and use cells of 180 points.\nWindows on another desktop or fully covered for more than 3 seconds pause, and resume when they can be seen again.\nWindows with their sound on are never paused.\nA video or app played full screen covers windows kept on top on the same screen. They come back on top when it ends.\nOnly one window is heard at a time: the one played or unmuted last. Other windows with sound on give it up for now and get it back when that one stops. A window you muted yourself stays muted. Windows in a group follow the group's settings instead.";
 
 /* Sources/Porthole/SettingsView.swift:1329 */
 "群組名稱" = "Group name";
@@ -1956,3 +1956,5 @@
 
 /* Sources/RTSPKit/RTSPStreamParser.swift:99 */
 "無法解析狀態列：%@" = "Cannot parse the status line: %@";
+"一律使用預設尺寸" = "Always use the default size";
+"依桌面小工具量到的格線：一格 %@，邊距 %@" = "Grid measured from the desktop's widgets: cell %@, margin %@";

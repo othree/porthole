@@ -83,3 +83,41 @@ private let spec = GridSpec()
     // 6×3 cells at the measured pitch.
     #expect(GridSpec().size(columns: 6, rows: 3) == CGSize(width: 1064, height: 524))
 }
+
+// The widget windows found on a 3072x1728 screen on macOS 27, in AppKit's coordinates.
+private let widgets = [
+    CGRect(x: 188, y: 1510, width: 180, height: 180), CGRect(x: 2884, y: 8, width: 180, height: 180),
+    CGRect(x: 8, y: 1330, width: 360, height: 180), CGRect(x: 8, y: 1510, width: 180, height: 180),
+]
+
+@Test func measuresTheGridOfRealWidgets() {
+    #expect(GridSpec.measured(from: widgets, in: [area], base: GridSpec(pitch: 200, margin: 3)) == spec)
+}
+
+@Test func measuresAnyWidgetSizeAlone() {
+    for (width, height) in [(1, 1), (2, 1), (2, 2), (4, 2)] {
+        let widget = CGRect(x: 10, y: 10, width: 150 * width, height: 150 * height)
+        #expect(GridSpec.measured(from: [widget], in: [area]) == GridSpec(pitch: 150, margin: 10))
+    }
+}
+
+@Test func measuresNothingWithoutWidgetsThatAgree() {
+    #expect(GridSpec.measured(from: [], in: [area]) == nil)
+    #expect(GridSpec.measured(from: [CGRect(x: 0, y: 0, width: 300, height: 170)], in: [area]) == nil)
+    let half = [CGRect(x: 8, y: 8, width: 180, height: 180), CGRect(x: 8, y: 8, width: 130, height: 171)]
+    #expect(GridSpec.measured(from: half, in: [area]) == nil)
+}
+
+@Test func keepsTheMarginWhenTheWidgetIsPlacedFreely() {
+    let widget = CGRect(x: 1000, y: 700, width: 180, height: 180)
+    #expect(GridSpec.measured(from: [widget], in: [area])?.margin == 8)
+}
+
+@Test func positionsMoveToTheSameCell() {
+    let new = GridSpec(pitch: 150, margin: 10)
+    let snapped = StickyPosition(corner: .topRight, dx: 16 + 2 * 180, dy: 16)
+    #expect(snapped.moved(from: spec, to: new) == StickyPosition(corner: .topRight, dx: 18 + 2 * 150, dy: 18))
+    #expect(snapped.moved(from: spec, to: new).moved(from: new, to: spec) == snapped)
+    let free = StickyPosition(corner: .bottomLeft, dx: 100, dy: 3)
+    #expect(free.moved(from: spec, to: new) == free)
+}

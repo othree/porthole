@@ -1,4 +1,5 @@
 import Foundation
+import GridSnap
 
 /// Everything the app keeps in its preferences (UserDefaults), in one place: each value has
 /// one name and one type here, and nothing else in the app touches UserDefaults.
@@ -88,6 +89,18 @@ enum Preferences {
     static var snapEnabled: Bool {
         get { store.object(forKey: "snapEnabled") as? Bool ?? true }
         set { store.set(newValue, forKey: "snapEnabled") }
+    }
+
+    /// Use the built-in widget grid, whatever the widgets on the desktop measure.
+    static var defaultGridOnly: Bool {
+        get { store.bool(forKey: "defaultGridOnly") }
+        set { store.set(newValue, forKey: "defaultGridOnly") }
+    }
+
+    /// The grid last measured from the desktop's widgets. Nil until there were any.
+    static var measuredGrid: GridSpec? {
+        get { store.data(forKey: "measuredGrid").flatMap { try? JSONDecoder().decode(GridSpec.self, from: $0) } }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: "measuredGrid") }
     }
 
     // MARK: Things looked up, kept to save asking again

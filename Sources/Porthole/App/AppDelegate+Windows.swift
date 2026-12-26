@@ -1,4 +1,5 @@
 import AppKit
+import GridSnap
 import StreamSource
 import SwiftUI
 
@@ -112,6 +113,14 @@ extension AppDelegate {
             player.setConcealed(.schedule, schedule?.hides(at: now) ?? false)
             player.setOutsidePlayTimes(schedule?.pauses(at: now) ?? false)
         }
+    }
+
+    /// Every window goes to the same cell of the new grid, at its new size.
+    func gridChanged(from old: GridSpec, to new: GridSpec) {
+        settings.movePositions(from: old, to: new)
+        players.values.forEach { $0.gridChanged() }
+        // The sizes shown in the settings.
+        settingsModel?.objectWillChange.send()
     }
 
     func applyFullScreenOption() {

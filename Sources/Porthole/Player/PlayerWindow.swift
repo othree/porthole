@@ -40,7 +40,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     var otherFrames: (() -> [CGRect])?
 
     let settings: SettingsStore
-    let spec = GridSpec()
+    var spec: GridSpec { WidgetGrid.shared.spec }
     let panel: PlayerPanel
     let videoView: VideoView
     let overlay = GridOverlayController()
@@ -239,7 +239,7 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
             name: { settings.window(id)?.name ?? "" },
             urls: { current.source.cameraURLs }
         )
-        let size = GridSpec().size(settings.window(id)?.widgetSize ?? .medium)
+        let size = WidgetGrid.shared.spec.size(settings.window(id)?.widgetSize ?? .medium)
         panel = PlayerPanel(
             contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],

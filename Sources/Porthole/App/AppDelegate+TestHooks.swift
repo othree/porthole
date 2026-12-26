@@ -5,6 +5,7 @@ import AppKit
 extension AppDelegate {
     func runTestHooks() {
         hookAddresses()
+        hookWidgets()
         hookMouse()
         hookConditions()
         hookViews()
@@ -51,6 +52,23 @@ extension AppDelegate {
                         self?.addWindow(dropped: Dropped.urls(on: board))
                     }
                 }
+            }
+        }
+    }
+
+    /// The widgets on the desktop.
+    private func hookWidgets() {
+        // PORTHOLE_WIDGETS="seconds:pitch" acts as if the desktop had widgets of that grid; 0 is none, for testing.
+        for part in (TestHooks.value("PORTHOLE_WIDGETS") ?? "").split(separator: " ") {
+            let numbers = part.split(separator: ":").compactMap { Double($0) }
+            guard numbers.count == 2 else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + numbers[0]) {
+                WidgetGrid.shared.widgetFrames = {
+                    guard numbers[1] > 0, let area = NSScreen.main?.widgetArea else { return [] }
+                    let origin = CGPoint(x: area.minX + 8, y: area.minY + 8)
+                    return [CGRect(origin: origin, size: CGSize(width: numbers[1] * 2, height: numbers[1]))]
+                }
+                WidgetGrid.shared.measure()
             }
         }
     }

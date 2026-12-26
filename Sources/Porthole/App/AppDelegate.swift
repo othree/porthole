@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         quitWhenToldTo()
         pruneStreamTitles()
         setUpSoundFocus()
+        watchWidgetGrid()
         syncWindows()
         YTDLP.shared.updateIfDue()
         NetworkWatch.shared.start()
@@ -185,6 +186,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         applyFullScreenOption()
+    }
+
+    /// The windows keep to the grid of the desktop's widgets. Nothing tells when those change,
+    /// so they are measured now and then, and when the screens change or the Mac wakes.
+    private func watchWidgetGrid() {
+        WidgetGrid.shared.onChange = { [weak self] in self?.gridChanged(from: $0, to: $1) }
+        WidgetGrid.shared.measure()
+        let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in WidgetGrid.shared.measure() }
+        timer.tolerance = 10
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { _ in WidgetGrid.shared.measure() }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { _ in WidgetGrid.shared.measure() }
     }
 
     private func startTimers() {

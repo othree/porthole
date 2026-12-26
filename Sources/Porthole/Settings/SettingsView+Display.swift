@@ -48,7 +48,7 @@ extension SettingsView {
             }
             Picker(L("尺寸"), selection: model.binding(id, \.widgetSize)) {
                 ForEach(WidgetSize.allCases, id: \.self) { size in
-                    let points = GridSpec().size(size)
+                    let points = WidgetGrid.shared.spec.size(size)
                     Text(L("%@ × %@（%@ × %@ px）", size.columns, size.rows, Int(points.width), Int(points.height))).tag(size)
                 }
             }

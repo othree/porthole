@@ -71,6 +71,13 @@ extension PlayerWindowController {
         updatePreferredResolution()
     }
 
+    /// Takes the size and place that go with a changed grid; the saved position is already on it.
+    func gridChanged() {
+        endZoom(animated: false)
+        restorePosition()
+        updatePreferredResolution()
+    }
+
     // MARK: - Position
 
     /// The screen the window is on. Nil in the moment a Mac has no screen at all, such as

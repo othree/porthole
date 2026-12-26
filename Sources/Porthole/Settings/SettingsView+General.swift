@@ -33,6 +33,10 @@ extension SettingsView {
     private var windowOptions: some View {
         Section {
             Toggle(L("拖曳時貼齊格線"), isOn: model.generalBinding(\.snapEnabled))
+            Toggle(L("一律使用預設尺寸"), isOn: model.generalBinding(\.defaultGridOnly) {
+                WidgetGrid.shared.apply()
+                WidgetGrid.shared.measure()
+            })
             Toggle(L("看不到時自動暫停"), isOn: model.generalBinding(\.pauseWhenHidden))
             Toggle(L("同時只讓一個視窗有聲音"), isOn: model.generalBinding(\.oneSoundAtATime) { model.groupsChanged() })
             Toggle(L("播放、暫停和靜音時聲音淡入淡出"), isOn: model.generalBinding(\.fadeSound))
@@ -43,6 +47,7 @@ extension SettingsView {
             Text(L("視窗"))
         } footer: {
             footnote(L("看不到超過 3 秒的視窗會暫停，有聲音的除外。"), more: L("""
+            視窗尺寸和格線會配合桌面上的小工具自動測量；桌面沒有小工具時沿用上次量到的尺寸。打開「一律使用預設尺寸」就不測量，固定用一格 180 點。
             視窗在別的桌面或被整個蓋住超過 3 秒就暫停，看得到時自動繼續。
             聲音開著的視窗不會被暫停。
             全螢幕的影片或 app 會蓋過同一個螢幕上的置頂視窗，結束後視窗回到最上層。
