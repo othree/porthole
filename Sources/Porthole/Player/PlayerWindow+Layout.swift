@@ -167,9 +167,10 @@ extension PlayerWindowController {
 
     // MARK: - Dragging
 
-    func dragBegan() {
+    func dragBegan(with modifiers: NSEvent.ModifierFlags = []) {
         dragStart = (NSEvent.mouseLocation, panel.frame.origin)
         dragMoved = false
+        onlyMoving = !modifiers.isDisjoint(with: [.command, .option])
         // A new press is not the second half of a double-click that never came.
         pendingClick?.cancel()
         pendingClick = nil
@@ -177,7 +178,7 @@ extension PlayerWindowController {
         zoomTimer?.cancel()
         zoomTimer = nil
         holdActive = false
-        guard config.onHold != .none else { return }
+        guard config.onHold != .none, !onlyMoving else { return }
         // A press that stays put this long is a hold, not the start of a click or a drag.
         let timer = DispatchWorkItem { [weak self] in self?.beginHold() }
         zoomTimer = timer
@@ -260,8 +261,8 @@ extension PlayerWindowController {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? currentScreen() else { return }
         let area = screen.widgetArea
 
-        // Holding Command moves freely.
-        if settings.snapEnabled, !event.modifierFlags.contains(.command) {
+        // Holding Option moves freely.
+        if settings.snapEnabled, !event.modifierFlags.contains(.option) {
             frame.origin = GridSnap.snap(frame: frame, area: area, spec: spec, threshold: Self.snapThreshold)
             overlay.show(on: screen, area: area, spec: spec,
                          corner: Corner.nearest(to: center, in: area), below: panel.level)
@@ -280,7 +281,7 @@ extension PlayerWindowController {
         // may be followed by a drag, whose place is kept.
         let held = endHold()
         if dragMoved { savePosition() }
-        return held || dragMoved
+        return held || dragMoved || onlyMoving
     }
 
     // MARK: - Enlarged by a command or an event

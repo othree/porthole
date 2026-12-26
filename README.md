@@ -53,7 +53,7 @@ With a UniFi Protect API key (under General › Connections), **Add from Protect
 
 ## Use it
 
-- **Drag** a window to move it. It snaps to the grid; hold ⌘ to place it freely.
+- **Drag** a window to move it. It snaps to the grid; hold ⌥ to place it freely. With ⌘ or ⌥ down a press only ever moves the window, whatever clicks and holds are set to do.
 - **Hover** to show the pause button and the volume.
 - **Right-click** for everything else about that window.
 - **The menu bar icon** lists every window, with pause all and settings.

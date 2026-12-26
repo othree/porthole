@@ -46,6 +46,8 @@ final class PlayerWindowController: NSObject, WKNavigationDelegate {
     let overlay = GridOverlayController()
     var dragStart: (mouse: CGPoint, origin: CGPoint)?
     var dragMoved = false
+    /// Pressed with ⌘ or ⌥ down: the press only moves the window, and is no click or hold.
+    var onlyMoving = false
     /// Waiting to see whether a press is a hold.
     var zoomTimer: DispatchWorkItem?
     /// A hold's action ran during the current press.

@@ -1613,10 +1613,10 @@
 "放大尺寸" = "Enlarge to";
 
 /* Sources/Porthole/SettingsView.swift:1857 */
-"長按是按住約 0.3 秒不動。這幾項改了立刻生效。" = "A hold is pressing for about 0.3 seconds without moving. Changes here take effect at once.";
+"長按是按住約 0.3 秒不動。要移動視窗，按著 ⌘ 拖曳就不會觸發這些動作。" = "A hold is pressing for about 0.3 seconds without moving. To move the window, drag with ⌘ down: none of these actions run.";
 
 /* Sources/Porthole/SettingsView.swift:1857 */
-"單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。按住拖曳一樣是移動視窗。\n長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。\n這三項改了立刻生效。" = "When both a click and a double-click have actions, a click waits for the system's double-click interval before it runs, to be sure it is not a double-click. Dragging still moves the window.\nA hold is pressing for about 0.3 seconds without moving. “Enlarge while held” and “Listen while held” end when you let go.\nChanges to these three take effect at once.";
+"單擊有設定動作、雙擊也有時，單擊要等一下（系統的雙擊間隔）才執行，確定不是雙擊。\n按下後馬上拖曳是移動視窗；按著 ⌘ 拖曳則一定是移動，不會觸發單擊、雙擊或長按。按著 ⌥ 也一樣，而且不貼齊格線。\n長按是按住約 0.3 秒不動。「暫時放大」和「按住時聽聲音」放開就恢復。\n這三項改了立刻生效。" = "When both a click and a double-click have actions, a click waits for the system's double-click interval before it runs, to be sure it is not a double-click.\nDragging right after pressing moves the window. With ⌘ down a drag always moves it, and no click, double-click or hold runs. ⌥ does the same without snapping to the grid.\nA hold is pressing for about 0.3 seconds without moving. “Enlarge while held” and “Listen while held” end when you let go.\nChanges to these three take effect at once.";
 
 /* Sources/Porthole/SettingsView.swift:1880 */
 "選擇 app…" = "Choose App…";
@@ -1958,3 +1958,5 @@
 "無法解析狀態列：%@" = "Cannot parse the status line: %@";
 "一律使用預設尺寸" = "Always use the default size";
 "依桌面小工具量到的格線：一格 %@，邊距 %@" = "Grid measured from the desktop's widgets: cell %@, margin %@";
+"（測試）移動前 %@" = "(Test) before the move %@";
+"（測試）移動後 %@" = "(Test) after the move %@";

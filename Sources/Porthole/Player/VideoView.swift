@@ -331,7 +331,7 @@ final class VideoView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        controller?.dragBegan()
+        controller?.dragBegan(with: event.modifierFlags)
     }
 
     override func mouseDragged(with event: NSEvent) {

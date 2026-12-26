@@ -73,6 +73,23 @@ extension AppDelegate {
         }
     }
 
+    /// Presses with a key down, waits longer than a hold takes, then drags 187 points left and lets go.
+    private func testMove(_ player: PlayerWindowController, with key: NSEvent.ModifierFlags) {
+        func event(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: .zero, modifierFlags: key, timestamp: 0, windowNumber: player.panel.windowNumber,
+                               context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        log(L("（測試）移動前 %@", "\(player.panel.frame)"))
+        player.videoView.mouseDown(with: event(.leftMouseDown))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            // As if the pointer, which stays where it is, had come from further right.
+            player.dragStart?.mouse.x += 187
+            player.videoView.mouseDragged(with: event(.leftMouseDragged))
+            player.videoView.mouseUp(with: event(.leftMouseUp))
+            log(L("（測試）移動後 %@", "\(player.panel.frame)"))
+        }
+    }
+
     /// The mouse, the menus and pausing.
     private func hookMouse() {
         // PORTHOLE_MOUSE="seconds:click seconds:double seconds:hold" presses the first window's mouse, for testing.
@@ -105,6 +122,8 @@ extension AppDelegate {
                         log(L("（測試）放開長按，放開前視窗 %@×%@，聽聲音中：%@", Int(player.panel.frame.width), Int(player.panel.frame.height), player.listening))
                         if !player.dragEnded() { player.clicked(count: 1) }
                     }
+                case "move", "movefree":
+                    self?.testMove(player, with: bits[1] == "move" ? .command : .option)
                 default: break
                 }
             }
