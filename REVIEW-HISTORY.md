@@ -4,6 +4,50 @@
 
 ---
 
+## 第 10 輪（已於 `37f9bd8` 處理）
+
+處理結果：第 1 到 5 項全部修正。補充：
+
+- **第 1 項**：Homebrew 安裝的 yt-dlp 也有同樣問題（`brew upgrade` 沒有新版時一樣回傳成功），改為比較更新前後的版本。以假的 yt-dlp 實測：已是最新版時失敗的查詢不再重做；舊版會下載並換成新版。
+- **第 2 項**：實測目前的 widget 視窗透明度都是 1，沒有遇到描述的情況；檢查照加，作為預防。
+- **第 3、4、5 項**：依程式碼確認後修正，沒有逐一在畫面上重現。
+
+本輪審查涵蓋 `6f74d2b..e43078c`（含分層重構後結構檢視與 `python3 Scripts/l10n.py check`：655 keys, 0 problems）。未發現高優先崩潰或安全性問題，結構拆分乾淨，剩餘為中／低優先細節：
+
+### 中優先
+
+#### 1. `YTDLP.updateManaged()` 在已是最新版時仍遞增 `updates` 並回傳 `true`，造成多餘重試與重連
+- **位置**：[YTDLP.swift](Sources/Porthole/Services/YTDLP.swift#L73-L88)、[YTDLP.swift](Sources/Porthole/Services/YTDLP.swift#L206-L208)、[YTDLP.swift](Sources/Porthole/Services/YTDLP.swift#L273-L283)
+- **問題**：當本機 `yt-dlp` 版本已符合最新版（`Self.isCurrent(current, latest: latest)` 為 `true`）時，`updateManaged()` 仍呼叫 `updateEnded(0)`，把 `updates` 加 1 並回傳 `true`。這導致：
+  - `streamURL(for:)` 查詢失敗（例如影片已下架）觸發自動更新後，即使根本沒有換新版本，仍會拿同一支 `yt-dlp` 重查一次。
+  - `updateIfDue()` 每 24 小時都會發出 `YTDLP.didChange`，讓處於內嵌播放器 fallback 的視窗無謂重連。
+- **修法**：區分「已是最新（無變更）」與「已更新到新版」：只有實際下載替換新檔時才遞增 `updates`、觸發 `streamURL` 重試與發送 `YTDLP.didChange`；手動按「立即更新」仍將「已是最新」視為成功。
+
+#### 2. `WidgetGrid.framesOnDesktop()` 未過濾透明度為 0 的隱藏視窗
+- **位置**：[WidgetGrid.swift](Sources/Porthole/Player/WidgetGrid.swift#L58-L74)
+- **問題**：使用 `[.optionAll]` 枚舉 `com.apple.notificationcenterui` 在桌面層的視窗時，未檢查 `(window[kCGWindowAlpha] as? Double ?? 1) > 0`。因為 `GridSpec.measured` 要求相同 pitch 佔所有收集到視窗數的嚴格過半（`count * 2 > widgets.count`），若 Notification Center 在同層留有隱藏或淡出的輔助視窗，可能稀釋比例導致量測回傳 `nil`。
+- **修法**：在 `framesOnDesktop()` 的 `guard` 補上 `(window[kCGWindowAlpha] as? Double ?? 1) > 0`。
+
+---
+
+### 低優先與小細節
+
+#### 3. `PlayerWindow.addressChanged()` 在單張圖片與輪播間切換時未更新暫停按鈕
+- **位置**：[PlayerWindow+Streams.swift](Sources/Porthole/Player/PlayerWindow+Streams.swift#L99-L135)
+- **問題**：將單張圖片網址加上第二張變成輪播（或從輪播刪到剩一張）時，`isSlideshow` 與 `canPause` 會改變，但 `addressChanged()` 只呼叫 `scheduleSlide()`、未呼叫 `updatePauseButton()`，暫停按鈕不會即時顯示或隱藏。
+- **修法**：在 `scheduleSlide()` 旁補上 `updatePauseButton()`。
+
+#### 4. `StreamPickerWindow` 還原 `lastFrame` 時未檢查該螢幕是否仍連接
+- **位置**：[StreamPicker.swift](Sources/Porthole/Player/StreamPicker.swift#L193-L197)
+- **問題**：若在外接螢幕關閉選台視窗、拔除外接螢幕後再開啟，`window.setFrame(lastFrame, display: false)` 可能把視窗放進不可見區域。
+- **修法**：還原前檢查 `NSScreen.screens.contains { $0.visibleFrame.intersects(lastFrame) }`，否則改用 `window.center()`。
+
+#### 5. 其他微調
+- **`WidgetGrid.measure()` 在滑鼠按住時略過後未重排**（[WidgetGrid.swift](Sources/Porthole/Player/WidgetGrid.swift#L43)）：若 2 秒複查剛好碰到使用者按住滑鼠拖曳，目前會直接 `return` 等到下一次 60 秒計時器；可順手排 2 秒後再檢查一次。
+- **`YTDLP.download` 建立 `bin/` 資料夾權限**（[YTDLP.swift](Sources/Porthole/Services/YTDLP.swift#L370)）：可比照其他目錄補上 `attributes: [.posixPermissions: 0o700]`。
+
+---
+
 ## 第 9 輪：穩定性與效能（已於 `95943ea` 處理）
 
 處理結果：第 1、3、4、6 項修正，第 2 項部分修正並補上兩個相關問題。其他：
