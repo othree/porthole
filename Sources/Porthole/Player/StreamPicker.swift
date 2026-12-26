@@ -190,7 +190,8 @@ final class StreamPickerWindow: NSObject, NSWindowDelegate {
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: StreamPickerView(model: model))
             window.setContentSize(NSSize(width: 600, height: 460))
-            if let lastFrame {
+            // The screen it was on may be gone.
+            if let lastFrame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(lastFrame) }) {
                 window.setFrame(lastFrame, display: false)
             } else {
                 window.center()

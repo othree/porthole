@@ -59,11 +59,15 @@ final class YTDLP {
     func version(completion: @escaping (String?) -> Void) {
         queue.async { [self] in
             var version: String?
-            if let tool = locate(), let output = run(tool, ["--version"], timeout: 30), output.status == 0 {
-                version = output.stdout.split(whereSeparator: \.isNewline).first.map(String.init)
-            }
-            DispatchQueue.main.async { completion(version) }
+            if let tool = locate() { version = self.version(of: tool) }
+            DispatchQueue.main.async { [version] in completion(version) }
         }
+    }
+
+    /// Asks the tool and waits for the answer: call on `queue`.
+    private func version(of tool: URL) -> String? {
+        guard let output = run(tool, ["--version"], timeout: 60), output.status == 0 else { return nil }
+        return output.stdout.split(whereSeparator: \.isNewline).first.map(String.init)
     }
 
     // MARK: - Stream lookup
@@ -80,7 +84,7 @@ final class YTDLP {
                 var updated = stateLock.withLock { updates } != before
                 if !updated, shouldUpdate(after: Self.retryUpdateInterval) {
                     log(L("yt-dlp：%@，先更新再試一次", error.localizedDescription))
-                    updated = updateNow()
+                    updated = updateNow() == .updated
                 }
                 updateLock.unlock()
                 if updated {
@@ -214,23 +218,27 @@ final class YTDLP {
             updateLock.lock()
             defer { updateLock.unlock() }
             guard locate() != nil, shouldUpdate(after: Self.updateInterval) else { return }
-            if updateNow() {
+            if updateNow() == .updated {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: Self.didChange, object: nil) }
             }
         }
     }
 
-    /// Updates right away. `completion` runs on the main thread with whether it worked.
+    /// What came of an update. Only a new version is a reason to look streams up again.
+    private enum UpdateOutcome { case updated, alreadyCurrent, failed }
+
+    /// Updates right away. `completion` runs on the main thread with false when it failed;
+    /// being up to date already is not a failure.
     func update(completion: @escaping (Bool) -> Void) {
         queue.async { [self] in
             updateLock.lock()
-            let succeeded = updateNow()
+            let outcome = updateNow()
             updateLock.unlock()
             DispatchQueue.main.async {
-                if succeeded {
+                if outcome == .updated {
                     NotificationCenter.default.post(name: Self.didChange, object: nil)
                 }
-                completion(succeeded)
+                completion(outcome != .failed)
             }
         }
     }
@@ -239,10 +247,9 @@ final class YTDLP {
         -Preferences.ytdlpLastUpdate.timeIntervalSinceNow > interval
     }
 
-    /// How to update depends on how yt-dlp was installed. Returns false when it could not be updated.
-    @discardableResult
-    private func updateNow() -> Bool {
-        guard let tool = locate() else { return false }
+    /// How to update depends on how yt-dlp was installed.
+    private func updateNow() -> UpdateOutcome {
+        guard let tool = locate() else { return .failed }
         Preferences.ytdlpLastUpdate = Date()
         let resolved = tool.resolvingSymlinksInPath().path
 
@@ -254,51 +261,48 @@ final class YTDLP {
             let brew = tool.deletingLastPathComponent().appendingPathComponent("brew")
             guard FileManager.default.isExecutableFile(atPath: brew.path) else {
                 log(L("yt-dlp：是 Homebrew 安裝的，但找不到 brew，無法自動更新"))
-                return false
+                return .failed
             }
+            let before = version(of: tool)
             log(L("yt-dlp：執行 brew upgrade yt-dlp"))
             guard let output = run(brew, ["upgrade", "yt-dlp"], timeout: 600) else {
                 log(L("yt-dlp：brew 更新逾時"))
-                return false
+                return .failed
             }
             log(L("yt-dlp：brew upgrade 結束，代碼 %@", output.status))
-            return updateEnded(output.status)
+            guard output.status == 0 else { return .failed }
+            // It also succeeds when there was nothing to upgrade.
+            if let before, version(of: tool) == before { return .alreadyCurrent }
+            stateLock.withLock { updates += 1 }
+            return .updated
         }
         log(L("yt-dlp：%@ 不是由本 app 或 Homebrew 安裝的，無法自動更新", tool.path))
-        return false
+        return .failed
     }
 
     /// Updates this app's own copy the way it was installed: the old one stays in use until the
     /// new one is there, checked and working. Call on `queue`, holding `updateLock`.
-    private func updateManaged() -> Bool {
+    private func updateManaged() -> UpdateOutcome {
         guard let latest = latestTag() else {
             log(L("yt-dlp：查不到最新版本，沒有更新"))
-            return false
+            return .failed
         }
-        let current = run(managedURL, ["--version"], timeout: 60).flatMap { $0.status == 0 ? $0.stdout : nil }?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let current, Self.isCurrent(current, latest: latest) {
+        if let current = version(of: managedURL), Self.isCurrent(current, latest: latest) {
             log(L("yt-dlp：%@ 已經是最新版", current))
-            return updateEnded(0)
+            return .alreadyCurrent
         }
         do {
             try download(tag: latest)
-            return true
+            return .updated
         } catch {
             log(L("yt-dlp：更新失敗，繼續用原本的版本：%@", error.localizedDescription))
-            return false
+            return .failed
         }
     }
 
     /// Whether a version, such as "2026.12.12", is the latest release or something newer.
     static func isCurrent(_ version: String, latest: String) -> Bool {
         version.compare(latest, options: .numeric) != .orderedAscending
-    }
-
-    private func updateEnded(_ status: Int32) -> Bool {
-        guard status == 0 else { return false }
-        stateLock.withLock { updates += 1 }
-        return true
     }
 
     // MARK: - Installing
@@ -367,7 +371,7 @@ final class YTDLP {
         log(L("yt-dlp：從 GitHub 下載官方版本"))
         let manager = FileManager.default
         let folder = managedURL.deletingLastPathComponent()
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         // Left behind if the app quit in the middle of an earlier one.
         for name in (try? manager.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(Self.stagedPrefix) {
             try? manager.removeItem(at: folder.appendingPathComponent(name))

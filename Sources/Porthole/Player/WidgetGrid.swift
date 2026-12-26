@@ -13,6 +13,7 @@ final class WidgetGrid {
     var widgetFrames: () -> [CGRect] = WidgetGrid.framesOnDesktop
     /// A new measurement waiting to be seen a second time.
     private var candidate: GridSpec?
+    private var recheck: DispatchWorkItem?
 
     private init() {
         spec = Self.wanted
@@ -34,17 +35,21 @@ final class WidgetGrid {
         }
         guard candidate == found else {
             candidate = found
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                if self?.candidate != nil { self?.measure() }
-            }
-            return
+            return measureAgainSoon()
         }
         // Not under the pointer: a window being dragged would jump.
-        guard NSEvent.pressedMouseButtons == 0 else { return }
+        guard NSEvent.pressedMouseButtons == 0 else { return measureAgainSoon() }
         candidate = nil
         Preferences.measuredGrid = found
         log(L("依桌面小工具量到的格線：一格 %@，邊距 %@", Double(found.pitch), Double(found.margin)))
         apply()
+    }
+
+    private func measureAgainSoon() {
+        recheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.measure() }
+        recheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
 
     /// Takes up the grid the preferences now ask for.
@@ -66,6 +71,8 @@ final class WidgetGrid {
         return windows.compactMap { window in
             guard let owner = window[kCGWindowOwnerPID] as? pid_t, owners.contains(owner),
                   window[kCGWindowLayer] as? Int == level,
+                  // One that is not drawn is no widget anybody sees.
+                  window[kCGWindowAlpha] as? Double ?? 1 > 0,
                   let bounds = window[kCGWindowBounds] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds)
             else { return nil }

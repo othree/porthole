@@ -126,6 +126,8 @@ extension PlayerWindowController {
         listTimer = nil
         log(L("[%@] 清單有更新，繼續播放", config.name))
         scheduleSlide()
+        // One picture has nothing to pause; several do.
+        updatePauseButton()
         guard !list.isEmpty else { return }
         startListTimer()
         // A channel just added has no list yet.
